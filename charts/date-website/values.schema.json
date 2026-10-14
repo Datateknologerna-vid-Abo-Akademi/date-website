@@ -67,7 +67,8 @@
             "biocum",
             "pulterit",
             "sf",
-            "impuls"
+            "impuls",
+            "hf"
           ]
         },
         "secretKey": {
