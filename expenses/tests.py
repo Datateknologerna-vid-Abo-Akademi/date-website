@@ -814,7 +814,6 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
             'Beslutsdatum:',
             'Skattmästarens underskrift:',
             'Datum:',
-            'Kvitton, se nästa sida.',
         ):
             with self.subTest(label=label):
                 self.assertIn(label, text)
@@ -823,6 +822,9 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         self.assertNotIn('Beskrivning', text)
         self.assertNotIn('Belopp', text)
         self.assertNotIn('Betalningssätt', text)
+        # The form's "insert your receipt" instruction is a template hint; the
+        # system attaches the receipts, so it is not printed.
+        self.assertNotIn('Infoga bild', text)
 
     def test_an_approved_claim_carries_the_decision_date(self):
         claim = make_claim(
