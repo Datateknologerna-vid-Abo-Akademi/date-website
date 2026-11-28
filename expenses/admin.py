@@ -7,7 +7,7 @@ from django.utils.html import format_html
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
-from core.admin_base import ModelAdmin, TabularInline
+from core.admin_base import CompactTabularInline, ModelAdmin
 
 from .models import ExpenseClaim, ExpenseReceipt
 from .tasks import generate_expense_pdf
@@ -15,7 +15,7 @@ from .tasks import generate_expense_pdf
 logger = logging.getLogger("date")
 
 
-class ExpenseReceiptInline(TabularInline):
+class ExpenseReceiptInline(CompactTabularInline):
     model = ExpenseReceipt
     extra = 0
     fields = ("receipt_link", "uploaded_at")

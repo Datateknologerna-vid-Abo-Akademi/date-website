@@ -73,7 +73,7 @@ The PDF text is deliberately fixed Swedish, not translated: it is the paper form
 
 ## Admin
 
-`ExpenseClaimAdmin` is registered through `core.admin_base.ModelAdmin` and `TabularInline`, so it picks up the Unfold base classes and the project's widget overrides when `USE_UNFOLD` is on. Receipts are a read-only inline whose cell links to the authenticated receipt view; the inline refuses both adds and deletes, because the signed PDF was built from exactly those files. The admin has no add permission: a claim is submitted from the site, and the add form could not set the read-only `submitted_by`.
+`ExpenseClaimAdmin` uses `core.admin_base.ModelAdmin` to pick up Unfold when enabled. The read-only receipt inline uses `CompactTabularInline` to omit the repeated row title in Unfold. Each row links to the authenticated receipt view. The inline refuses both adds and deletes because the signed PDF was built from exactly those files. The admin has no add permission: a claim is submitted from the site, and the add form could not set the read-only `submitted_by`.
 
 The two decision actions update only the claims still `pending`, with `queryset.update(...)`, set `reviewed_by` to the acting staff member and `reviewed_at` to `timezone.localdate()`, and report how many rows were skipped because a decision already existed. They do not regenerate the PDF; the signed paper copy is printed from the existing one. "Generera PDF på nytt" queues one task per selected claim and reports a per-claim enqueue failure instead of returning a 500 after some tasks were queued.
 
