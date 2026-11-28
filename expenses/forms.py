@@ -121,7 +121,7 @@ class ExpenseClaimForm(forms.ModelForm):
     receipts = MultipleReceiptField(
         required=True,
         label=_("Kvitton"),
-        help_text=_("Du kan välja flera filer samtidigt. Varje fil får vara högst 10 MB."),
+        help_text=_("Du kan välja flera filer samtidigt, både bilder och PDF-filer. Varje fil får vara högst 10 MB."),
     )
     # Declared fields come first by default, which would ask for the receipts
     # before the member has described the claim.

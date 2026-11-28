@@ -4040,8 +4040,8 @@ msgstr "Filen är inte en giltig bild eller PDF."
 msgid "Kvitton"
 msgstr "Kvitton"
 
-msgid "Du kan välja flera filer samtidigt. Varje fil får vara högst 10 MB."
-msgstr "Du kan välja flera filer samtidigt. Varje fil får vara högst 10 MB."
+msgid "Du kan välja flera filer samtidigt, både bilder och PDF-filer. Varje fil får vara högst 10 MB."
+msgstr "Du kan välja flera filer samtidigt, både bilder och PDF-filer. Varje fil får vara högst 10 MB."
 
 msgid "Kostnadsersättningen har skickats in."
 msgstr "Kostnadsersättningen har skickats in."

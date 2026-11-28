@@ -4108,8 +4108,8 @@ msgstr "Tiedosto ei ole kelvollinen kuva tai PDF."
 msgid "Kvitton"
 msgstr "Kuitit"
 
-msgid "Du kan välja flera filer samtidigt. Varje fil får vara högst 10 MB."
-msgstr "Voit valita useita tiedostoja kerrallaan. Jokainen tiedosto saa olla enintään 10 MB."
+msgid "Du kan välja flera filer samtidigt, både bilder och PDF-filer. Varje fil får vara högst 10 MB."
+msgstr "Voit valita useita tiedostoja kerrallaan, sekä kuvia että PDF-tiedostoja. Jokainen tiedosto saa olla enintään 10 MB."
 
 msgid "Kostnadsersättningen har skickats in."
 msgstr "Kulukorvaus on lähetetty."

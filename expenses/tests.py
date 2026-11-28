@@ -21,6 +21,8 @@ from django.utils import timezone, translation
 from django.utils.datastructures import MultiValueDict
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
 
 from members.models import Member
 
@@ -50,6 +52,18 @@ def pdf_bytes():
     writer = PdfWriter()
     writer.add_blank_page(width=595, height=842)
     writer.write(buffer)
+    return buffer.getvalue()
+
+
+def text_pdf_bytes(pages=('Digitalt kvitto',)):
+    """A PDF with readable text, standing in for a shop's digital receipt."""
+    buffer = io.BytesIO()
+    canvas_ = canvas.Canvas(buffer, pagesize=A4)
+    for line in pages:
+        canvas_.setFont('Helvetica', 18)
+        canvas_.drawString(72, 700, line)
+        canvas_.showPage()
+    canvas_.save()
     return buffer.getvalue()
 
 
@@ -804,6 +818,34 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
 
         claim.refresh_from_db()
         self.assertEqual(len(PdfReader(io.BytesIO(self.read_pdf(claim))).pages), 2)
+
+    def test_a_digital_receipt_pdf_is_appended_with_its_pages_intact(self):
+        claim = make_claim(self.member)
+        make_receipt(
+            claim,
+            name='kvitto.pdf',
+            content=text_pdf_bytes(('Digitalt kvitto 1', 'Digitalt kvitto 2')),
+        )
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        reader = PdfReader(io.BytesIO(self.read_pdf(claim)))
+        self.assertEqual(len(reader.pages), 3)
+        self.assertIn('Digitalt kvitto 1', reader.pages[1].extract_text())
+        self.assertIn('Digitalt kvitto 2', reader.pages[2].extract_text())
+
+    def test_a_pdf_receipt_follows_the_image_pages(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='bild.png')
+        make_receipt(claim, name='kvitto.pdf', content=text_pdf_bytes(('Digitalt kvitto',)))
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        reader = PdfReader(io.BytesIO(self.read_pdf(claim)))
+        self.assertEqual(len(reader.pages), 3)
+        self.assertIn('Digitalt kvitto', reader.pages[2].extract_text())
 
     def test_claim_page_carries_the_claim_details_and_bank_account(self):
         claim = make_claim(

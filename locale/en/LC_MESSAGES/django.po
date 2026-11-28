@@ -4068,8 +4068,8 @@ msgstr "The file is not a valid image or PDF."
 msgid "Kvitton"
 msgstr "Receipts"
 
-msgid "Du kan välja flera filer samtidigt. Varje fil får vara högst 10 MB."
-msgstr "You can select several files at once. Each file may be at most 10 MB."
+msgid "Du kan välja flera filer samtidigt, både bilder och PDF-filer. Varje fil får vara högst 10 MB."
+msgstr "You can select several files at once, both images and PDF files. Each file may be at most 10 MB."
 
 msgid "Kostnadsersättningen har skickats in."
 msgstr "The expense claim has been submitted."
