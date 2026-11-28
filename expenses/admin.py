@@ -58,6 +58,11 @@ class ExpenseSignatureForm(forms.ModelForm):
     class Meta:
         model = ExpenseSignature
         fields = ("name", "image", "is_active")
+        widgets = {
+            # The picker offers the formats the model accepts, so a wrong file is
+            # caught before the upload rather than by the validator after it.
+            "image": forms.ClearableFileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
+        }
 
     def validate_constraints(self):
         if self.cleaned_data.get("is_active"):
@@ -101,6 +106,27 @@ class ExpenseSignatureAdmin(ModelAdmin):
         return super().has_delete_permission(request, obj)
 
 
+class SignedFilter(admin.SimpleListFilter):
+    """Find the approved claims still waiting for the signature.
+
+    The signing workflow starts from the list, so the treasurer needs a way to
+    see what is left rather than reading the Signerad column claim by claim.
+    """
+
+    title = _("Signering")
+    parameter_name = "signed"
+
+    def lookups(self, request, model_admin):
+        return (("yes", _("Signerade")), ("no", _("Osignerade")))
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.filter(signature__isnull=False)
+        if self.value() == "no":
+            return queryset.filter(signature__isnull=True)
+        return queryset
+
+
 @admin.register(ExpenseClaim)
 class ExpenseClaimAdmin(ModelAdmin):
     list_display = (
@@ -113,7 +139,7 @@ class ExpenseClaimAdmin(ModelAdmin):
         "pdf_ready",
         "signed",
     )
-    list_filter = ("status", "payment_method")
+    list_filter = ("status", "payment_method", SignedFilter)
     list_select_related = ("submitted_by", "reviewed_by")
     search_fields = (
         "recipient_name",

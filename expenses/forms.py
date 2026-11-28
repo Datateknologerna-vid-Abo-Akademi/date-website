@@ -138,8 +138,26 @@ class ExpenseClaimForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
+            # The help and error block under each field carries this id, so a
+            # screen reader reads the guidance together with the control.
+            field.widget.attrs.setdefault("aria-describedby", f"id_{name}-help")
             if name in ("payment_method", "description", "receipts"):
                 continue
             field.widget.attrs.setdefault("class", "form-control")
+        # The model's blank choice is the untranslated admin default; the site is
+        # Swedish, so say what the empty option means.
+        payment_choices = list(self.fields["payment_method"].choices)
+        self.fields["payment_method"].choices = [
+            ("", _("Välj betalningsmetod")),
+            *(choice for choice in payment_choices if choice[0]),
+        ]
         self.fields["amount"].widget.attrs.update({"step": "0.01", "min": "0.01", "inputmode": "decimal"})
         self.fields["bank_account"].widget.attrs.update({"placeholder": "FI21 1234 5600 0007 85"})
+
+    def add_error(self, field, error):
+        super().add_error(field, error)
+        # Mark the control itself, not only the message under it: the red border
+        # is what tells the member which box to fix, and a screen reader announces
+        # the field as invalid.
+        if field in self.fields:
+            self.fields[field].widget.attrs["aria-invalid"] = "true"

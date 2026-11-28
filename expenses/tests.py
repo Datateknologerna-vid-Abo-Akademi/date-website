@@ -26,7 +26,7 @@ from reportlab.pdfgen import canvas
 
 from members.models import Member
 
-from .admin import ExpenseClaimAdmin, ExpenseReceiptInline, ExpenseSignatureAdmin
+from .admin import ExpenseClaimAdmin, ExpenseReceiptInline, ExpenseSignatureAdmin, ExpenseSignatureForm
 from .forms import MAX_RECEIPTS, ExpenseClaimForm
 from .models import MAX_RECEIPT_BYTES, ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .tasks import generate_expense_pdf
@@ -242,6 +242,21 @@ class ExpenseClaimCleanTests(SimpleTestCase):
 
         self.assertEqual(claim.bank_account, '')
 
+    def test_a_signed_claim_cannot_leave_the_approved_status(self):
+        claim = self.claim(status=ExpenseClaim.STATUS_REJECTED)
+        claim.signature = ExpenseSignature(pk=1)
+
+        with self.assertRaises(ValidationError) as caught:
+            claim.clean()
+
+        self.assertIn('status', caught.exception.message_dict)
+
+    def test_a_signed_approved_claim_passes_clean(self):
+        claim = self.claim(status=ExpenseClaim.STATUS_APPROVED)
+        claim.signature = ExpenseSignature(pk=1)
+
+        claim.clean()
+
 
 class ExpenseClaimDatabaseRuleTests(TestCase):
     """The validators are backed by database constraints, so a write that skips
@@ -432,6 +447,25 @@ class ExpenseClaimFormTests(TestCase):
 
         self.assertIn('type="file"', html)
         self.assertIn('multiple', html)
+
+    def test_the_payment_method_starts_with_a_swedish_prompt(self):
+        choices = dict(ExpenseClaimForm().fields['payment_method'].choices)
+
+        self.assertEqual(choices[''], 'Välj betalningsmetod')
+        self.assertEqual(choices[ExpenseClaim.PAYMENT_BANK], 'Banköverföring')
+
+    def test_a_rejected_field_is_marked_invalid_for_assistive_technology(self):
+        form = claim_form(recipient_name='')
+        self.assertFalse(form.is_valid())
+
+        html = str(form['recipient_name'])
+
+        self.assertIn('aria-invalid="true"', html)
+
+    def test_each_control_describes_itself_with_the_help_and_error_block(self):
+        html = str(ExpenseClaimForm()['recipient_name'])
+
+        self.assertIn('aria-describedby="id_recipient_name-help"', html)
 
     def test_bank_claim_without_an_iban_is_rejected_by_model_validation(self):
         form = claim_form([png_upload()], payment_method=ExpenseClaim.PAYMENT_BANK, bank_account='')
@@ -1267,6 +1301,27 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         claim.save(update_fields=['signature'])
 
         self.assertTrue(model_admin.signed(claim))
+
+    def test_the_signed_filter_separates_signed_from_unsigned_claims(self):
+        signature = make_signature(active=True)
+        signed_claim = self.approve(self.claim)
+        signed_claim.signature = signature
+        signed_claim.save(update_fields=['signature'])
+
+        unsigned = self.client.get(reverse('admin:expenses_expenseclaim_changelist'), {'signed': 'no'})
+        signed = self.client.get(reverse('admin:expenses_expenseclaim_changelist'), {'signed': 'yes'})
+
+        unsigned_claims = set(unsigned.context['cl'].queryset)
+        signed_claims = set(signed.context['cl'].queryset)
+        self.assertNotIn(signed_claim, unsigned_claims)
+        self.assertIn(self.other_claim, unsigned_claims)
+        self.assertIn(signed_claim, signed_claims)
+        self.assertNotIn(self.other_claim, signed_claims)
+
+    def test_the_signature_picker_offers_the_accepted_image_formats(self):
+        html = str(ExpenseSignatureForm()['image'])
+
+        self.assertIn('accept="image/png,image/jpeg,image/webp"', html)
 
     def test_the_signature_link_shows_the_stored_signature(self):
         model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)

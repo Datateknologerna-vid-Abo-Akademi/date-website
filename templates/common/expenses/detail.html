@@ -23,8 +23,8 @@
             {{ claim.recipient_name }}
           </dd>
           <dt class="col-sm-4">{% translate "Beskrivning" %}</dt>
-          <dd class="col-sm-8 expenses-pre-wrap">
-            {{ claim.description }}
+          <dd class="col-sm-8">
+            {{ claim.description|linebreaksbr }}
           </dd>
           <dt class="col-sm-4">{% translate "Belopp" %}</dt>
           <dd class="col-sm-8">
@@ -57,7 +57,7 @@
           {% if claim.reviewed_by %}
             <dt class="col-sm-4">{% translate "Behandlad av" %}</dt>
             <dd class="col-sm-8">
-              {{ claim.reviewed_by }} {{ claim.reviewed_at|date:"d.m.Y" }}
+              {{ claim.reviewed_by }}{% if claim.reviewed_at %}, {{ claim.reviewed_at|date:"d.m.Y" }}{% endif %}
             </dd>
           {% endif %}
           {% with receipts=claim.receipts.all %}

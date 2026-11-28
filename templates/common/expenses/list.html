@@ -40,7 +40,7 @@
               <tr>
                 <td>{{ claim.pk }}</td>
                 <td>{{ claim.recipient_name }}</td>
-                <td>{{ claim.description|truncatechars:60 }}</td>
+                <td title="{{ claim.description }}">{{ claim.description|truncatechars:60 }}</td>
                 <td>{{ claim.amount }} EUR</td>
                 <td>{{ claim.get_payment_method_display }}</td>
                 <td>{% include 'expenses/partials/status_badge.html' with claim=claim %}</td>

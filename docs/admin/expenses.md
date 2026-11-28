@@ -5,7 +5,7 @@ Members can ask the association to reimburse a purchase through **Kostnadsersät
 ## What the member does
 
 1. Opens **Kostnadsersättningar** and chooses **Skicka in ny kostnadsersättning**.
-2. Fills in the recipient, what the purchase was for, the amount in euros and how they want to be paid. A bank transfer needs their IBAN; the form checks it and stores it formatted.
+2. Fills in the recipient, what the purchase was for, the amount in euros and how they want to be paid. The account number field appears when **Banköverföring** is chosen; the form checks the IBAN and stores it formatted.
 3. Attaches the receipts. Up to ten files, at most 10 MB each and 30 MB in total; JPEG, PNG, GIF, WebP and PDF are accepted. The form rejects a file that is not a real image or PDF, so a mistyped extension is caught immediately.
 4. Submits. The claim gets the status **Väntar** and the PDF is generated in the background.
 
@@ -13,7 +13,7 @@ The member sees only their own claims, receipts and status. They never see the g
 
 ## What the treasurer does
 
-The claims are under **Expenses → Expense claims** in the admin sidebar. The list shows the recipient, amount, payment method, status, who submitted it, the submission time, whether the PDF is ready and whether the claim is signed. Search by recipient, description or member; filter by status and payment method; use the date tree to narrow by submission date.
+The claims are under **Expenses → Expense claims** in the admin sidebar. The list shows the recipient, amount, payment method, status, who submitted it, the submission time, whether the PDF is ready and whether the claim is signed. Search by recipient, description or member; filter by status and payment method, and use **Signering** to show only the claims that are still unsigned when it is time to sign; use the date tree to narrow by submission date.
 
 Opening a claim shows every field the member submitted, a read-only list of the receipts and the signing, if the claim has one. **Öppna kvitto** opens a receipt in a new tab. Receipts cannot be added or removed in the admin: the signed PDF was built from them. The PDF link sits in the form when the file exists; if it does not, the page says the PDF is not generated yet.
 
@@ -53,7 +53,7 @@ The generated PDF is a filled copy of the association's printed reimbursement fo
 
 No PDF tool is involved, and the claim can be downloaded as soon as the rebuild has run. The **Signerad** column shows which claims are signed; the claim page shows the exact signature, the signer and the date.
 
-A claim that already has a signature is skipped, so running the action twice cannot restamp it. **Ta bort signaturen** removes a signing and rebuilds the PDF without it, for example when the wrong signature image was active; the claim can then be signed again.
+A claim that already has a signature is skipped, so running the action twice cannot restamp it. **Ta bort signaturen** removes a signing and rebuilds the PDF without it, for example when the wrong signature image was active; the claim can then be signed again. A signed claim also cannot be moved to **Väntar** or **Nekad** until its signing is removed, so a stamped claim never reads as rejected.
 
 **Generera PDF på nytt** queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and the page says so if a task could not be queued.
 

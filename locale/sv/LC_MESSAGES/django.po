@@ -4231,3 +4231,19 @@ msgstr "{count} signeringar kunde inte tas bort eftersom PDF:en inte kunde köas
 
 msgid "Signaturen finns inte."
 msgstr "Signaturen finns inte."
+
+# Expenses form and signing filters
+msgid "Välj betalningsmetod"
+msgstr "Välj betalningsmetod"
+
+msgid "Ta bort signaturen innan status ändras."
+msgstr "Ta bort signaturen innan status ändras."
+
+msgid "Signering"
+msgstr "Signering"
+
+msgid "Signerade"
+msgstr "Signerade"
+
+msgid "Osignerade"
+msgstr "Osignerade"

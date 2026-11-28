@@ -4259,3 +4259,19 @@ msgstr "{count} signatures could not be removed because the PDF could not be que
 
 msgid "Signaturen finns inte."
 msgstr "The signature does not exist."
+
+# Expenses form and signing filters
+msgid "Välj betalningsmetod"
+msgstr "Choose a payment method"
+
+msgid "Ta bort signaturen innan status ändras."
+msgstr "Remove the signature before changing the status."
+
+msgid "Signering"
+msgstr "Signing"
+
+msgid "Signerade"
+msgstr "Signed"
+
+msgid "Osignerade"
+msgstr "Not signed"

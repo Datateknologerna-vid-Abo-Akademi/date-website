@@ -185,6 +185,12 @@ class ExpenseClaim(models.Model):
 
     def clean(self):
         super().clean()
+        # A stamped claim carries the signature of the money responsible, which
+        # is only meaningful on an approved claim. Changing the decision means
+        # removing the signing first, so the record never says signed and
+        # rejected at once.
+        if self.signature_id and self.status != self.STATUS_APPROVED:
+            raise ValidationError({"status": _("Ta bort signaturen innan status ändras.")})
         if self.payment_method != self.PAYMENT_BANK:
             self.bank_account = ""
             return

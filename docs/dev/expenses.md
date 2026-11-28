@@ -23,7 +23,7 @@ There is no payment integration, no accounting export and no email notification.
 - `signature` (`ExpenseSignature`, `PROTECT`), `signed_by` (`SET_NULL`) and `treasurer_signature_date`. Only the signing admin action writes these three, and they are read-only in the change form: a claim is signed by stamping it, not by editing a field.
 - `pdf` and `pdf_generated_at`, written by the Celery task.
 
-`ExpenseClaim.clean()` is the one place the IBAN is checked: for `bank` it rejects an empty value, validates the account with `schwifty`, and stores `IBAN.formatted`. The site form and the admin change form both run model validation, so the rule applies in both. A non-bank claim clears `bank_account`. Two database `CheckConstraint`s back the same rules: `amount > 0`, and a bank claim cannot have an empty account.
+`ExpenseClaim.clean()` is the one place the IBAN is checked: for `bank` it rejects an empty value, validates the account with `schwifty`, and stores `IBAN.formatted`. The site form and the admin change form both run model validation, so the rule applies in both. A non-bank claim clears `bank_account`. Two database `CheckConstraint`s back the same rules: `amount > 0`, and a bank claim cannot have an empty account. It also refuses to move a signed claim off `approved`, so a stamped claim cannot be turned into a rejected one without removing the signing first.
 
 The model has `get_absolute_url()` (the member detail page), and `pdf_filename` is the download name, `kostnadsersattning-<pk>.pdf`.
 
@@ -46,6 +46,10 @@ Claims are ordered newest first. Deleting a claim cascades to its receipts; `dja
 - `MultipleFileInput` sets `allow_multiple_selected`, which Django honours in `FileInput.value_from_datadict`.
 
 The view prefills `recipient_name` with the member's name on a GET. On a POST, claim and receipts are written in one `transaction.atomic`, and the PDF task is enqueued on commit with a local helper, so the worker cannot read a claim whose receipts are not committed yet. The helper logs and swallows a broker error: the claim is already committed, and a queue outage must not turn a saved submission into an error page. The admin action can rebuild the PDF later.
+
+`ExpenseClaimForm` marks the controls it rejected with `aria-invalid`, points each one at its help and error block through `aria-describedby`, and starts the payment select on `Välj betalningsmetod` instead of the model's untranslated blank choice. The stylesheet colours a control from the same `aria-invalid` attribute, so the border the member sees and the state a screen reader announces cannot drift.
+
+The submit page hides the account number row until **Banköverföring** is chosen, with a few lines of script in the template. It only hides the field: it stays in the form, the model still requires it for a bank claim, and a browser without the script shows it exactly as before.
 
 The signature is uploaded through the admin, so its checks live on the model as validators rather than in a site form.
 
@@ -84,7 +88,7 @@ The PDF text is deliberately fixed Swedish, not translated: it is the paper form
 
 `ExpenseClaimAdmin` uses `core.admin_base.ModelAdmin` to pick up Unfold when enabled. The read-only receipt inline uses `CompactTabularInline` to omit the repeated row title in Unfold. Each row links to the authenticated receipt view. The inline refuses both adds and deletes because the signed PDF was built from exactly those files. The admin has no add permission: a claim is submitted from the site, and the add form could not set the read-only `submitted_by`.
 
-The two decision actions update only the claims still `pending`, with `queryset.update(...)`, set `reviewed_by` to the acting staff member and `reviewed_at` to `timezone.localdate()`, and report how many rows were skipped because a decision already existed. Deciding does not sign anything.
+The two decision actions update only the claims still `pending`, with `queryset.update(...)`, set `reviewed_by` to the acting staff member and `reviewed_at` to `timezone.localdate()`, and report how many rows were skipped because a decision already existed. Deciding does not sign anything. A `Signering` filter narrows the list to signed or unsigned claims, so the signing run starts from the claims that still need it.
 
 "Stämpla skattmästarens signatur" writes `signature`, `signed_by` and `treasurer_signature_date` on the selected claims and queues their rebuild, so the record and the image arrive together. Claims that already have a signature, or that are not approved, are skipped and counted. If the rebuild cannot be queued, the three fields are put back: a claim is signed when its PDF shows the signature. "Ta bort signaturen" clears the three fields and rebuilds the PDF, and it restores them if the rebuild cannot be queued, so the record and the file do not drift apart. "Generera PDF på nytt" queues one task per selected claim and reports a per-claim enqueue failure instead of returning a 500 after some tasks were queued.
 
@@ -96,7 +100,7 @@ The editor-facing workflow is in `docs/admin/expenses.md`.
 
 - `templates/common/expenses/list.html`, `create.html` and `detail.html`.
 - `templates/common/expenses/partials/status_badge.html` is shared by the list and the detail page so the status labels and badge colours cannot drift.
-- `static/common/expenses/css/expenses.css` carries the receipt thumbnail, the pre-wrapped description and the table text colour. The table selector is a class (`.expenses-table`), not an id, and the sheet follows the shared-CSS rules in `docs/dev/css.md`.
+- `static/common/expenses/css/expenses.css` carries the receipt thumbnail, the border on a rejected control and the table text colour. The table selector is a class (`.expenses-table`), not an id, and the sheet follows the shared-CSS rules in `docs/dev/css.md`.
 - `static/date/core/images/expense-form-logo.png` is the mark the claim PDF carries, the same one the association's printed form uses. It is deliberately not named `headerlogo.png`: that path would override the logo on every date page.
 
 Receipts are rendered inline only for images; PDF receipts are a link. Both go through `expenses:receipt`, never a storage URL.
@@ -119,7 +123,7 @@ Through the Docker helper, after `source env.sh`:
 date-test expenses
 ```
 
-Both run with `core.settings.test` (in-memory SQLite, compiled translations). `expenses/tests.py` covers the model rules and the check constraints, the form's file limits and content checks, every view's access rule and status code, the create flow including the on-commit task enqueue, the PDF task against image and PDF receipts including how many share a page, the form's labels and dates on the claim page, the one-active signature rule and the signature image checks, the stamped PDF (the image and the signing date, and an old signature surviving a rotation), and the admin actions including their rollback when a rebuild cannot be queued. Routing is covered by `core/tests/test_url_route_parity.py`.
+Both run with `core.settings.test` (in-memory SQLite, compiled translations). `expenses/tests.py` covers the model rules and the check constraints, the form's file limits and content checks, every view's access rule and status code, the create flow including the on-commit task enqueue, the PDF task against image and PDF receipts including how many share a page, the form's labels and dates on the claim page, the one-active signature rule and the signature image checks, the stamped PDF (the image and the signing date, and an old signature surviving a rotation), the admin actions including their rollback when a rebuild cannot be queued, the signing filter, the invalid-control markup on the site form, and the rule that a signed claim cannot leave the approved status. Routing is covered by `core/tests/test_url_route_parity.py`.
 
 ## Finding the page
 

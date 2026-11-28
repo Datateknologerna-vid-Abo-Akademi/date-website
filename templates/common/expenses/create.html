@@ -25,10 +25,12 @@
                 {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
               </label>
               {{ field }}
-              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-              {% for error in field.errors %}
-                <div class="invalid-feedback d-block">{{ error }}</div>
-              {% endfor %}
+              <div id="id_{{ field.name }}-help" class="form-text">
+                {{ field.help_text }}
+                {% for error in field.errors %}
+                  <span class="d-block text-danger">{{ error }}</span>
+                {% endfor %}
+              </div>
             </div>
           {% endfor %}
           {% if form.non_field_errors %}
@@ -42,4 +44,20 @@
       </div>
     </div>
   </div>
+  <script>
+    // The account number only matters for a bank transfer, so hide it for cash.
+    // It stays in the form and the server still checks it, so this only removes
+    // a field nobody has to fill in; it never makes a rule disappear.
+    (function () {
+      var method = document.getElementById("id_payment_method");
+      var account = document.getElementById("id_bank_account");
+      if (!method || !account) return;
+      var row = account.closest(".mb-3");
+      function toggle() {
+        row.hidden = method.value !== "bank";
+      }
+      method.addEventListener("change", toggle);
+      toggle();
+    })();
+  </script>
 {% endblock content %}

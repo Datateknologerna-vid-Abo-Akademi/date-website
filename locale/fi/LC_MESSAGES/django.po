@@ -4299,3 +4299,19 @@ msgstr "{count} allekirjoitusta ei voitu poistaa, koska PDF:ää ei voitu jonott
 
 msgid "Signaturen finns inte."
 msgstr "Allekirjoitusta ei ole."
+
+# Expenses form and signing filters
+msgid "Välj betalningsmetod"
+msgstr "Valitse maksutapa"
+
+msgid "Ta bort signaturen innan status ändras."
+msgstr "Poista allekirjoitus ennen tilan muuttamista."
+
+msgid "Signering"
+msgstr "Allekirjoitus"
+
+msgid "Signerade"
+msgstr "Allekirjoitetut"
+
+msgid "Osignerade"
+msgstr "Allekirjoittamattomat"
