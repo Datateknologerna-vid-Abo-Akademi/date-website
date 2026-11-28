@@ -5,10 +5,11 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from PIL import Image
 from schwifty import IBAN
 
 # One receipt may be at most this large. The form caps the total below the
@@ -16,6 +17,15 @@ from schwifty import IBAN
 # upload path.
 MAX_RECEIPT_BYTES = 10 * 1024 * 1024
 RECEIPT_EXTENSIONS = ("jpg", "jpeg", "png", "gif", "webp", "pdf")
+
+# One signature is one scan of a name, and the worker decodes it into every PDF
+# it stamps. The caps keep that decode small.
+MAX_SIGNATURE_BYTES = 2 * 1024 * 1024
+MAX_SIGNATURE_PIXELS = 20_000_000
+SIGNATURE_EXTENSIONS = ("png", "jpg", "jpeg", "webp")
+# Pillow identifies the content itself, so a BMP renamed to .png is refused
+# here instead of drawing nothing on a document that says it was signed.
+SIGNATURE_FORMATS = frozenset({"PNG", "JPEG", "WEBP"})
 
 
 def _uuid_name(filename: str) -> str:
@@ -44,6 +54,35 @@ def validate_receipt_size(file):
         raise ValidationError(
             _("Varje kvitto får vara högst %(megabytes)d MB.") % {"megabytes": MAX_RECEIPT_BYTES // (1024 * 1024)}
         )
+
+
+def signature_upload_to(instance, filename):
+    return f"expenses/signatures/{_uuid_name(filename)}"
+
+
+def validate_signature_image(file):
+    """Refuse anything the worker could not draw onto a claim.
+
+    The extension is checked separately; this reads the content, so a renamed
+    file and a file that only looks like an image both fail at upload time
+    instead of leaving a signed document without its signature.
+    """
+    if file.size > MAX_SIGNATURE_BYTES:
+        raise ValidationError(
+            _("Signaturbilden får vara högst %(megabytes)d MB.") % {"megabytes": MAX_SIGNATURE_BYTES // (1024 * 1024)}
+        )
+    try:
+        with Image.open(file) as image:
+            if image.format not in SIGNATURE_FORMATS:
+                raise ValidationError(_("Endast PNG-, JPEG- och WebP-bilder är tillåtna."))
+            width, height = image.size
+            if width * height > MAX_SIGNATURE_PIXELS:
+                raise ValidationError(_("Signaturbilden har för många pixlar. Förminska den och försök igen."))
+            image.verify()
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        raise ValidationError(_("Filen är inte en giltig bild.")) from error
+    finally:
+        file.seek(0)
 
 
 class ExpenseClaim(models.Model):
@@ -100,6 +139,24 @@ class ExpenseClaim(models.Model):
         verbose_name=_("Behandlad av"),
     )
     reviewed_at = models.DateField(_("Behandlad"), null=True, blank=True)
+    signature = models.ForeignKey(
+        "ExpenseSignature",
+        null=True,
+        blank=True,
+        # The image is part of a signed claim, so a signature that has been used
+        # cannot be deleted and leave the record pointing at nothing.
+        on_delete=models.PROTECT,
+        related_name="signed_claims",
+        verbose_name=_("Kassörens signatur"),
+    )
+    signed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="signed_expense_claims",
+        verbose_name=_("Signerad av"),
+    )
     treasurer_signature_date = models.DateField(_("Kassörens signeringsdatum"), null=True, blank=True)
 
     pdf = models.FileField(_("PDF"), upload_to=pdf_upload_to, blank=True)
@@ -182,3 +239,69 @@ class ExpenseReceipt(models.Model):
     @property
     def is_pdf(self):
         return Path(self.file.name).suffix.lower() == ".pdf"
+
+
+class ExpenseSignature(models.Model):
+    """A signature image, stamped onto the claims it signed.
+
+    The old rows are kept when the signature is renewed for a new year: a
+    signed claim points at the signature it was signed with, so regenerating its
+    PDF later still draws the name that was on it, not whoever signs today.
+    """
+
+    name = models.CharField(
+        _("Namn"),
+        max_length=255,
+        help_text=_("Skrivs ut under signaturen i PDF:en."),
+    )
+    image = models.FileField(
+        _("Signaturbild"),
+        upload_to=signature_upload_to,
+        validators=[
+            FileExtensionValidator(
+                SIGNATURE_EXTENSIONS,
+                message=_("Endast PNG-, JPEG- och WebP-bilder är tillåtna."),
+            ),
+            validate_signature_image,
+        ],
+        help_text=_("En bild med genomskinlig bakgrund blir snyggast."),
+    )
+    is_active = models.BooleanField(
+        _("Aktiv"),
+        default=False,
+        help_text=_("Den aktiva signaturen stämplas på de utlägg du signerar. Bara en signatur kan vara aktiv."),
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="uploaded_expense_signatures",
+        verbose_name=_("Uppladdad av"),
+    )
+    uploaded_at = models.DateTimeField(_("Uppladdad"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+        verbose_name = _("Kassörens signatur")
+        verbose_name_plural = _("Kassörens signaturer")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_active"],
+                condition=models.Q(is_active=True),
+                name="expenses_expensesignature_one_active",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        # Activating the new year's signature is one save: the row that was
+        # active is deactivated in the same transaction, so the partial unique
+        # constraint never sees two active rows.
+        with transaction.atomic():
+            if self.is_active:
+                type(self).objects.exclude(pk=self.pk).filter(is_active=True).update(is_active=False)
+            super().save(*args, **kwargs)

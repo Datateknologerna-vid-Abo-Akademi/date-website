@@ -4149,3 +4149,85 @@ msgstr "PDF:en har för många sidor."
 
 msgid "Kvitto #%(pk)s"
 msgstr "Kvitto #%(pk)s"
+
+# Expenses signature strings
+msgid "Signaturbilden får vara högst %(megabytes)d MB."
+msgstr "Signaturbilden får vara högst %(megabytes)d MB."
+
+msgid "Endast PNG-, JPEG- och WebP-bilder är tillåtna."
+msgstr "Endast PNG-, JPEG- och WebP-bilder är tillåtna."
+
+msgid "Signaturbilden har för många pixlar. Förminska den och försök igen."
+msgstr "Signaturbilden har för många pixlar. Förminska den och försök igen."
+
+msgid "Filen är inte en giltig bild."
+msgstr "Filen är inte en giltig bild."
+
+msgid "Signaturbild"
+msgstr "Signaturbild"
+
+msgid "Skrivs ut under signaturen i PDF:en."
+msgstr "Skrivs ut under signaturen i PDF:en."
+
+msgid "En bild med genomskinlig bakgrund blir snyggast."
+msgstr "En bild med genomskinlig bakgrund blir snyggast."
+
+msgid "Aktiv"
+msgstr "Aktiv"
+
+msgid "Den aktiva signaturen stämplas på de utlägg du signerar. Bara en signatur kan vara aktiv."
+msgstr "Den aktiva signaturen stämplas på de utlägg du signerar. Bara en signatur kan vara aktiv."
+
+msgid "Uppladdad av"
+msgstr "Uppladdad av"
+
+msgid "Kassörens signatur"
+msgstr "Kassörens signatur"
+
+msgid "Kassörens signaturer"
+msgstr "Kassörens signaturer"
+
+msgid "Signerad av"
+msgstr "Signerad av"
+
+msgid "Förhandsgranskning"
+msgstr "Förhandsgranskning"
+
+msgid "Signerad"
+msgstr "Signerad"
+
+msgid "Inte signerad"
+msgstr "Inte signerad"
+
+msgid "Stämpla kassörens signatur"
+msgstr "Stämpla kassörens signatur"
+
+msgid "Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."
+msgstr "Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."
+
+msgid "{count} utlägg signerade med signaturen {name}."
+msgstr "{count} utlägg signerade med signaturen {name}."
+
+msgid "{count} utlägg var redan signerade."
+msgstr "{count} utlägg var redan signerade."
+
+msgid "{count} utlägg var inte godkända och signerades inte."
+msgstr "{count} utlägg var inte godkända och signerades inte."
+
+msgid "{count} utlägg kunde inte signeras eftersom PDF:en inte kunde köas."
+msgstr "{count} utlägg kunde inte signeras eftersom PDF:en inte kunde köas."
+
+msgid "Ta bort signaturen"
+msgstr "Ta bort signaturen"
+
+msgid "{count} signeringar borttagna."
+msgstr "{count} signeringar borttagna."
+
+msgid "{count} utlägg var inte signerade."
+msgstr "{count} utlägg var inte signerade."
+
+msgid "{count} signeringar kunde inte tas bort eftersom PDF:en inte kunde köas."
+msgstr "{count} signeringar kunde inte tas bort eftersom PDF:en inte kunde köas."
+
+msgid "Signaturen finns inte."
+msgstr "Signaturen finns inte."

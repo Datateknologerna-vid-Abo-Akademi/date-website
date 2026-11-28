@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 
 from .forms import ExpenseClaimForm
-from .models import ExpenseClaim, ExpenseReceipt
+from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .tasks import generate_expense_pdf
 
 logger = logging.getLogger("date")
@@ -117,5 +117,25 @@ def download_pdf(request, pk):
     except FileNotFoundError:
         logger.warning("Claim PDF missing in storage: %s", claim.pdf.name)
         raise Http404(_("PDF:en har inte genererats än.")) from None
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+def signature_image(request, pk):
+    """Stream one signature image to staff, so the admin can preview it.
+
+    The image lives in private storage, so it is previewed through Django like a
+    receipt and never through a storage URL.
+    """
+    if not request.user.is_staff:
+        raise Http404
+    signature = get_object_or_404(ExpenseSignature, pk=pk)
+    content_type = guess_type(signature.image.name)[0] or "image/png"
+    try:
+        response = FileResponse(signature.image.open("rb"), content_type=content_type)
+    except FileNotFoundError:
+        logger.warning("Signature image missing in storage: %s", signature.image.name)
+        raise Http404(_("Signaturen finns inte.")) from None
     response["Cache-Control"] = "private, no-store"
     return response

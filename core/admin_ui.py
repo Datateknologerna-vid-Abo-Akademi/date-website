@@ -155,6 +155,12 @@ SIDEBAR_NAVIGATION = (
                 url_name='admin:expenses_expenseclaim_changelist',
                 permission='expenses.view_expenseclaim',
             ),
+            AdminLink(
+                _('Kassörens signatur'),
+                icon='draw',
+                url_name='admin:expenses_expensesignature_changelist',
+                permission='expenses.view_expensesignature',
+            ),
         ),
     ),
     AdminSidebarGroup(

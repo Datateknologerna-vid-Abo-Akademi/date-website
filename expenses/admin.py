@@ -1,5 +1,6 @@
 import logging
 
+from django import forms
 from django.contrib import admin, messages
 from django.urls import reverse
 from django.utils import timezone
@@ -9,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.admin_base import CompactTabularInline, ModelAdmin
 
-from .models import ExpenseClaim, ExpenseReceipt
+from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .tasks import generate_expense_pdf
 
 logger = logging.getLogger("date")
@@ -43,6 +44,63 @@ class ExpenseReceiptInline(CompactTabularInline):
         )
 
 
+class ExpenseSignatureForm(forms.ModelForm):
+    """Admin form for the signature image.
+
+    Only one row may be active, and ``ExpenseSignature.save()`` keeps that rule
+    by deactivating the previous row in the same transaction. Checking the
+    partial unique constraint here would compare against the state before that
+    save, which still has the old row active, so a renewal would be refused
+    before it could do its job. A row that is being activated is therefore left
+    to the save; every other constraint is still checked.
+    """
+
+    class Meta:
+        model = ExpenseSignature
+        fields = ("name", "image", "is_active")
+
+    def validate_constraints(self):
+        if self.cleaned_data.get("is_active"):
+            return
+        super().validate_constraints()
+
+
+@admin.register(ExpenseSignature)
+class ExpenseSignatureAdmin(ModelAdmin):
+    """Upload the money responsible's signature once, and renew it by year.
+
+    The image is stamped onto every claim that is signed while the row is
+    active. The older rows are kept: a claim signed last year keeps pointing at
+    the signature it was signed with, so its PDF is rebuilt unchanged.
+    """
+
+    form = ExpenseSignatureForm
+    list_display = ("name", "is_active", "uploaded_at", "uploaded_by")
+    fields = ("name", "image", "image_preview", "is_active", "uploaded_by", "uploaded_at")
+    readonly_fields = ("image_preview", "uploaded_by", "uploaded_at")
+
+    @admin.display(description=_("Förhandsgranskning"))
+    def image_preview(self, obj):
+        if not obj.pk or not obj.image:
+            return "-"
+        return format_html(
+            '<img src="{}" alt="{}" style="max-width: 100%; max-height: 12rem;">',
+            reverse("expenses:signature-image", args=[obj.pk]),
+            _("Kassörens signatur"),
+        )
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.uploaded_by = request.user
+        super().save_model(request, obj, form, change)
+
+    def has_delete_permission(self, request, obj=None):
+        # A signature a claim was signed with is part of that claim's record.
+        if obj is not None and obj.signed_claims.exists():
+            return False
+        return super().has_delete_permission(request, obj)
+
+
 @admin.register(ExpenseClaim)
 class ExpenseClaimAdmin(ModelAdmin):
     list_display = (
@@ -53,6 +111,7 @@ class ExpenseClaimAdmin(ModelAdmin):
         "submitted_by",
         "submitted_at",
         "pdf_ready",
+        "signed",
     )
     list_filter = ("status", "payment_method")
     list_select_related = ("submitted_by", "reviewed_by")
@@ -64,7 +123,15 @@ class ExpenseClaimAdmin(ModelAdmin):
         "submitted_by__username",
     )
     date_hierarchy = "submitted_at"
-    readonly_fields = ("submitted_by", "submitted_at", "pdf_download_link", "pdf_generated_at")
+    readonly_fields = (
+        "submitted_by",
+        "submitted_at",
+        "signature_link",
+        "signed_by",
+        "treasurer_signature_date",
+        "pdf_download_link",
+        "pdf_generated_at",
+    )
     fields = (
         "recipient_name",
         "description",
@@ -76,12 +143,14 @@ class ExpenseClaimAdmin(ModelAdmin):
         "status",
         "reviewed_by",
         "reviewed_at",
+        "signature_link",
+        "signed_by",
         "treasurer_signature_date",
         "pdf_download_link",
         "pdf_generated_at",
     )
     inlines = (ExpenseReceiptInline,)
-    actions = ("regenerate_pdf", "mark_approved", "mark_rejected")
+    actions = ("mark_approved", "mark_rejected", "stamp_signature", "clear_signature", "regenerate_pdf")
 
     def has_add_permission(self, request):
         # A claim is submitted by a member from the site; the add form could not
@@ -92,6 +161,10 @@ class ExpenseClaimAdmin(ModelAdmin):
     def pdf_ready(self, obj):
         return bool(obj.pdf)
 
+    @admin.display(boolean=True, description=_("Signerad"))
+    def signed(self, obj):
+        return obj.signature_id is not None
+
     @admin.display(description=_("PDF"))
     def pdf_download_link(self, obj):
         if not obj.pk or not obj.pdf:
@@ -101,6 +174,121 @@ class ExpenseClaimAdmin(ModelAdmin):
             reverse("expenses:pdf", args=[obj.pk]),
             _("Ladda ned PDF"),
         )
+
+    @admin.display(description=_("Kassörens signatur"))
+    def signature_link(self, obj):
+        if not obj.signature_id:
+            return _("Inte signerad")
+        return format_html(
+            '<a href="{}">{}</a>',
+            reverse("admin:expenses_expensesignature_change", args=[obj.signature_id]),
+            obj.signature.name,
+        )
+
+    @admin.action(description=_("Stämpla kassörens signatur"), permissions=["change"])
+    def stamp_signature(self, request, queryset):
+        signature = ExpenseSignature.objects.filter(is_active=True).first()
+        if signature is None:
+            self.message_user(
+                request,
+                _("Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."),
+                level=messages.WARNING,
+            )
+            return
+
+        signed = failed = already_signed = not_approved = 0
+        today = timezone.localdate()
+        for claim in queryset:
+            if claim.signature_id is not None:
+                already_signed += 1
+                continue
+            if claim.status != ExpenseClaim.STATUS_APPROVED:
+                not_approved += 1
+                continue
+            claim.signature = signature
+            claim.signed_by = request.user
+            claim.treasurer_signature_date = today
+            claim.save(update_fields=["signature", "signed_by", "treasurer_signature_date"])
+            try:
+                generate_expense_pdf.delay(claim.pk)
+            except Exception:
+                # A claim is signed when its PDF shows the signature. If the
+                # rebuild cannot be queued, put the row back rather than leave
+                # the record saying signed over a blank line.
+                logger.exception("Could not queue the signed PDF for expense claim %s", claim.pk)
+                claim.signature = None
+                claim.signed_by = None
+                claim.treasurer_signature_date = None
+                claim.save(update_fields=["signature", "signed_by", "treasurer_signature_date"])
+                failed += 1
+            else:
+                signed += 1
+
+        self.message_user(
+            request,
+            format_lazy(_("{count} utlägg signerade med signaturen {name}."), count=signed, name=signature.name),
+            level=messages.SUCCESS if signed else messages.WARNING,
+        )
+        if already_signed:
+            self.message_user(
+                request,
+                format_lazy(_("{count} utlägg var redan signerade."), count=already_signed),
+                level=messages.WARNING,
+            )
+        if not_approved:
+            self.message_user(
+                request,
+                format_lazy(_("{count} utlägg var inte godkända och signerades inte."), count=not_approved),
+                level=messages.WARNING,
+            )
+        if failed:
+            self.message_user(
+                request,
+                format_lazy(_("{count} utlägg kunde inte signeras eftersom PDF:en inte kunde köas."), count=failed),
+                level=messages.ERROR,
+            )
+
+    @admin.action(description=_("Ta bort signaturen"), permissions=["change"])
+    def clear_signature(self, request, queryset):
+        cleared = failed = not_signed = 0
+        for claim in queryset:
+            if claim.signature_id is None:
+                not_signed += 1
+                continue
+            previous = (claim.signature_id, claim.signed_by_id, claim.treasurer_signature_date)
+            claim.signature = None
+            claim.signed_by = None
+            claim.treasurer_signature_date = None
+            claim.save(update_fields=["signature", "signed_by", "treasurer_signature_date"])
+            try:
+                generate_expense_pdf.delay(claim.pk)
+            except Exception:
+                logger.exception("Could not queue the unsigned PDF for expense claim %s", claim.pk)
+                claim.signature_id, claim.signed_by_id, claim.treasurer_signature_date = previous
+                claim.save(update_fields=["signature", "signed_by", "treasurer_signature_date"])
+                failed += 1
+            else:
+                cleared += 1
+
+        self.message_user(
+            request,
+            format_lazy(_("{count} signeringar borttagna."), count=cleared),
+            level=messages.SUCCESS if cleared else messages.WARNING,
+        )
+        if not_signed:
+            self.message_user(
+                request,
+                format_lazy(_("{count} utlägg var inte signerade."), count=not_signed),
+                level=messages.WARNING,
+            )
+        if failed:
+            self.message_user(
+                request,
+                format_lazy(
+                    _("{count} signeringar kunde inte tas bort eftersom PDF:en inte kunde köas."), count=failed
+                ),
+                level=messages.ERROR,
+            )
 
     @admin.action(description=_("Generera PDF på nytt"), permissions=["change"])
     def regenerate_pdf(self, request, queryset):

@@ -1,6 +1,7 @@
 import io
 import shutil
 import tempfile
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +14,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -22,9 +24,9 @@ from pypdf import PdfReader, PdfWriter
 
 from members.models import Member
 
-from .admin import ExpenseReceiptInline
+from .admin import ExpenseClaimAdmin, ExpenseReceiptInline, ExpenseSignatureAdmin
 from .forms import MAX_RECEIPTS, ExpenseClaimForm
-from .models import MAX_RECEIPT_BYTES, ExpenseClaim, ExpenseReceipt
+from .models import MAX_RECEIPT_BYTES, ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .tasks import generate_expense_pdf
 from .views import _enqueue_pdf_generation
 
@@ -107,6 +109,25 @@ def make_claim(member, **overrides):
 def make_receipt(claim, name='kvitto.png', content=None):
     upload = SimpleUploadedFile(name, content if content is not None else image_bytes('PNG'))
     return ExpenseReceipt.objects.create(claim=claim, file=upload)
+
+
+def signature_bytes(size=(240, 90)):
+    """A transparent PNG, the shape a scanned signature usually has."""
+    buffer = io.BytesIO()
+    Image.new('RGBA', size, (0, 0, 0, 0)).save(buffer, 'PNG')
+    return buffer.getvalue()
+
+
+def signature_upload(name='signatur.png', content=None):
+    return SimpleUploadedFile(name, signature_bytes() if content is None else content, content_type='image/png')
+
+
+def make_signature(name='Eva Kassör', active=False, content=None):
+    return ExpenseSignature.objects.create(
+        name=name,
+        image=signature_upload(content=content),
+        is_active=active,
+    )
 
 
 class TemporaryMediaMixin:
@@ -409,6 +430,7 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         cls.pdf_claim = make_claim(cls.owner, recipient_name='PDF Testare')
         cls.pdf_claim.pdf.save(f'kostnadsersattning-{cls.pdf_claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
         cls.no_pdf_claim = make_claim(cls.owner, recipient_name='Ingen PDF')
+        cls.signature = make_signature(active=True)
 
     def login(self, member):
         self.client.force_login(member, backend='members.backends.AuthBackend')
@@ -420,6 +442,7 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
             reverse('expenses:detail', args=[self.claim.pk]),
             reverse('expenses:receipt', args=[self.receipt.pk]),
             reverse('expenses:pdf', args=[self.pdf_claim.pk]),
+            reverse('expenses:signature-image', args=[self.signature.pk]),
         )
 
         for url in urls:
@@ -543,6 +566,32 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
 
         self.assertEqual(response.status_code, 404)
 
+    def test_staff_can_stream_a_signature_image(self):
+        self.login(self.staff)
+
+        response = self.client.get(reverse('expenses:signature-image', args=[self.signature.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'image/png')
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+        self.assertEqual(b''.join(response.streaming_content), signature_bytes())
+
+    def test_members_cannot_read_a_signature_image(self):
+        self.login(self.owner)
+
+        response = self.client.get(reverse('expenses:signature-image', args=[self.signature.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_signature_image_missing_from_storage_is_a_404(self):
+        self.login(self.staff)
+        signature = make_signature()
+        signature.image.storage.delete(signature.image.name)
+
+        response = self.client.get(reverse('expenses:signature-image', args=[signature.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
     def test_create_page_prefills_the_recipient_with_the_members_full_name(self):
         self.login(self.poster)
 
@@ -621,6 +670,80 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         self.assertNotContains(response, 'Kostnadsersättning')
 
 
+class ExpenseSignatureModelTests(TemporaryMediaMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = make_member('signature-model-member')
+
+    def test_activating_a_signature_deactivates_the_one_that_was_active(self):
+        previous = make_signature(name='Förra året', active=True)
+        renewed = make_signature(name='I år', active=True)
+
+        previous.refresh_from_db()
+        renewed.refresh_from_db()
+        self.assertFalse(previous.is_active)
+        self.assertTrue(renewed.is_active)
+
+    def test_the_database_refuses_a_second_active_signature(self):
+        previous = make_signature(name='Förra året', active=True)
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            # bulk_create skips save(), so this reaches the partial unique index.
+            ExpenseSignature.objects.bulk_create([ExpenseSignature(name='Dubbel', image='x.png', is_active=True)])
+
+        self.assertTrue(ExpenseSignature.objects.get(pk=previous.pk).is_active)
+
+    def test_the_stored_name_is_random_and_keeps_the_extension(self):
+        signature = make_signature()
+
+        path = Path(signature.image.name)
+        self.assertEqual(path.parent, Path('expenses/signatures'))
+        self.assertEqual(path.suffix, '.png')
+        self.assertRegex(path.stem, r'^[0-9a-f]{32}$')
+
+    def test_a_real_png_passes_validation(self):
+        signature = ExpenseSignature(name='Eva Kassör', image=signature_upload())
+
+        signature.full_clean()
+
+    def test_a_renamed_file_that_is_not_an_image_is_refused(self):
+        signature = ExpenseSignature(name='Eva Kassör', image=junk_upload('signatur.png'))
+
+        with self.assertRaises(ValidationError) as raised:
+            signature.full_clean()
+
+        self.assertIn('Filen är inte en giltig bild.', raised.exception.message_dict['image'])
+
+    def test_a_bmp_renamed_to_png_is_refused(self):
+        buffer = io.BytesIO()
+        Image.new('RGB', (10, 10), 'white').save(buffer, 'BMP')
+        signature = ExpenseSignature(
+            name='Eva Kassör',
+            image=SimpleUploadedFile('signatur.png', buffer.getvalue(), content_type='image/png'),
+        )
+
+        with self.assertRaises(ValidationError):
+            signature.full_clean()
+
+    def test_an_image_over_the_size_cap_is_refused(self):
+        with patch('expenses.models.MAX_SIGNATURE_BYTES', 10):
+            signature = ExpenseSignature(name='Eva Kassör', image=signature_upload())
+
+            with self.assertRaises(ValidationError) as raised:
+                signature.full_clean()
+
+        self.assertIn('Signaturbilden får vara högst', raised.exception.message_dict['image'][0])
+
+    def test_a_signature_a_claim_was_signed_with_cannot_be_deleted(self):
+        signature = make_signature()
+        claim = make_claim(self.member)
+        claim.signature = signature
+        claim.save(update_fields=['signature'])
+
+        with self.assertRaises(ProtectedError):
+            signature.delete()
+
+
 class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -691,10 +814,97 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         self.assertTrue(any('10000000' in line for line in logs.output))
 
 
+class SignedExpensePdfTests(TemporaryMediaMixin, TestCase):
+    """The stamp itself: image on the fixed rule, name and date under it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = make_member('signed-pdf-member')
+        cls.signature = make_signature(name='Eva Kassör', active=True)
+
+    def read_pdf(self, claim):
+        with claim.pdf.storage.open(claim.pdf.name, 'rb') as handle:
+            return handle.read()
+
+    def sign(self, claim, signature=None):
+        claim.signature = signature or self.signature
+        claim.signed_by = self.member
+        claim.treasurer_signature_date = date(2026, 3, 12)
+        claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date'])
+        return claim
+
+    def test_a_signed_claim_carries_the_signature_image_its_name_and_the_date(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='bild.png')
+        self.sign(claim)
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        reader = PdfReader(io.BytesIO(self.read_pdf(claim)))
+        self.assertEqual(len(reader.pages[0].images), 1)
+        text = reader.pages[0].extract_text()
+        self.assertIn('Kassörens signatur:', text)
+        self.assertIn('Eva Kassör', text)
+        self.assertIn('12.03.2026', text)
+
+    def test_an_unsigned_claim_leaves_the_signature_rows_blank(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='bild.png')
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        reader = PdfReader(io.BytesIO(self.read_pdf(claim)))
+        self.assertEqual(len(reader.pages[0].images), 0)
+        text = reader.pages[0].extract_text()
+        self.assertIn('Kassörens signatur:', text)
+        self.assertNotIn('Eva Kassör', text)
+        self.assertNotIn('12.03.2026', text)
+
+    def test_regenerating_after_a_rotation_keeps_the_signature_the_claim_was_signed_with(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='bild.png')
+        self.sign(claim)
+        generate_expense_pdf(claim.pk)
+        # Next year's signature replaces the active one without touching claims.
+        make_signature(name='Ny Kassör', active=True)
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        text = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0].extract_text()
+        self.assertIn('Eva Kassör', text)
+        self.assertNotIn('Ny Kassör', text)
+
+    def test_a_signature_file_missing_from_storage_still_produces_a_pdf(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='bild.png')
+        signature = make_signature(name='Eva Kassör')
+        self.sign(claim, signature)
+        signature.image.storage.delete(signature.image.name)
+
+        with self.assertLogs('date', level='ERROR'):
+            generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        self.assertTrue(self.read_pdf(claim).startswith(b'%PDF-'))
+
+
 class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.staff = make_staff_member('expenses-admin', permissions=('view_expenseclaim', 'change_expenseclaim'))
+        cls.staff = make_staff_member(
+            'expenses-admin',
+            permissions=(
+                'view_expenseclaim',
+                'change_expenseclaim',
+                'view_expensesignature',
+                'add_expensesignature',
+                'change_expensesignature',
+                'delete_expensesignature',
+            ),
+        )
         cls.member = make_member('admin-claim-owner')
         cls.claim = make_claim(cls.member)
         cls.other_claim = make_claim(cls.member, recipient_name='Andra utlägget')
@@ -703,7 +913,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
     def setUp(self):
         self.client.force_login(self.staff, backend='members.backends.AuthBackend')
 
-    def post_action(self, action, claims):
+    def post_action(self, action, claims, follow=False):
         return self.client.post(
             reverse('admin:expenses_expenseclaim_changelist'),
             {
@@ -711,7 +921,15 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
                 '_selected_action': [str(claim.pk) for claim in claims],
                 'index': '0',
             },
+            follow=follow,
         )
+
+    def approve(self, claim):
+        claim.status = ExpenseClaim.STATUS_APPROVED
+        claim.reviewed_by = self.staff
+        claim.reviewed_at = timezone.localdate()
+        claim.save(update_fields=['status', 'reviewed_by', 'reviewed_at'])
+        return claim
 
     def test_admin_refuses_to_add_a_claim(self):
         response = self.client.get(reverse('admin:expenses_expenseclaim_add'))
@@ -779,6 +997,180 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
         self.claim.refresh_from_db()
         self.assertEqual(self.claim.status, ExpenseClaim.STATUS_REJECTED)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_stamp_signature_signs_an_approved_claim(self, delay):
+        signature = make_signature(name='Eva Kassör', active=True)
+        claim = self.approve(self.claim)
+
+        response = self.post_action('stamp_signature', [claim])
+
+        self.assertEqual(response.status_code, 302)
+        claim.refresh_from_db()
+        self.assertEqual(claim.signature, signature)
+        self.assertEqual(claim.signed_by, self.staff)
+        self.assertEqual(claim.treasurer_signature_date, timezone.localdate())
+        delay.assert_called_once_with(claim.pk)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_stamp_signature_leaves_a_claim_that_is_not_approved_alone(self, delay):
+        make_signature(active=True)
+
+        response = self.post_action('stamp_signature', [self.claim], follow=True)
+
+        self.claim.refresh_from_db()
+        self.assertIsNone(self.claim.signature)
+        delay.assert_not_called()
+        self.assertContains(response, 'var inte godkända')
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_stamp_signature_does_not_replace_an_existing_signature(self, delay):
+        previous = make_signature(name='Förra året', active=True)
+        claim = self.approve(self.claim)
+        claim.signature = previous
+        claim.save(update_fields=['signature'])
+        make_signature(name='I år', active=True)
+
+        self.post_action('stamp_signature', [claim])
+
+        claim.refresh_from_db()
+        self.assertEqual(claim.signature, previous)
+        delay.assert_not_called()
+
+    def test_stamp_signature_without_an_active_signature_signs_nothing(self):
+        claim = self.approve(self.claim)
+
+        response = self.post_action('stamp_signature', [claim], follow=True)
+
+        claim.refresh_from_db()
+        self.assertIsNone(claim.signature)
+        self.assertContains(response, 'Ingen aktiv signatur finns')
+
+    @patch('expenses.admin.generate_expense_pdf.delay', side_effect=RuntimeError('broker down'))
+    def test_stamp_signature_rolls_the_claim_back_when_the_task_cannot_be_queued(self, delay):
+        make_signature(active=True)
+        claim = self.approve(self.claim)
+
+        with self.assertLogs('date', level='ERROR'):
+            self.post_action('stamp_signature', [claim])
+
+        claim.refresh_from_db()
+        self.assertIsNone(claim.signature)
+        self.assertIsNone(claim.signed_by)
+        self.assertIsNone(claim.treasurer_signature_date)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_clear_signature_removes_the_signing_and_rebuilds_the_pdf(self, delay):
+        signature = make_signature(active=True)
+        claim = self.approve(self.claim)
+        claim.signature = signature
+        claim.signed_by = self.staff
+        claim.treasurer_signature_date = timezone.localdate()
+        claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date'])
+
+        self.post_action('clear_signature', [claim])
+
+        claim.refresh_from_db()
+        self.assertIsNone(claim.signature)
+        self.assertIsNone(claim.signed_by)
+        self.assertIsNone(claim.treasurer_signature_date)
+        delay.assert_called_once_with(claim.pk)
+
+    def test_a_new_signature_upload_records_the_uploader(self):
+        response = self.client.post(
+            reverse('admin:expenses_expensesignature_add'),
+            {'name': 'Eva Kassör', 'image': signature_upload(), 'is_active': 'on'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        signature = ExpenseSignature.objects.get(name='Eva Kassör')
+        self.assertEqual(signature.uploaded_by, self.staff)
+        self.assertTrue(signature.is_active)
+
+    def test_activating_a_new_signature_in_the_admin_deactivates_the_previous_one(self):
+        previous = make_signature(name='Förra året', active=True)
+        renewed = make_signature(name='I år')
+
+        self.client.post(
+            reverse('admin:expenses_expensesignature_change', args=[renewed.pk]),
+            {'name': renewed.name, 'image': signature_upload(), 'is_active': 'on'},
+        )
+
+        previous.refresh_from_db()
+        renewed.refresh_from_db()
+        self.assertFalse(previous.is_active)
+        self.assertTrue(renewed.is_active)
+
+    def test_the_signature_preview_points_at_the_authenticated_image_view(self):
+        signature = make_signature()
+        model_admin = ExpenseSignatureAdmin(ExpenseSignature, admin.site)
+
+        html = model_admin.image_preview(signature)
+
+        self.assertIn(reverse('expenses:signature-image', args=[signature.pk]), html)
+
+    def test_the_signature_preview_is_empty_before_the_object_is_saved(self):
+        model_admin = ExpenseSignatureAdmin(ExpenseSignature, admin.site)
+
+        self.assertEqual(model_admin.image_preview(ExpenseSignature()), '-')
+
+    def test_a_signature_a_claim_was_signed_with_cannot_be_deleted_in_the_admin(self):
+        signature = make_signature()
+        claim = self.approve(self.claim)
+        claim.signature = signature
+        claim.save(update_fields=['signature'])
+        model_admin = ExpenseSignatureAdmin(ExpenseSignature, admin.site)
+        request = RequestFactory().get('/')
+        request.user = self.staff
+
+        self.assertFalse(model_admin.has_delete_permission(request, signature))
+        self.assertTrue(model_admin.has_delete_permission(request, make_signature(name='Oanvänd')))
+
+    def test_the_signed_column_follows_the_signature(self):
+        model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)
+        claim = self.approve(self.claim)
+        self.assertFalse(model_admin.signed(claim))
+
+        claim.signature = make_signature()
+        claim.save(update_fields=['signature'])
+
+        self.assertTrue(model_admin.signed(claim))
+
+    def test_the_signature_link_shows_the_stored_signature(self):
+        model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)
+        signature = make_signature(name='Eva Kassör')
+        claim = self.approve(self.claim)
+
+        self.assertEqual(model_admin.signature_link(claim), 'Inte signerad')
+
+        claim.signature = signature
+        claim.save(update_fields=['signature'])
+        html = model_admin.signature_link(claim)
+
+        self.assertIn(reverse('admin:expenses_expensesignature_change', args=[signature.pk]), html)
+        self.assertIn('Eva Kassör', html)
+
+    def test_the_signature_change_page_renders_the_preview(self):
+        signature = make_signature(name='Eva Kassör')
+
+        response = self.client.get(reverse('admin:expenses_expensesignature_change', args=[signature.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse('expenses:signature-image', args=[signature.pk]))
+
+    def test_the_claim_change_page_shows_the_signature_it_was_signed_with(self):
+        signature = make_signature(name='Eva Kassör')
+        claim = self.approve(self.claim)
+        claim.signature = signature
+        claim.signed_by = self.staff
+        claim.treasurer_signature_date = timezone.localdate()
+        claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date'])
+
+        response = self.client.get(reverse('admin:expenses_expenseclaim_change', args=[claim.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Eva Kassör')
+        self.assertContains(response, 'Signerad av')
 
 
 class ReceiptSafetyLimitTests(TemporaryMediaMixin, TestCase):

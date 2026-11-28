@@ -10,4 +10,5 @@ urlpatterns = [
     path('<int:pk>/', views.expense_detail, name='detail'),
     path('<int:pk>/pdf/', views.download_pdf, name='pdf'),
     path('receipt/<int:pk>/', views.receipt_file, name='receipt'),
+    path('signature/<int:pk>/', views.signature_image, name='signature-image'),
 ]

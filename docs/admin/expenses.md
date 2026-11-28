@@ -1,6 +1,6 @@
 # Expenses Admin Guide
 
-Members can ask the association to reimburse a purchase through **Kostnadsersättningar** on the website. The treasurer reviews the claim in the admin, approves or rejects it, downloads the generated PDF, signs the paper copy and pays the money. The app does not move money by itself.
+Members can ask the association to reimburse a purchase through **Kostnadsersättningar** on the website. The treasurer reviews the claim in the admin, approves or rejects it, signs it there and downloads the finished PDF. The app does not move money by itself.
 
 ## What the member does
 
@@ -13,9 +13,22 @@ The member sees only their own claims, receipts and status. They never see the g
 
 ## What the treasurer does
 
-The claims are under **Expenses → Expense claims** in the admin sidebar. The list shows the recipient, amount, payment method, status, who submitted it, the submission time and whether the PDF is ready. Search by recipient, description or member; filter by status and payment method; use the date tree to narrow by submission date.
+The claims are under **Expenses → Expense claims** in the admin sidebar. The list shows the recipient, amount, payment method, status, who submitted it, the submission time, whether the PDF is ready and whether the claim is signed. Search by recipient, description or member; filter by status and payment method; use the date tree to narrow by submission date.
 
-Opening a claim shows every field the member submitted and a read-only list of the receipts. **Öppna kvitto** opens one in a new tab. Receipts cannot be added or removed in the admin: the signed PDF was built from them. The PDF link sits in the form when the file exists; if it does not, the page says the PDF is not generated yet.
+Opening a claim shows every field the member submitted, a read-only list of the receipts and the signing, if the claim has one. **Öppna kvitto** opens a receipt in a new tab. Receipts cannot be added or removed in the admin: the signed PDF was built from them. The PDF link sits in the form when the file exists; if it does not, the page says the PDF is not generated yet.
+
+### Upload the signature once
+
+The signature image is uploaded once, and again only when the money responsible changes. It lives under **Expenses → Kassörens signatur**:
+
+1. Choose **Lägg till kassörens signatur**.
+2. Fill in **Namn** exactly as it should read under the signature in the PDF, for example "Eva Testare, kassör".
+3. Attach **Signaturbild**: PNG, JPEG or WebP, at most 2 MB. A PNG with a transparent background looks best, because the image is placed on the signature line and the line stays visible.
+4. Tick **Aktiv** and save.
+
+Only one signature can be active at a time, so ticking **Aktiv** on the new one deactivates the old one in the same save. The old rows stay: a claim that was signed with last year's signature still shows that signature if its PDF is rebuilt later. A signature that a claim was signed with cannot be deleted, only deactivated.
+
+### Approve, then sign
 
 The two decision actions work on the checkboxes in the list. They only touch claims that are still **Väntar**; a claim that already has a decision is left alone, and the message under the table says how many were skipped, so a second click cannot overwrite the first decision:
 
@@ -24,18 +37,31 @@ The two decision actions work on the checkboxes in the list. They only touch cla
 
 Both only write the decision; they send nothing to the member and do not pay anything. Tell the member yourself if the claim is rejected, and pay approved claims the way the member asked (cash or bank transfer to the stored IBAN).
 
-**Generera PDF på nytt** queues a new PDF for the selected claims, for example after a rendering problem. The old file is replaced only after the new one is stored, and the page says so if a task could not be queued. The generated PDF contains:
+Signing is the treasurer's own confirmation on top of the board's decision, so it is a separate step and it only works on a claim that is **Godkänd**:
+
+1. Select the approved claims in the list.
+2. Choose **Stämpla kassörens signatur**.
+3. The claim is recorded as signed with the active signature, today's date and you as the signer, and the PDF is rebuilt in the background.
+
+The signature image lands on the **Kassörens signatur:** line, the name from the signature row goes under the line and the date goes on the row below. No PDF tool is involved, and the claim can be downloaded as soon as the rebuild has run. The **Signerad** column shows which claims are signed; the claim page shows the exact signature, the signer and the date.
+
+A claim that already has a signature is skipped, so running the action twice cannot restamp it. **Ta bort signaturen** removes a signing and rebuilds the PDF without it, for example when the wrong signature image was active; the claim can then be signed again.
+
+**Generera PDF på nytt** queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and the page says so if a task could not be queued.
+
+The generated PDF contains:
 
 - the association name, claim number and submission date,
 - the recipient, description, amount, payment method and IBAN,
 - one page per image receipt and the PDF receipts appended after it,
-- a signature block for the approver and the treasurer.
+- a signature block with the approver's line and the treasurer's signature, named and dated once the claim is signed.
 
-Print it, sign it and keep it with the accounting material. **Kassörens signeringsdatum** is a free date field on the claim for recording when the signed copy was dated.
+Download the PDF and keep it with the accounting material. **Kassörens signeringsdatum** is written by the signing action; it is not edited by hand.
 
 ## Notes
 
 - A claim can only be created from the website, not from the admin. There is no add button, because a claim belongs to the member who submitted it.
 - Receipts are read-only in the admin. A wrong or missing receipt means asking the member to submit a new claim.
 - Deleting a member also deletes their claims and the stored receipt and PDF files. Export a signed PDF first if the financial record has to survive.
+- The signature image and the generated PDF are staff only: a member never sees either one.
 - The PDF is Swedish and fixed in layout; the rest of the site can be viewed in English while the paper form stays the one the treasurer files.

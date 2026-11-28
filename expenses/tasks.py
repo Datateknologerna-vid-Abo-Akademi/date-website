@@ -24,7 +24,7 @@ def generate_expense_pdf(expense_id: int) -> None:
     from .models import ExpenseClaim
 
     try:
-        expense = ExpenseClaim.objects.prefetch_related("receipts").get(pk=expense_id)
+        expense = ExpenseClaim.objects.prefetch_related("receipts").select_related("signature").get(pk=expense_id)
     except ExpenseClaim.DoesNotExist:
         logger.warning("Expense claim %s disappeared before its PDF was generated", expense_id)
         return
@@ -128,11 +128,7 @@ def _build_document(expense) -> bytes:
     line_length = 7 * cm
     line_x = margin + 4.5 * cm
 
-    canvas_.setFont(BODY_FONT, 11)
-    for label in ("Godkänd av:", "Datum:", "Kassörens signatur:", "Datum:"):
-        canvas_.drawString(margin, y, label)
-        canvas_.line(line_x, y - 0.1 * cm, line_x + line_length, y - 0.1 * cm)
-        y -= 1.2 * cm if label == "Datum:" else 0.8 * cm
+    _draw_signature_block(canvas_, expense, y, margin, line_x, line_length)
 
     image_number = 0
     for receipt in receipts:
@@ -178,6 +174,69 @@ def _build_document(expense) -> bytes:
     output = io.BytesIO()
     writer.write(output)
     return output.getvalue()
+
+
+# The printed signature form. Each row carries its label, what fills it, and the
+# gap to the next row; the gaps around the signature row are wider than the rest
+# so the image sits on its rule without reaching the approver's date line.
+SIGNATURE_ROWS = (
+    ("Godkänd av:", "", 0.8 * cm),
+    ("Datum:", "", 1.6 * cm),
+    ("Kassörens signatur:", "signature", 1.4 * cm),
+    ("Datum:", "date", 0),
+)
+SIGNATURE_WIDTH = 5.5 * cm
+SIGNATURE_HEIGHT = 1.2 * cm
+
+
+def _draw_signature_block(canvas_, expense, y: float, margin: float, line_x: float, line_length: float) -> None:
+    """Draw the signature rows, and fill in the ones this claim has answers for.
+
+    An unsigned claim leaves every row blank, exactly like the printed form; a
+    signed one gets the image on the treasurer's rule and the date below it. The
+    layout is the same in both cases, so a signed PDF is the same form as the
+    blank one with the signing filled in.
+    """
+    for label, role, gap in SIGNATURE_ROWS:
+        canvas_.setFont(BODY_FONT, 11)
+        canvas_.drawString(margin, y, label)
+        canvas_.line(line_x, y - 0.1 * cm, line_x + line_length, y - 0.1 * cm)
+        if role == "signature":
+            _draw_claim_signature(canvas_, expense, line_x, y)
+        elif role == "date" and expense.treasurer_signature_date:
+            canvas_.drawString(line_x + 0.2 * cm, y + 0.1 * cm, f"{expense.treasurer_signature_date:%d.%m.%Y}")
+        y -= gap
+
+
+def _draw_claim_signature(canvas_, expense, x: float, y: float) -> None:
+    """Put the claim's own signature image on the rule, name underneath.
+
+    The image is drawn from the claim's stored signature and not from whichever
+    one is active now, which is what keeps a regenerated old PDF showing the
+    signature the claim was actually signed with.
+    """
+    signature = expense.signature
+    if signature is None:
+        return
+    try:
+        with signature.image.open("rb") as file_handle:
+            image = ImageReader(io.BytesIO(file_handle.read()))
+        canvas_.drawImage(
+            image,
+            x + 0.1 * cm,
+            y - 0.05 * cm,
+            width=SIGNATURE_WIDTH,
+            height=SIGNATURE_HEIGHT,
+            preserveAspectRatio=True,
+            anchor="sw",
+            mask="auto",
+        )
+    except Exception:
+        logger.exception("Could not embed signature %s on expense claim %s", signature.pk, expense.pk)
+        return
+    if signature.name:
+        canvas_.setFont(BODY_FONT, 9)
+        canvas_.drawString(x + 0.1 * cm, y - 0.5 * cm, _sanitize(signature.name))
 
 
 def _failure_page(receipt_id: int) -> PdfReader:

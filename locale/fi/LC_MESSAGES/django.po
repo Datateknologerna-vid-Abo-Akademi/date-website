@@ -4217,3 +4217,85 @@ msgstr "PDF:ssä on liikaa sivuja."
 
 msgid "Kvitto #%(pk)s"
 msgstr "Kuitti #%(pk)s"
+
+# Expenses signature strings
+msgid "Signaturbilden får vara högst %(megabytes)d MB."
+msgstr "Allekirjoituskuva saa olla enintään %(megabytes)d MB."
+
+msgid "Endast PNG-, JPEG- och WebP-bilder är tillåtna."
+msgstr "Vain PNG-, JPEG- ja WebP-kuvat ovat sallittuja."
+
+msgid "Signaturbilden har för många pixlar. Förminska den och försök igen."
+msgstr "Allekirjoituskuvassa on liikaa pikseleitä. Pienennä sitä ja yritä uudelleen."
+
+msgid "Filen är inte en giltig bild."
+msgstr "Tiedosto ei ole kelvollinen kuva."
+
+msgid "Signaturbild"
+msgstr "Allekirjoituskuva"
+
+msgid "Skrivs ut under signaturen i PDF:en."
+msgstr "Tulostetaan allekirjoituksen alle PDF:ssä."
+
+msgid "En bild med genomskinlig bakgrund blir snyggast."
+msgstr "Läpinäkyvätaustainen kuva näyttää parhaimmalta."
+
+msgid "Aktiv"
+msgstr "Aktiivinen"
+
+msgid "Den aktiva signaturen stämplas på de utlägg du signerar. Bara en signatur kan vara aktiv."
+msgstr "Aktiivinen allekirjoitus leimataan allekirjoittamiisi kulukorvauksiin. Vain yksi allekirjoitus voi olla aktiivinen."
+
+msgid "Uppladdad av"
+msgstr "Ladannut"
+
+msgid "Kassörens signatur"
+msgstr "Rahastonhoitajan allekirjoitus"
+
+msgid "Kassörens signaturer"
+msgstr "Rahastonhoitajan allekirjoitukset"
+
+msgid "Signerad av"
+msgstr "Allekirjoittanut"
+
+msgid "Förhandsgranskning"
+msgstr "Esikatselu"
+
+msgid "Signerad"
+msgstr "Allekirjoitettu"
+
+msgid "Inte signerad"
+msgstr "Ei allekirjoitettu"
+
+msgid "Stämpla kassörens signatur"
+msgstr "Leimaa rahastonhoitajan allekirjoitus"
+
+msgid "Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."
+msgstr "Aktiivista allekirjoitusta ei ole ladattu. Lisää sellainen kohtaan Rahastonhoitajan allekirjoitus."
+
+msgid "{count} utlägg signerade med signaturen {name}."
+msgstr "{count} kulukorvausta allekirjoitettu allekirjoituksella {name}."
+
+msgid "{count} utlägg var redan signerade."
+msgstr "{count} kulukorvausta oli jo allekirjoitettu."
+
+msgid "{count} utlägg var inte godkända och signerades inte."
+msgstr "{count} kulukorvausta ei ollut hyväksytty, joten niitä ei allekirjoitettu."
+
+msgid "{count} utlägg kunde inte signeras eftersom PDF:en inte kunde köas."
+msgstr "{count} kulukorvausta ei voitu allekirjoittaa, koska PDF:ää ei voitu jonottaa."
+
+msgid "Ta bort signaturen"
+msgstr "Poista allekirjoitus"
+
+msgid "{count} signeringar borttagna."
+msgstr "{count} allekirjoitusta poistettu."
+
+msgid "{count} utlägg var inte signerade."
+msgstr "{count} kulukorvausta ei ollut allekirjoitettu."
+
+msgid "{count} signeringar kunde inte tas bort eftersom PDF:en inte kunde köas."
+msgstr "{count} allekirjoitusta ei voitu poistaa, koska PDF:ää ei voitu jonottaa."
+
+msgid "Signaturen finns inte."
+msgstr "Allekirjoitusta ei ole."
