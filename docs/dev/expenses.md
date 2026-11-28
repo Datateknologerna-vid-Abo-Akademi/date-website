@@ -51,6 +51,8 @@ The view prefills `recipient_name` with the member's name on a GET. On a POST, c
 
 The submit page hides the account number row until **Banköverföring** is chosen, with a few lines of script in the template. It only hides the field: it stays in the form, the model still requires it for a bank claim, and a browser without the script shows it exactly as before.
 
+The amount is the exception to the plain widgets: `localize_money_field` gives it a localised `DecimalField` and a `MoneyInput`, a text input with `inputmode="decimal"`. A member can type **25,50** or **25.50** and the field shows a stored amount back as **25,50**; the admin change form uses the same helper. The model's minimum message names its limit as **0,01**, so the rejected value and the message use one separator.
+
 The signature is uploaded through the admin, so its checks live on the model as validators rather than in a site form.
 
 ## Views and access
@@ -73,7 +75,7 @@ A missing file in storage produces a 404 on the three file views and a log line 
 The document is a filled copy of the association's printed reimbursement form, built with ReportLab on A4:
 
 1. The mark the form carries, `static/date/core/images/expense-form-logo.png`, resolved through the static file finders and drawn behind the title block at the form's own place, with `ASSOCIATION_NAME_FULL` and the title `KOSTNADSERSÄTTNING` beside it. A name too long for the page shrinks with `_fit_size`, and a mark that cannot be read is logged and skipped.
-2. The form's four fields: `Mottagare`, `Vad`, `Summa` with the euro sign, and `Ersättning` with a ticked box for cash or for the bank account.
+2. The form's four fields: `Mottagare`, `Vad`, `Summa` with the euro sign and a decimal comma, and `Ersättning` with a ticked box for cash or for the bank account.
 3. `Beslutsdatum`, from `reviewed_at`.
 4. `Skattmästarens underskrift`, with the claim's signature image on the rule, and `Datum` from `treasurer_signature_date`.
 5. The image receipts, flowed onto as many pages as they need. Each is scaled to the content width and never enlarged past its own pixel size, so a short receipt shares its page with the next one and a full-page photo starts a new one. PDF receipts are appended afterwards with `pypdf` with their own pages unchanged, one at a time, so the whole set is never held in memory together. A digital receipt from a shop therefore arrives as the shop sent it, after the photo pages.

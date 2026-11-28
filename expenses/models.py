@@ -8,6 +8,7 @@ from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
 from schwifty import IBAN
@@ -110,8 +111,8 @@ class ExpenseClaim(models.Model):
         _("Belopp (EUR)"),
         max_digits=8,
         decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))],
-        help_text=_("Beloppet i euro, till exempel 25.50."),
+        validators=[MinValueValidator(Decimal("0.01"), message=_("Beloppet måste vara minst 0,01 EUR."))],
+        help_text=_("Beloppet i euro, till exempel 25,50."),
     )
     payment_method = models.CharField(_("Betalningsmetod"), max_length=4, choices=PAYMENT_CHOICES)
     bank_account = models.CharField(
@@ -178,7 +179,10 @@ class ExpenseClaim(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.recipient_name}, {self.amount} EUR"
+        # Admin titles and breadcrumbs show the amount the way the site does,
+        # with the locale's decimal separator.
+        amount = number_format(self.amount, 2) if self.amount is not None else ""
+        return f"{self.recipient_name}, {amount} EUR"
 
     def get_absolute_url(self):
         return reverse("expenses:detail", args=[self.pk])

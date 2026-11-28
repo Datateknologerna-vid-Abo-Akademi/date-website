@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.admin_base import CompactTabularInline, ModelAdmin
 
+from .forms import localize_money_field
 from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .tasks import generate_expense_pdf
 
@@ -106,6 +107,32 @@ class ExpenseSignatureAdmin(ModelAdmin):
         return super().has_delete_permission(request, obj)
 
 
+class ExpenseClaimAdminForm(forms.ModelForm):
+    """Admin form that takes the amount with a comma, as the site does.
+
+    The admin passes its own field list to the form factory; this one names the
+    editable fields it shows so the form also works on its own.
+    """
+
+    class Meta:
+        model = ExpenseClaim
+        fields = (
+            "recipient_name",
+            "description",
+            "amount",
+            "payment_method",
+            "bank_account",
+            "status",
+            "reviewed_by",
+            "reviewed_at",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "amount" in self.fields:
+            localize_money_field(self.fields["amount"])
+
+
 class SignedFilter(admin.SimpleListFilter):
     """Find the approved claims still waiting for the signature.
 
@@ -129,6 +156,7 @@ class SignedFilter(admin.SimpleListFilter):
 
 @admin.register(ExpenseClaim)
 class ExpenseClaimAdmin(ModelAdmin):
+    form = ExpenseClaimAdminForm
     list_display = (
         "recipient_name",
         "amount",

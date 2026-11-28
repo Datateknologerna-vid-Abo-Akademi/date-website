@@ -1,7 +1,9 @@
+from decimal import Decimal
 from pathlib import Path
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils import formats
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
 from pypdf import PdfReader
@@ -19,6 +21,29 @@ MAX_PDF_PAGES = 50
 # the extension check and be served later as image/jpeg.
 IMAGE_FORMATS = frozenset({"JPEG", "PNG", "GIF", "WEBP"})
 ALLOWED_RECEIPT_TYPES = _("JPEG-, PNG-, GIF- eller WebP-bilder och PDF-filer")
+
+
+class MoneyInput(forms.TextInput):
+    """A text input that shows an amount with the locale's decimal separator.
+
+    A number input is tied to the browser's own number format and cannot show
+    the comma a Finnish or Swedish member expects, so the amount is a text input
+    with a decimal keyboard hint instead.
+    """
+
+    def format_value(self, value):
+        if value is None or value == "":
+            return ""
+        if isinstance(value, Decimal):
+            return formats.number_format(value, decimal_pos=2, force_grouping=False)
+        return super().format_value(value)
+
+
+def localize_money_field(field) -> None:
+    """Make a DecimalField read and write 25,50 as well as 25.50."""
+    attrs = {**field.widget.attrs, "inputmode": "decimal"}
+    field.localize = True
+    field.widget = MoneyInput(attrs=attrs)
 
 
 class MultipleFileInput(forms.FileInput):
@@ -138,9 +163,9 @@ class ExpenseClaimForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-            # The help and error block under each field carries this id, so a
-            # screen reader reads the guidance together with the control.
-            field.widget.attrs.setdefault("aria-describedby", f"id_{name}-help")
+            # The template renders the help and error block under this id, which
+            # is also the one Django points a control with help text at.
+            field.widget.attrs.setdefault("aria-describedby", f"{self[name].auto_id}_helptext")
             if name in ("payment_method", "description", "receipts"):
                 continue
             field.widget.attrs.setdefault("class", "form-control")
@@ -151,7 +176,7 @@ class ExpenseClaimForm(forms.ModelForm):
             ("", _("Välj betalningsmetod")),
             *(choice for choice in payment_choices if choice[0]),
         ]
-        self.fields["amount"].widget.attrs.update({"step": "0.01", "min": "0.01", "inputmode": "decimal"})
+        localize_money_field(self.fields["amount"])
         self.fields["bank_account"].widget.attrs.update({"placeholder": "FI21 1234 5600 0007 85"})
 
     def add_error(self, field, error):

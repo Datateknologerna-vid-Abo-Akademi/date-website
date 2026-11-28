@@ -3959,8 +3959,11 @@ msgstr "Mottagare"
 msgid "Belopp (EUR)"
 msgstr "Belopp (EUR)"
 
-msgid "Beloppet i euro, till exempel 25.50."
-msgstr "Beloppet i euro, till exempel 25.50."
+msgid "Beloppet i euro, till exempel 25,50."
+msgstr "Beloppet i euro, till exempel 25,50."
+
+msgid "Beloppet måste vara minst 0,01 EUR."
+msgstr "Beloppet måste vara minst 0,01 EUR."
 
 msgid "Betalningsmetod"
 msgstr "Betalningsmetod"

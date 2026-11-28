@@ -5,7 +5,7 @@ Members can ask the association to reimburse a purchase through **Kostnadsersät
 ## What the member does
 
 1. Opens **Kostnadsersättningar** and chooses **Skicka in ny kostnadsersättning**.
-2. Fills in the recipient, what the purchase was for, the amount in euros and how they want to be paid. The account number field appears when **Banköverföring** is chosen; the form checks the IBAN and stores it formatted.
+2. Fills in the recipient, what the purchase was for, the amount in euros (with a comma for the cents, 25,50) and how they want to be paid. The account number field appears when **Banköverföring** is chosen; the form checks the IBAN and stores it formatted.
 3. Attaches the receipts. Up to ten files, at most 10 MB each and 30 MB in total; JPEG, PNG, GIF, WebP and PDF are accepted. The form rejects a file that is not a real image or PDF, so a mistyped extension is caught immediately.
 4. Submits. The claim gets the status **Väntar** and the PDF is generated in the background.
 
@@ -45,7 +45,7 @@ Signing is the treasurer's own confirmation on top of the board's decision, so i
 
 The generated PDF is a filled copy of the association's printed reimbursement form, so a signed claim files the same way as a hand-filled one:
 
-- **Mottagare**, **Vad** and **Summa** in euro come from the member's claim,
+- **Mottagare**, **Vad** and **Summa** in euro, with a decimal comma, come from the member's claim,
 - **Ersättning** has the box ticked for cash or for the bank account the member gave,
 - **Beslutsdatum** is the date the claim was approved,
 - **Skattmästarens underskrift** carries the uploaded signature, and **Datum** the day it was signed,

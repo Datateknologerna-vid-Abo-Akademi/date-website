@@ -3987,8 +3987,11 @@ msgstr "Recipient"
 msgid "Belopp (EUR)"
 msgstr "Amount (EUR)"
 
-msgid "Beloppet i euro, till exempel 25.50."
+msgid "Beloppet i euro, till exempel 25,50."
 msgstr "The amount in euros, for example 25.50."
+
+msgid "Beloppet måste vara minst 0,01 EUR."
+msgstr "The amount must be at least EUR 0.01."
 
 msgid "Betalningsmetod"
 msgstr "Payment method"

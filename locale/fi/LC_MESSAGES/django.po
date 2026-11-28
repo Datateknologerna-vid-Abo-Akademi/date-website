@@ -4027,8 +4027,11 @@ msgstr "Vastaanottaja"
 msgid "Belopp (EUR)"
 msgstr "Summa (EUR)"
 
-msgid "Beloppet i euro, till exempel 25.50."
-msgstr "Summa euroina, esimerkiksi 25.50."
+msgid "Beloppet i euro, till exempel 25,50."
+msgstr "Summa euroina, esimerkiksi 25,50."
+
+msgid "Beloppet måste vara minst 0,01 EUR."
+msgstr "Summan måste vara minst 0,01 EUR."
 
 msgid "Betalningsmetod"
 msgstr "Maksutapa"

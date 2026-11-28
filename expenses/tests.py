@@ -26,7 +26,13 @@ from reportlab.pdfgen import canvas
 
 from members.models import Member
 
-from .admin import ExpenseClaimAdmin, ExpenseReceiptInline, ExpenseSignatureAdmin, ExpenseSignatureForm
+from .admin import (
+    ExpenseClaimAdmin,
+    ExpenseClaimAdminForm,
+    ExpenseReceiptInline,
+    ExpenseSignatureAdmin,
+    ExpenseSignatureForm,
+)
 from .forms import MAX_RECEIPTS, ExpenseClaimForm
 from .models import MAX_RECEIPT_BYTES, ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .tasks import generate_expense_pdf
@@ -257,6 +263,11 @@ class ExpenseClaimCleanTests(SimpleTestCase):
 
         claim.clean()
 
+    def test_str_shows_the_amount_with_the_locale_decimal_separator(self):
+        claim = self.claim(amount=Decimal('25.50'))
+
+        self.assertEqual(str(claim), 'Eva Testare, 25,50 EUR')
+
 
 class ExpenseClaimDatabaseRuleTests(TestCase):
     """The validators are backed by database constraints, so a write that skips
@@ -465,7 +476,26 @@ class ExpenseClaimFormTests(TestCase):
     def test_each_control_describes_itself_with_the_help_and_error_block(self):
         html = str(ExpenseClaimForm()['recipient_name'])
 
-        self.assertIn('aria-describedby="id_recipient_name-help"', html)
+        self.assertIn('aria-describedby="id_recipient_name_helptext"', html)
+
+    def test_an_amount_typed_with_a_comma_is_accepted(self):
+        form = claim_form([png_upload()], amount='25,50')
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['amount'], Decimal('25.50'))
+
+    def test_the_amount_is_a_decimal_text_input_not_a_browser_number(self):
+        html = str(ExpenseClaimForm()['amount'])
+
+        self.assertIn('type="text"', html)
+        self.assertIn('inputmode="decimal"', html)
+        self.assertNotIn('type="number"', html)
+
+    def test_an_amount_below_the_minimum_names_the_limit_with_a_comma(self):
+        form = claim_form([png_upload()], amount='0,00')
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('0,01', form.errors['amount'][0])
 
     def test_bank_claim_without_an_iban_is_rejected_by_model_validation(self):
         form = claim_form([png_upload()], payment_method=ExpenseClaim.PAYMENT_BANK, bank_account='')
@@ -896,8 +926,8 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         claim.refresh_from_db()
         text = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0].extract_text()
         self.assertIn('Eva Testare', text)
-        # The form prints the amount with the euro sign rather than "EUR".
-        self.assertIn('25.50', text)
+        # The form prints the amount with the euro sign and a decimal comma.
+        self.assertIn('25,50', text)
         self.assertIn('€', text)
         self.assertIn('FI21 1234 5600 0007 85', text)
 
@@ -1322,6 +1352,13 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         html = str(ExpenseSignatureForm()['image'])
 
         self.assertIn('accept="image/png,image/jpeg,image/webp"', html)
+
+    def test_the_admin_amount_field_shows_and_takes_a_comma(self):
+        form = ExpenseClaimAdminForm()
+
+        self.assertTrue(form.fields['amount'].localize)
+        self.assertIn('inputmode="decimal"', str(form['amount']))
+        self.assertIn('value="25,50"', str(ExpenseClaimAdminForm(instance=self.claim)['amount']))
 
     def test_the_signature_link_shows_the_stored_signature(self):
         model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)

@@ -232,7 +232,9 @@ def _draw_field(canvas_, y: float, label: str, text) -> float:
 def _draw_sum_field(canvas_, y: float, amount) -> float:
     canvas_.setFont(BOLD_FONT, BODY_SIZE)
     canvas_.drawString(LABEL_X, y, "Summa")
-    amount_text = _sanitize(amount)
+    # The form is Finnish and Swedish, where the decimal separator is a comma,
+    # not the dot a Decimal prints by default.
+    amount_text = _sanitize(f"{amount:.2f}".replace(".", ","))
     canvas_.setFont(BODY_FONT, BODY_SIZE)
     canvas_.drawString(VALUE_X, y, amount_text)
     canvas_.setFont(BOLD_FONT, BODY_SIZE)
