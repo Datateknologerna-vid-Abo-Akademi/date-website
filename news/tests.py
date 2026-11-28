@@ -1,9 +1,12 @@
-from django.test import Client, TestCase
+from datetime import timedelta
+
+from django.core.cache import cache
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from members.models import Member
-from news.models import Post
+from news.models import Category, Post
 
 
 class NewsTestCase(TestCase):
@@ -13,7 +16,7 @@ class NewsTestCase(TestCase):
             title='Test news',
             slug='test',
             author_id=self.member.id,
-            published_time=timezone.now() - timezone.timedelta(seconds=1),
+            published_time=timezone.now() - timedelta(seconds=1),
         )
         self.assertIsNotNone(self.post)
         self.assertTrue(self.post.published)
@@ -205,3 +208,84 @@ class PageWindowTestCase(TestCase):
 def _fake_page(number, total):
     paginator = type('FakePaginator', (), {'num_pages': total})()
     return type('FakePage', (), {'number': number, 'paginator': paginator})()
+
+
+class AlbinsAngelsBadgeTests(TestCase):
+    """The badge is an opt-in block override, and the snippet gates on the name.
+
+    DaTe and Pulterit show it by overriding the block in the shared article and
+    index templates, so the shared templates render nothing for associations that
+    do not ask for it. The dev database has no post in this category, which is why
+    this is asserted here rather than in a capture.
+    """
+
+    def make_post(self, *, category_name: str, slug: str) -> Post:
+        author = Member.objects.create(username=f"author-{slug}", password="test")
+        category = Category.objects.create(name=category_name, slug=f"{slug}-category")
+        return Post.objects.create(
+            title=f"Post {slug}",
+            slug=slug,
+            author=author,
+            category=category,
+            published_time=timezone.now() - timedelta(seconds=1),
+        )
+
+    def test_the_article_page_shows_the_badge_for_that_category(self):
+        post = self.make_post(category_name="Albins Angels", slug="aa-post")
+
+        response = self.client.get(post.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "aa-img")
+
+    def test_another_category_renders_no_badge(self):
+        post = self.make_post(category_name="Nyheter", slug="plain-post")
+
+        response = self.client.get(post.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "aa-img")
+
+
+class TitleShineTests(TestCase):
+    """The title_shine checkbox adds the title-shine class on the list and article."""
+
+    def setUp(self):
+        cache.clear()  # /news/ caches its list for 60 seconds
+        self.admin = Member.objects.create_superuser(username='shine-admin', password='pwd', email='a@example.com')
+        published = timezone.now() - timedelta(seconds=1)
+        self.shiny = Post.objects.create(
+            title='Shiny', slug='shiny', author=self.admin, published_time=published, title_shine=True
+        )
+        self.plain = Post.objects.create(title='Plain', slug='plain', author=self.admin, published_time=published)
+
+    def test_new_posts_do_not_shine_by_default(self):
+        self.assertFalse(self.plain.title_shine)
+
+    def test_index_marks_only_ticked_posts(self):
+        response = self.client.get(reverse('news:index'))
+
+        self.assertContains(response, '<h2 class="title-shine">Shiny</h2>', html=True)
+        self.assertContains(response, '<h2>Plain</h2>', html=True)
+
+    def test_article_title_shines_when_ticked(self):
+        self.assertContains(self.client.get(self.shiny.get_absolute_url()), 'class="title-shine"')
+        self.assertNotContains(self.client.get(self.plain.get_absolute_url()), 'class="title-shine"')
+
+    @override_settings(TITLE_SHINE_ENABLED=True)
+    def test_admin_shows_the_checkbox_when_enabled(self):
+        self.client.force_login(self.admin)
+
+        self.assertContains(self.client.get(reverse('admin:news_post_add')), 'name="title_shine"')
+        self.assertContains(
+            self.client.get(reverse('admin:news_post_change', args=[self.plain.pk])), 'name="title_shine"'
+        )
+
+    @override_settings(TITLE_SHINE_ENABLED=False)
+    def test_admin_hides_the_checkbox_when_disabled(self):
+        self.client.force_login(self.admin)
+
+        self.assertNotContains(self.client.get(reverse('admin:news_post_add')), 'name="title_shine"')
+        self.assertNotContains(
+            self.client.get(reverse('admin:news_post_change', args=[self.plain.pk])), 'name="title_shine"'
+        )

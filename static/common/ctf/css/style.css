@@ -5,3 +5,277 @@
 .invalid {
     color: rgb(176, 54, 89);
 }
+
+/* CTF pages (templates/common/ctf/). Layout contract:
+   the page keeps a readable measure, prose is left aligned, and clue content
+   from CKEditor (arbitrary <p>, <ul>, <figure> and long unbroken tokens) never
+   pushes the page sideways. */
+
+.ctf-page {
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.ctf-content {
+    text-align: left;
+    line-height: 1.6;
+    /* Clue and description fields can hold a single token of hundreds of
+       characters with no space to break at. */
+    overflow-wrap: anywhere;
+}
+
+.ctf-content > p {
+    margin-bottom: 1rem;
+}
+
+.ctf-centered {
+    text-align: center;
+}
+
+.ctf-title {
+    margin-bottom: 1rem;
+}
+
+.ctf-content > .ctf-back {
+    margin-bottom: 0.5rem;
+}
+
+.ctf-clue > :last-child {
+    margin-bottom: 0;
+}
+
+.ctf-flags {
+    padding-left: 0;
+    margin-bottom: 0;
+}
+
+.ctf-flags li {
+    margin-bottom: 0.25rem;
+}
+
+.ctf-status {
+    max-width: 30rem;
+    margin: 1.25rem auto;
+}
+
+.ctf-message {
+    margin: 1rem 0;
+}
+
+/* Post-mortem challenge cards (templates/common/ctf/post_mortem_detail.html).
+   Each flag gets its own block, so a post-mortem reads as a list of challenges
+   instead of one run of prose, and the solution collapses behind its flag.
+   The card surface is mixed from the inherited text colour on purpose:
+   .content is a dark red card on some associations and a white one on others,
+   and a fixed fill would leave the text unreadable on one of them. */
+
+.ctf-overview {
+    margin-bottom: 1.5rem;
+}
+
+.ctf-content > .ctf-total {
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+}
+
+.ctf-challenge-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    margin: 0 0 2rem;
+    padding: 0;
+    list-style: none;
+}
+
+.ctf-challenge {
+    padding: 1rem 1.25rem;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: var(--defaultRadius);
+    background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.ctf-challenge-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.ctf-challenge-title {
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.25;
+}
+
+.ctf-challenge-status {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.ctf-challenge-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0 0 0.75rem;
+    font-size: 0.9rem;
+}
+
+/* Native disclosure: no JavaScript, and the browser keeps the open/closed
+   state, keyboard handling and screen-reader semantics. */
+
+.ctf-solution {
+    margin-top: 0.75rem;
+    border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.ctf-solution > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    padding: 0.7rem 0;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.ctf-solution > summary::-webkit-details-marker {
+    display: none;
+}
+
+.ctf-solution > summary::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.2s ease;
+}
+
+.ctf-solution[open] > summary::after {
+    transform: rotate(-135deg);
+}
+
+.ctf-solution > summary:focus-visible {
+    outline: 2px solid var(--linkColorLight, currentColor);
+    outline-offset: 3px;
+}
+
+.ctf-flag-value {
+    justify-self: start;
+    padding: 0.15rem 0.45rem;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-radius: var(--defaultRadius);
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.ctf-solution-body > :last-child {
+    margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ctf-solution > summary::after {
+        transition: none;
+    }
+}
+
+/* Guess form */
+
+.ctf-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 24rem;
+    margin: 1.5rem auto 0;
+    text-align: left;
+}
+
+.ctf-form label {
+    font-weight: 600;
+}
+
+.ctf-form input[type='text'] {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--primaryColorLighter);
+    border-radius: var(--defaultRadius);
+    /* Inherit the surface pair instead of pairing a fixed background with a
+       fixed text colour: the association themes define those independently, so
+       mixing them can produce unreadable input text. */
+    background-color: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 1rem;
+}
+
+.ctf-form input[type='text']:focus {
+    outline: 2px solid var(--linkColorLight, currentColor);
+    outline-offset: 1px;
+}
+
+.ctf-form .theme-button {
+    align-self: center;
+}
+
+/* The association base.css rules for .theme-button set outline: none, so the
+   focus ring has to be restored here for keyboard users. */
+.ctf-form .theme-button:focus-visible {
+    outline: 2px solid var(--linkColorLight, currentColor);
+    outline-offset: 2px;
+}
+
+.ctf-form .errorlist {
+    padding-left: 0;
+    margin: 0;
+    list-style: none;
+    color: rgb(176, 54, 89);
+}
+
+/* Clue images: keep them inside the card and allow a taller crop than the
+   global .content img cap. */
+
+.ctf-content figure {
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
+}
+
+.ctf-content figure img {
+    max-width: 100%;
+    max-height: 60vh;
+}
+
+/* CKEditor can also emit code blocks and tables. Wrap long code lines instead
+   of hiding them behind a horizontal scroll region, and let a table that cannot
+   fit scroll inside the card while its columns keep a readable width. Without
+   the minimum, the inherited overflow-wrap lets every column collapse to a
+   single character per line. */
+
+.ctf-content pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ctf-content table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.ctf-content th,
+.ctf-content td {
+    min-width: 6rem;
+}
