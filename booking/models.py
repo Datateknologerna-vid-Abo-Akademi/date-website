@@ -158,16 +158,33 @@ class Closure(models.Model):
                 name='closure_end_after_start',
             ),
         ]
+        indexes = [
+            # Overlap lookups and inline filters per room.
+            models.Index(fields=['room', 'start'], name='closure_room_start_idx'),
+            models.Index(fields=['room', 'end'], name='closure_room_end_idx'),
+        ]
 
     def __str__(self):
-        start = timezone.localtime(self.start).strftime('%Y-%m-%d %H:%M') if self.start else '-'
-        end = timezone.localtime(self.end).strftime('%Y-%m-%d %H:%M') if self.end else '-'
-        return f'{self.room.name}: {start} - {end}'
+        return f'{self.room.name}: {self._period_label()}'
 
     def clean(self):
         super().clean()
         if self.start and self.end and self.end <= self.start:
             raise ValidationError({'end': _('Sluttiden måste vara efter starttiden.')})
+
+    def get_inline_title(self):
+        # The room page already names the room, so a collapsed block shows the
+        # period and what the closure is for.
+        period = self._period_label()
+        reason = (self.description or '').strip()
+        if len(reason) > 70:
+            reason = f'{reason[:67]}...'
+        return f'{period} · {reason}' if reason else period
+
+    def _period_label(self):
+        start = timezone.localtime(self.start).strftime('%Y-%m-%d %H:%M') if self.start else '-'
+        end = timezone.localtime(self.end).strftime('%Y-%m-%d %H:%M') if self.end else '-'
+        return f'{start} - {end}'
 
 
 class Booking(models.Model):
@@ -189,6 +206,19 @@ class Booking(models.Model):
     booker_email = models.EmailField(_('E-post'), blank=True)
     start = models.DateTimeField(_('Starttid'))
     end = models.DateTimeField(_('Sluttid'))
+    title = models.CharField(
+        _('Titel'),
+        max_length=120,
+        blank=True,
+        # The Python default keeps an unsaved instance readable as '' instead of
+        # Django's DatabaseDefault sentinel. The database default is what lets an
+        # old instance, still running during a blue-green deploy, insert a booking
+        # before it knows about this column: without it the column is NOT NULL and
+        # that insert fails.
+        default='',
+        db_default='',
+        help_text=_('Visas offentligt för alla som tittar på bokningarna.'),
+    )
     description = models.CharField(_('Beskrivning'), max_length=400, blank=True)
     created = models.DateTimeField(_('Skapad'), default=timezone.now, editable=False)
 
@@ -202,11 +232,14 @@ class Booking(models.Model):
                 name='booking_end_after_start',
             ),
         ]
+        indexes = [
+            # Overlap lookups and inline filters per room.
+            models.Index(fields=['room', 'start'], name='booking_room_start_idx'),
+            models.Index(fields=['room', 'end'], name='booking_room_end_idx'),
+        ]
 
     def __str__(self):
-        start = timezone.localtime(self.start).strftime('%Y-%m-%d %H:%M') if self.start else '-'
-        end = timezone.localtime(self.end).strftime('%Y-%m-%d %H:%M') if self.end else '-'
-        return f'{self.room.name}: {start} - {end}'
+        return f'{self.room.name}: {self._period_label()}'
 
     def save(self, *args, **kwargs):
         """Record who booked while the account still exists.
@@ -233,6 +266,19 @@ class Booking(models.Model):
             if update_fields is not None:
                 kwargs['update_fields'] = update_fields | {'booker_name'}
         super().save(*args, **kwargs)
+
+    def get_inline_title(self):
+        # The room page already names the room, so a collapsed block shows the
+        # period and the booking title, falling back to who booked it for rows
+        # that predate the title field.
+        label = (self.title or '').strip() or self.booker_name or (booker_label(self.author) if self.author_id else '')
+        period = self._period_label()
+        return f'{period} · {label}' if label else period
+
+    def _period_label(self):
+        start = timezone.localtime(self.start).strftime('%Y-%m-%d %H:%M') if self.start else '-'
+        end = timezone.localtime(self.end).strftime('%Y-%m-%d %H:%M') if self.end else '-'
+        return f'{start} - {end}'
 
     @property
     def is_external(self):
@@ -268,6 +314,14 @@ class Booking(models.Model):
 
         if self.author_id is None and not (self.booker_name or '').strip():
             errors['booker_name'] = _('Ange namnet på den som bokar.')
+
+        # A title is part of making a booking now, so a new row without one is
+        # refused here as well as in the forms. A booking that already exists
+        # may keep a blank title: the field arrived after those rows did, and
+        # the board should still be able to correct their times and descriptions
+        # without having to invent a title for them.
+        if self._state.adding and not (self.title or '').strip():
+            errors['title'] = _('Ange en kort titel för bokningen.')
 
         # The hours rule is checked on the attached room rather than on a saved
         # one: an admin can create a room and its bookings in a single submission,

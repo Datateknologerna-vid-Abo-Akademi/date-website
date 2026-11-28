@@ -169,8 +169,8 @@ EXPECTED_URL_NAMES = {
 
 FORBIDDEN_URL_NAMES = {
     "kk": ["booking:index", "expenses:list"],
-    "biocum": ["booking:index", "expenses:list"],
-    "pulterit": ["archive:years", "booking:index", "expenses:list"],
+    "biocum": ["booking:index", "expenses:list", "lunch"],
+    "pulterit": ["archive:years", "booking:index", "expenses:list", "lunch"],
     "sf": ["booking:index", "expenses:list"],
     "impuls": ["booking:index", "expenses:list"],
 }

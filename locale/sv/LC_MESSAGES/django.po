@@ -504,7 +504,7 @@ msgstr "Gissningar"
 
 #: core/admin_ui.py:188
 msgid "CTF Post-mortems"
-msgstr "CTF-efteranalyser"
+msgstr "CTF-postmortems"
 
 #: core/admin_ui.py:99
 msgid "Booking"
@@ -532,68 +532,64 @@ msgstr "Utrymmen"
 
 #: ctf/admin.py:56 templates/common/ctf/post_mortem_index.html:13
 msgid "Post-mortems"
-msgstr "Efteranalyser"
+msgstr "Post-mortems"
 
 #: ctf/models.py:74
 msgid "Översikt"
 msgstr "Översikt"
 
-#: ctf/models.py:80
+#: ctf/models.py:83
 msgid ""
-"Lämna tomt för att dölja efteranalysen. Välj en framtida tid för schemalagd "
+"Lämna tomt för att dölja post-mortem. Välj en framtida tid för schemalagd "
 "publicering."
 msgstr ""
-"Lämna tomt för att dölja efteranalysen. Välj en framtida tid för schemalagd "
+"Lämna tomt för att dölja post-mortem. Välj en framtida tid för schemalagd "
 "publicering."
 
 #: ctf/models.py:86
 msgid "post-mortem"
-msgstr "efteranalys"
+msgstr "post-mortem"
 
 #: ctf/models.py:87
 msgid "post-mortems"
-msgstr "efteranalyser"
+msgstr "post-mortems"
 
-#: ctf/models.py:112 templates/common/ctf/post_mortem_detail.html:46
+#: ctf/models.py:112 templates/common/ctf/post_mortem_detail.html:39
 msgid "Solution"
 msgstr "Lösning"
 
 #: templates/common/ctf/detail.html:28
 #: templates/common/ctf/post_mortem_detail.html:13
 msgid "Post-mortem"
-msgstr "Efteranalys"
+msgstr "Post-mortem"
 
 #: templates/common/ctf/post_mortem_detail.html:15
-msgid "Data"
-msgstr "Data"
-
-#: templates/common/ctf/post_mortem_detail.html:16
 msgid "Total guesses"
 msgstr "Gissningar totalt"
 
-#: templates/common/ctf/post_mortem_detail.html:19
+#: templates/common/ctf/post_mortem_detail.html:28
 msgid "Number of inputs"
 msgstr "Antal inmatningar"
 
-#: templates/common/ctf/post_mortem_detail.html:22
-msgid "Full logs"
-msgstr "Fullständiga loggar"
-
-#: templates/common/ctf/post_mortem_detail.html:31
+#: templates/common/ctf/post_mortem_detail.html:30
 msgid "Solved by"
 msgstr "Löst av"
 
-#: templates/common/ctf/post_mortem_detail.html:34
+#: templates/common/ctf/post_mortem_detail.html:33
 msgid "Solve time"
 msgstr "Lösningstid"
 
-#: templates/common/ctf/post_mortem_detail.html:41
+#: templates/common/ctf/post_mortem_detail.html:24
 msgid "Unsolved"
 msgstr "Olöst"
 
+#: templates/common/ctf/post_mortem_detail.html:46
+msgid "No solution has been written for this flag yet."
+msgstr "Ingen lösning har skrivits för den här flaggan ännu."
+
 #: templates/common/ctf/post_mortem_index.html:20
 msgid "No post-mortems have been published yet."
-msgstr "Inga efteranalyser har publicerats ännu."
+msgstr "Inga post-mortems har publicerats ännu."
 
 #: events/forms.py:81 events/forms.py:174
 msgid "Leave blank to keep the event hidden."
@@ -3055,11 +3051,9 @@ msgstr "Webbplatsen:"
 msgid "Mina bokningar"
 msgstr "Mina bokningar"
 
-#: templates/common/booking/my_bookings.html:20
-msgid ""
-"Här ser du dina kommande bokningar och kan ta bort en som inte längre passar."
-msgstr ""
-"Här ser du dina kommande bokningar och kan ta bort en som inte längre passar."
+#: templates/common/booking/my_bookings.html
+msgid "Här ser du dina kommande bokningar och kan ändra eller ta bort en som inte längre passar."
+msgstr "Här ser du dina kommande bokningar och kan ändra eller ta bort en som inte längre passar."
 
 #: templates/common/booking/my_bookings.html:36
 msgid "Du har inga kommande bokningar."
@@ -3877,6 +3871,69 @@ msgstr "Visar titeln med glanseffekt på startsidan, i nyhetslistan och på nyhe
 msgid "Visar titeln med glanseffekt på startsidan, i evenemangslistan och på evenemangssidan."
 msgstr "Visar titeln med glanseffekt på startsidan, i evenemangslistan och på evenemangssidan."
 
+#: booking/models.py
+msgid "Ange en kort titel för bokningen."
+msgstr "Ange en kort titel för bokningen."
+
+#: booking/models.py
+msgid "Visas offentligt för alla som tittar på bokningarna."
+msgstr "Visas offentligt för alla som tittar på bokningarna."
+
+#: booking/forms.py
+msgid "Visas offentligt på bokningssidorna. Skriv kort vad bokningen gäller."
+msgstr "Visas offentligt på bokningssidorna. Skriv kort vad bokningen gäller."
+
+#: templates/common/booking/cancel_booking.html
+msgid "Ändra bokningen"
+msgstr "Ändra bokningen"
+
+#: templates/common/booking/partials/edit_booking_form.html
+msgid "Ändra titeln eller tiden och spara."
+msgstr "Ändra titeln eller tiden och spara."
+
+#: templates/common/booking/partials/edit_booking_form.html
+msgid "Samma avbokningskod gäller fortfarande."
+msgstr "Samma avbokningskod gäller fortfarande."
+
+#: templates/common/booking/cancel_booking.html
+msgid "Spara ändringen"
+msgstr "Spara ändringen"
+
+#: booking/views.py
+msgid "Bokningen är uppdaterad."
+msgstr "Bokningen är uppdaterad."
+
+#: templates/common/booking/email/booking_confirmation.txt
+msgid "Titel:"
+msgstr "Titel:"
+
+#: templates/common/booking/edit_booking.html
+msgid "Tillbaka till mina bokningar"
+msgstr "Tillbaka till mina bokningar"
+
+#: templates/common/booking/my_bookings.html
+msgid "Ändra"
+msgstr "Ändra"
+
+#: booking/forms.py
+msgid "Bokningen har redan börjat och kan inte flyttas. Du kan ändra titel och beskrivning i stället."
+msgstr "Bokningen har redan börjat och kan inte flyttas. Du kan ändra titel och beskrivning i stället."
+
+#: templates/common/booking/partials/edit_booking_form.html
+msgid "Bokningen har redan börjat. Tiden kan inte ändras, men titel och beskrivning går bra."
+msgstr "Bokningen har redan börjat. Tiden kan inte ändras, men titel och beskrivning går bra."
+
+
+msgid "Lägg till alternativ"
+msgstr "Lägg till alternativ"
+
+msgid "Ta bort"
+msgstr "Ta bort"
+
+#: events/forms.py
+msgid "Ett alternativ får inte innehålla kommatecken."
+msgstr "Ett alternativ får inte innehålla kommatecken."
+
 # Expenses app
 msgid "Varje kvitto får vara högst %(megabytes)d MB."
 msgstr "Varje kvitto får vara högst %(megabytes)d MB."
@@ -4092,4 +4149,3 @@ msgstr "PDF:en har för många sidor."
 
 msgid "Kvitto #%(pk)s"
 msgstr "Kvitto #%(pk)s"
-

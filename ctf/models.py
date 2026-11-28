@@ -80,7 +80,7 @@ class PostMortem(models.Model):
         null=True,
         blank=True,
         default=None,
-        help_text=_('Lämna tomt för att dölja efteranalysen. Välj en framtida tid för schemalagd publicering.'),
+        help_text=_('Lämna tomt för att dölja post-mortem. Välj en framtida tid för schemalagd publicering.'),
     )
 
     objects = PostMortemQuerySet.as_manager()
@@ -137,6 +137,10 @@ class Guess(models.Model):
     class Meta:
         verbose_name = _('Gissning')
         verbose_name_plural = _('Gissningar')
+        indexes = [
+            # Admin changelist default ordering.
+            models.Index(fields=['timestamp'], name='guess_timestamp_idx'),
+        ]
 
     def __str__(self):
         return f"{self.ctf.title} - {self.flag.title} - {self.user.username} - {self.guess}"

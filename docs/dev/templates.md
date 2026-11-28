@@ -39,6 +39,7 @@ This means:
 - `templates/<association>/` overrides only the blocks it needs; everything else falls through to the common template.
 - Associations can also layer another association's templates before common templates. For example, Impuls uses `templates/impuls`, then `templates/date`, then `templates/common` so it can reuse the DaTe homepage layout while overriding only Impuls branding and copy.
 - In a layered variant, `{% raw %}{% extends %}{% endraw %}` resolves to the parent variant's override when one exists, so blocks DaTe fills are inherited too. `templates/date/core/footer.html` puts the DaTe-only AA partner badge in `footer_right`; `templates/biocum/core/footer.html` empties that block again, and Impuls replaces it. `templates/sf/core/footer.html` does not extend the common footer at all (it is a standalone footer with no `footer_right` block), so SF replaces the whole footer. Check biocum, impuls and sf when adding content to a `templates/date/` override.
+- Every association except DaTe shows the "Website developed and maintained by DaTe" credit with the DaTe logo: its `extra_footer` includes the shared `core/partials/date_credit.html` (SF's standalone footer has the same block). The logo is white, so a site with a light footer recolours it in CSS, as Pulterit does with `.footer-credit-link img { filter: invert(1); }`; the link colour and hover glow are per-site `.footer-credit-link` rules in each `core/css/base.css`. `date/tests.py` checks that the credit is on every footer except DaTe's.
 
 ## Adding New Block Slots
 
@@ -130,6 +131,19 @@ So platforms Line Awesome covers keep using `fa-*` names, and a platform it lack
 To give one association a different icon, put a file at the same path in its own template directory (`templates/<association>/core/svg/social/<name>.svg`); the search order finds it before the shared file. A variant that layers another variant's templates (impuls and biocum layer `date`) or an app's `templates/` directory can supply or override an icon the same way.
 
 Shared icons so far: `tiktok`, `linktree` (Font Awesome Free 7.3.1, CC BY 4.0). `sf` renders its own complete footer and does not use this lookup: `templates/sf/core/footer.html` has one branch per platform (instagram, facebook, x, linkedin, tiktok), so a new platform for sf needs a branch added there. Its `tiktok` branch includes the shared `tiktok.svg`.
+
+## Social Preview Tags
+
+A link shared to Facebook, WhatsApp, LinkedIn or X is previewed from the Open Graph and Twitter Card tags in the page head. They come from the `{% raw %}{% block og_meta %}{% endraw %}` in `templates/common/core/base.html`, so every association and every page gets them without a template change; the default is the association name, `og:type` `website` and a `summary` card.
+
+A public detail page that knows its own title, teaser and image overrides the block. `events/arsfest_base.html`, `events/detail.html`, `events/baal_detail.html`, `events/kk100_detail.html`, `events/tomtejakt.html`, `events/wappmiddag.html`, `news/article.html`, `staticpages/staticpage.html` and `publications/viewer.html` do this. An association override of those paths inherits the tags, so do not copy the block into `templates/<association>/`. Pages behind a sign-in or a password (archive, exam bank, polls, CTF, lucia) keep the defaults on purpose.
+
+An override emits the same shared part as the default: `og:site_name` with the association name, `og:type`, a canonical `og:url` built from the request path without the query string, and the Twitter card type. On top of that it carries the page's own `og:title`, `og:description` and, when the page has one, `og:image` with alt text. A page without an image keeps the `summary` card rather than advertising a broken image.
+
+The block relies on two filters in `date/templatetags/og_tags.py`:
+
+- `plaintext_truncate:<length>` strips the editor HTML out of a body field and cuts it to a description length; 160 characters is what the platforms show.
+- `absolute_uri:request` makes a file URL absolute. Storage that serves files from S3 or a CDN already returns an absolute URL, and prefixing the request host to that URL would point at a page on this site instead of at the file.
 
 ## Shared CSS And Element Selectors
 
