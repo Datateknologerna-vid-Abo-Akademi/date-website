@@ -30,6 +30,7 @@ EXPECTED_PREFIXES = {
         "social/",
         "polls/",
         "ctf/",
+        "date_custom/",
         "admin/",
         "ckeditor5/",
         "publications/",

@@ -26,6 +26,7 @@ ROUTES = {
     'social': lambda: path('social/', include('social.urls')),
     'polls': lambda: path('polls/', include('polls.urls')),
     'ctf': lambda: path('ctf/', include('ctf.urls')),
+    'date_custom': lambda: path('date_custom/', include('date_custom.urls')),
     'admin': lambda: path('admin/', admin_site.urls),
     'ckeditor': lambda: path('ckeditor5/', include('django_ckeditor_5.urls')),
     'publications': lambda: path('publications/', include('publications.urls')),

@@ -22,6 +22,7 @@ urlpatterns = build_urlpatterns(
     'social',
     'polls',
     'ctf',
+    'date_custom',
     'admin',
     'ckeditor',
     'publications',
