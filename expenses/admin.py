@@ -86,7 +86,7 @@ class ExpenseSignatureAdmin(ModelAdmin):
         return format_html(
             '<img src="{}" alt="{}" style="max-width: 100%; max-height: 12rem;">',
             reverse("expenses:signature-image", args=[obj.pk]),
-            _("Kassörens signatur"),
+            _("Skattmästarens signatur"),
         )
 
     def save_model(self, request, obj, form, change):
@@ -175,7 +175,7 @@ class ExpenseClaimAdmin(ModelAdmin):
             _("Ladda ned PDF"),
         )
 
-    @admin.display(description=_("Kassörens signatur"))
+    @admin.display(description=_("Skattmästarens signatur"))
     def signature_link(self, obj):
         if not obj.signature_id:
             return _("Inte signerad")
@@ -185,13 +185,13 @@ class ExpenseClaimAdmin(ModelAdmin):
             obj.signature.name,
         )
 
-    @admin.action(description=_("Stämpla kassörens signatur"), permissions=["change"])
+    @admin.action(description=_("Stämpla skattmästarens signatur"), permissions=["change"])
     def stamp_signature(self, request, queryset):
         signature = ExpenseSignature.objects.filter(is_active=True).first()
         if signature is None:
             self.message_user(
                 request,
-                _("Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."),
+                _("Ingen aktiv signatur finns. Ladda upp en under Skattmästarens signatur."),
                 level=messages.WARNING,
             )
             return

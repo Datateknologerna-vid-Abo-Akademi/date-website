@@ -4011,7 +4011,7 @@ msgstr "Reviewed by"
 msgid "Behandlad"
 msgstr "Reviewed"
 
-msgid "Kassörens signeringsdatum"
+msgid "Skattmästarens signeringsdatum"
 msgstr "Treasurer's signing date"
 
 msgid "PDF"
@@ -4194,11 +4194,11 @@ msgstr "The file is not a valid image."
 msgid "Signaturbild"
 msgstr "Signature image"
 
-msgid "Skrivs ut under signaturen i PDF:en."
-msgstr "Printed under the signature in the PDF."
+msgid "Håller isär årets signaturer i admin, till exempel Skattmästare 2026."
+msgstr "Tells the years' signatures apart in the admin, for example Skattmästare 2026."
 
-msgid "En bild med genomskinlig bakgrund blir snyggast."
-msgstr "An image with a transparent background looks best."
+msgid "Bilden placeras på raden Skattmästarens underskrift i PDF:en. En bild med genomskinlig bakgrund blir snyggast."
+msgstr "The image is placed on the signature row of the PDF. An image with a transparent background looks best."
 
 msgid "Aktiv"
 msgstr "Active"
@@ -4209,10 +4209,10 @@ msgstr "The active signature is stamped onto the claims you sign. Only one signa
 msgid "Uppladdad av"
 msgstr "Uploaded by"
 
-msgid "Kassörens signatur"
+msgid "Skattmästarens signatur"
 msgstr "Treasurer's signature"
 
-msgid "Kassörens signaturer"
+msgid "Skattmästarens signaturer"
 msgstr "Treasurer's signatures"
 
 msgid "Signerad av"
@@ -4227,10 +4227,10 @@ msgstr "Signed"
 msgid "Inte signerad"
 msgstr "Not signed"
 
-msgid "Stämpla kassörens signatur"
+msgid "Stämpla skattmästarens signatur"
 msgstr "Stamp the treasurer's signature"
 
-msgid "Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."
+msgid "Ingen aktiv signatur finns. Ladda upp en under Skattmästarens signatur."
 msgstr "No active signature is uploaded. Add one under Treasurer's signature."
 
 msgid "{count} utlägg signerade med signaturen {name}."

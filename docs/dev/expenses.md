@@ -1,6 +1,6 @@
 # Expenses Development Notes
 
-The `expenses` app lets a member claim reimbursement for a purchase they made on the association's behalf, attach the receipts, and get a PDF the treasurer signs in the admin and files. It is installed for the `date` variant only.
+The `expenses` app lets a member claim reimbursement for a purchase they made on the association's behalf, attach the receipts, and get a PDF that is a filled copy of the association's reimbursement form, which the treasurer signs in the admin and files. It is installed for the `date` variant only.
 
 ## What it is not
 
@@ -29,7 +29,7 @@ The model has `get_absolute_url()` (the member detail page), and `pdf_filename` 
 
 `ExpenseReceipt` is one uploaded file. Its storage path is `expenses/receipts/<year>/<uuid>.<ext>`: the original name is never used, so a receipt cannot be guessed and a member's file name cannot leak into a URL. Only `jpg`, `jpeg`, `png`, `gif`, `webp` and `pdf` extensions are kept; anything else is dropped from the storage name. The model carries `FileExtensionValidator` and a size validator so an admin edit is checked too. `Meta.ordering` keeps receipts in upload order for the PDF.
 
-`ExpenseSignature` is one signature image: a `name` that is printed under the signature, the `image`, `is_active`, and the uploader and upload time. The storage path is `expenses/signatures/<uuid>.<ext>`. The image is capped at `MAX_SIGNATURE_BYTES` (2 MB) and `MAX_SIGNATURE_PIXELS` (20 megapixels), and `validate_signature_image` reads the content with Pillow, so a file that only pretends to be an image is refused at upload instead of leaving a signed document blank. `is_active` marks the row the signing action uses, and a partial `UniqueConstraint` (`condition=Q(is_active=True)`) allows exactly one active row. `save()` deactivates the previous active row in the same transaction, so renewing the signature for a new year is one save.
+`ExpenseSignature` is one signature image: a `name` that labels the row in the admin, the `image`, `is_active`, and the uploader and upload time. The storage path is `expenses/signatures/<uuid>.<ext>`. The image is capped at `MAX_SIGNATURE_BYTES` (2 MB) and `MAX_SIGNATURE_PIXELS` (20 megapixels), and `validate_signature_image` reads the content with Pillow, so a file that only pretends to be an image is refused at upload instead of leaving a signed document blank. `is_active` marks the row the signing action uses, and a partial `UniqueConstraint` (`condition=Q(is_active=True)`) allows exactly one active row. `save()` deactivates the previous active row in the same transaction, so renewing the signature for a new year is one save.
 
 A claim points at the signature it was signed with, and `PROTECT` keeps that row from being deleted while it is referenced. Rebuilding a signed PDF therefore draws the signature that was actually used, not the one that happens to be active today.
 
@@ -66,17 +66,17 @@ A missing file in storage produces a 404 on the three file views and a log line 
 
 `expenses/tasks.py` defines `generate_expense_pdf(expense_id)`, a Celery task discovered through `app.autodiscover_tasks()`. It runs once when a claim is submitted, again from the admin action "Generera PDF på nytt", and after the claim is signed or its signing is removed.
 
-The document is built with ReportLab on A4:
+The document is a filled copy of the association's printed reimbursement form, built with ReportLab on A4:
 
-1. Association name from `CONTENT_VARIABLES["ASSOCIATION_NAME_FULL"]`, then the claim number and a rule.
-2. Submission date, recipient, the description wrapped to the page width, amount, payment method and, for a bank claim, the IBAN.
-3. A signature block with the approver's line and the treasurer's row.
-4. One page per image receipt, scaled to fit with the aspect ratio preserved.
-5. PDF receipts appended afterwards with `pypdf`, one at a time, so the whole set is never held in memory together.
+1. The association's mark from `CONTENT_VARIABLES["EVENT_TEMPLATE_LOGO"]`, resolved through the static file finders, at the top right, with `ASSOCIATION_NAME_FULL` and the title `KOSTNADSERSÄTTNING` beside it. A long name shrinks with `_fit_size` instead of running into the mark, and a mark that cannot be read is logged and skipped.
+2. The form's four fields: `Mottagare`, `Vad`, `Summa` with the euro sign, and `Ersättning` with a ticked box for cash or for the bank account.
+3. `Beslutsdatum`, from `reviewed_at`.
+4. `Skattmästarens underskrift`, with the claim's signature image on the rule, and `Datum` from `treasurer_signature_date`.
+5. The italic note `Kvitton, se nästa sida.`, then one page per image receipt and the PDF receipts appended afterwards with `pypdf`, one at a time, so the whole set is never held in memory together.
 
-The signature block is fixed by `SIGNATURE_ROWS`: each row is a label, the field that fills it and the gap to the next row. The gaps around the treasurer's row are wider than the others, so the image sits on its rule without reaching the approver's date line. A signed claim draws its stored image inside `SIGNATURE_WIDTH` by `SIGNATURE_HEIGHT`, anchored to the bottom left of the rule with the aspect ratio kept, prints `signature.name` under the rule in 9 pt, and writes `treasurer_signature_date` on the row below. An unsigned claim draws the same form with those rows blank, so a signed PDF is the printed form with the signing filled in. A signature whose stored file cannot be read is logged and skipped: a storage problem costs the signature, not the document.
+The layout is pinned by the constants at the top of the module: A4 with a 2.54 cm `MARGIN`, Times for body, bold and italic, the form's 4.24 cm `LABEL_COLUMN`, a 1.5 cm `ROW_GAP`, and the wider gaps the paper form leaves before the decision and signature rows. The image is drawn inside `SIGNATURE_WIDTH` by `SIGNATURE_HEIGHT`, anchored to the bottom left of its rule with the aspect ratio kept, from the signature the claim was signed with rather than the active one. An unsigned claim draws the same form with the signing rows blank, so a signed PDF is the paper form with the signing filled in. A signature whose stored file cannot be read is logged and skipped: a storage problem costs the signature, not the document.
 
-A receipt that cannot be read or embedded gets a readable stand-in page instead of a blank one, and the failure is logged with the receipt and claim identifiers. A new PDF is stored and its database reference committed before the previous object is deleted, so a failed regeneration leaves the working copy in place. Long descriptions are wrapped with reportlab's own string widths and continue on a new page instead of running off the bottom. The built-in Helvetica face is Latin-1, so characters it cannot draw are replaced with `?` rather than raising.
+A long `description` wraps in the value column and continues on a new page without repeating its label, and the decision block moves to a fresh page rather than splitting when it would not fit. A receipt that cannot be read or embedded gets a readable stand-in page instead of a blank one, and the failure is logged with the receipt and claim identifiers. A new PDF is stored and its database reference committed before the previous object is deleted, so a failed regeneration leaves the working copy in place. Text is sanitised to cp1252, the encoding behind reportlab's built-in fonts, so the euro sign and the Swedish letters print and anything outside it becomes `?` instead of raising.
 
 The PDF text is deliberately fixed Swedish, not translated: it is the paper form the treasurer signs, and it is generated by a worker with no request language. The web UI around it is fully translated.
 
@@ -86,7 +86,7 @@ The PDF text is deliberately fixed Swedish, not translated: it is the paper form
 
 The two decision actions update only the claims still `pending`, with `queryset.update(...)`, set `reviewed_by` to the acting staff member and `reviewed_at` to `timezone.localdate()`, and report how many rows were skipped because a decision already existed. Deciding does not sign anything.
 
-"Stämpla kassörens signatur" writes `signature`, `signed_by` and `treasurer_signature_date` on the selected claims and queues their rebuild, so the record and the image arrive together. Claims that already have a signature, or that are not approved, are skipped and counted. If the rebuild cannot be queued, the three fields are put back: a claim is signed when its PDF shows the signature. "Ta bort signaturen" clears the three fields and rebuilds the PDF, and it restores them if the rebuild cannot be queued, so the record and the file do not drift apart. "Generera PDF på nytt" queues one task per selected claim and reports a per-claim enqueue failure instead of returning a 500 after some tasks were queued.
+"Stämpla skattmästarens signatur" writes `signature`, `signed_by` and `treasurer_signature_date` on the selected claims and queues their rebuild, so the record and the image arrive together. Claims that already have a signature, or that are not approved, are skipped and counted. If the rebuild cannot be queued, the three fields are put back: a claim is signed when its PDF shows the signature. "Ta bort signaturen" clears the three fields and rebuilds the PDF, and it restores them if the rebuild cannot be queued, so the record and the file do not drift apart. "Generera PDF på nytt" queues one task per selected claim and reports a per-claim enqueue failure instead of returning a 500 after some tasks were queued.
 
 `ExpenseSignatureAdmin` is the upload surface. `save_model` records the uploader on create, and the read-only preview renders the image through `expenses:signature-image`. It refuses to delete a row that a claim was signed with. `ExpenseSignatureForm` skips the one-active constraint check for a row that is being activated: `save()` meets the constraint by deactivating the previous row, and validating it against the pre-save state would refuse every renewal.
 
@@ -102,7 +102,7 @@ Receipts are rendered inline only for images; PDF receipts are a link. Both go t
 
 ## Translations
 
-Swedish is the source language, and every user-facing string has `sv`, `en` and `fi` entries in `locale/*/LC_MESSAGES/django.po`. The admin sidebar has an **Expenses** group with **Expense claims** for a reader holding `expenses.view_expenseclaim` and **Kassörens signatur** for one holding `expenses.view_expensesignature`; like the other app groups in `core/admin_ui.py`, each link drops out when its permission or URL name does not resolve, so the group is absent on an association that does not install the app.
+Swedish is the source language, and every user-facing string has `sv`, `en` and `fi` entries in `locale/*/LC_MESSAGES/django.po`. The admin sidebar has an **Expenses** group with **Expense claims** for a reader holding `expenses.view_expenseclaim` and **Skattmästarens signatur** for one holding `expenses.view_expensesignature`; like the other app groups in `core/admin_ui.py`, each link drops out when its permission or URL name does not resolve, so the group is absent on an association that does not install the app.
 
 After changing strings, run the commands in `docs/dev/translations.md` and `uv run python scripts/validate_translations.py`. The entries for this app were added to the catalogs by hand because regenerating them rewrapped the whole file; a future `makemessages` run is still the rule for new strings.
 
@@ -118,7 +118,7 @@ Through the Docker helper, after `source env.sh`:
 date-test expenses
 ```
 
-Both run with `core.settings.test` (in-memory SQLite, compiled translations). `expenses/tests.py` covers the model rules and the check constraints, the form's file limits and content checks, every view's access rule and status code, the create flow including the on-commit task enqueue, the PDF task against image and PDF receipts, the one-active signature rule and the signature image checks, the stamped PDF (image, printed name, date, and an old signature surviving a rotation), and the admin actions including their rollback when a rebuild cannot be queued. Routing is covered by `core/tests/test_url_route_parity.py`.
+Both run with `core.settings.test` (in-memory SQLite, compiled translations). `expenses/tests.py` covers the model rules and the check constraints, the form's file limits and content checks, every view's access rule and status code, the create flow including the on-commit task enqueue, the PDF task against image and PDF receipts, the form's labels and dates on the claim page, the one-active signature rule and the signature image checks, the stamped PDF (the image and the signing date, and an old signature surviving a rotation), and the admin actions including their rollback when a rebuild cannot be queued. Routing is covered by `core/tests/test_url_route_parity.py`.
 
 ## Finding the page
 
@@ -134,4 +134,5 @@ The page is not placed in a code-managed menu. Like `/attendance/`, the link bel
 - The treasurer is not modelled as a role. Whoever holds `expenses.change_expenseclaim` can stamp an approved claim with the active signature, and whoever holds the signature permissions can upload it, so the association's groups decide who signs.
 - The uploaded signature is a picture, not a cryptographic signature. Anyone who can open the preview can copy it, and a stamp proves only that a staff account applied it; `signed_by` is the only record of who did.
 - Removing a signing rewrites the record and the PDF. Django's admin log records which claims the action touched, but the app keeps no separate audit trail of a stamp that was removed.
+- The form is one page plus the receipts. A description long enough to need a second page pushes the decision and signature rows there, which reads unlike the paper form but keeps every field.
 - In a `DEBUG` deployment Django serves `MEDIA_ROOT` under `MEDIA_URL`, so a receipt's or signature's UUID path is reachable without the login check. That is local development only; production does not serve private media that way, and the file views stream through Django regardless.

@@ -147,7 +147,7 @@ class ExpenseClaim(models.Model):
         # cannot be deleted and leave the record pointing at nothing.
         on_delete=models.PROTECT,
         related_name="signed_claims",
-        verbose_name=_("Kassörens signatur"),
+        verbose_name=_("Skattmästarens signatur"),
     )
     signed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -157,7 +157,7 @@ class ExpenseClaim(models.Model):
         related_name="signed_expense_claims",
         verbose_name=_("Signerad av"),
     )
-    treasurer_signature_date = models.DateField(_("Kassörens signeringsdatum"), null=True, blank=True)
+    treasurer_signature_date = models.DateField(_("Skattmästarens signeringsdatum"), null=True, blank=True)
 
     pdf = models.FileField(_("PDF"), upload_to=pdf_upload_to, blank=True)
     pdf_generated_at = models.DateTimeField(_("PDF genererad"), null=True, blank=True)
@@ -246,13 +246,13 @@ class ExpenseSignature(models.Model):
 
     The old rows are kept when the signature is renewed for a new year: a
     signed claim points at the signature it was signed with, so regenerating its
-    PDF later still draws the name that was on it, not whoever signs today.
+    PDF later still draws the image that was on it, not whoever signs today.
     """
 
     name = models.CharField(
         _("Namn"),
         max_length=255,
-        help_text=_("Skrivs ut under signaturen i PDF:en."),
+        help_text=_("Håller isär årets signaturer i admin, till exempel Skattmästare 2026."),
     )
     image = models.FileField(
         _("Signaturbild"),
@@ -264,7 +264,10 @@ class ExpenseSignature(models.Model):
             ),
             validate_signature_image,
         ],
-        help_text=_("En bild med genomskinlig bakgrund blir snyggast."),
+        help_text=_(
+            "Bilden placeras på raden Skattmästarens underskrift i PDF:en. "
+            "En bild med genomskinlig bakgrund blir snyggast."
+        ),
     )
     is_active = models.BooleanField(
         _("Aktiv"),
@@ -284,8 +287,8 @@ class ExpenseSignature(models.Model):
 
     class Meta:
         ordering = ["-uploaded_at"]
-        verbose_name = _("Kassörens signatur")
-        verbose_name_plural = _("Kassörens signaturer")
+        verbose_name = _("Skattmästarens signatur")
+        verbose_name_plural = _("Skattmästarens signaturer")
         constraints = [
             models.UniqueConstraint(
                 fields=["is_active"],

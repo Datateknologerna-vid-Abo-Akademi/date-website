@@ -19,11 +19,11 @@ Opening a claim shows every field the member submitted, a read-only list of the 
 
 ### Upload the signature once
 
-The signature image is uploaded once, and again only when the money responsible changes. It lives under **Expenses → Kassörens signatur**:
+The signature image is uploaded once, and again only when the money responsible changes. It lives under **Expenses → Skattmästarens signatur**:
 
-1. Choose **Lägg till kassörens signatur**.
-2. Fill in **Namn** exactly as it should read under the signature in the PDF, for example "Eva Testare, kassör".
-3. Attach **Signaturbild**: PNG, JPEG or WebP, at most 2 MB. A PNG with a transparent background looks best, because the image is placed on the signature line and the line stays visible.
+1. Choose **Lägg till skattmästarens signatur**.
+2. Fill in **Namn** so the years can be told apart in the admin, for example "Skattmästare 2026". The name is not printed on the claim.
+3. Attach **Signaturbild**: PNG, JPEG or WebP, at most 2 MB. The image is placed on the **Skattmästarens underskrift** line of the PDF, so a PNG with a transparent background looks best.
 4. Tick **Aktiv** and save.
 
 Only one signature can be active at a time, so ticking **Aktiv** on the new one deactivates the old one in the same save. The old rows stay: a claim that was signed with last year's signature still shows that signature if its PDF is rebuilt later. A signature that a claim was signed with cannot be deleted, only deactivated.
@@ -40,23 +40,24 @@ Both only write the decision; they send nothing to the member and do not pay any
 Signing is the treasurer's own confirmation on top of the board's decision, so it is a separate step and it only works on a claim that is **Godkänd**:
 
 1. Select the approved claims in the list.
-2. Choose **Stämpla kassörens signatur**.
+2. Choose **Stämpla skattmästarens signatur**.
 3. The claim is recorded as signed with the active signature, today's date and you as the signer, and the PDF is rebuilt in the background.
 
-The signature image lands on the **Kassörens signatur:** line, the name from the signature row goes under the line and the date goes on the row below. No PDF tool is involved, and the claim can be downloaded as soon as the rebuild has run. The **Signerad** column shows which claims are signed; the claim page shows the exact signature, the signer and the date.
+The generated PDF is a filled copy of the association's printed reimbursement form, so a signed claim files the same way as a hand-filled one:
+
+- **Mottagare**, **Vad** and **Summa** in euro come from the member's claim,
+- **Ersättning** has the box ticked for cash or for the bank account the member gave,
+- **Beslutsdatum** is the date the claim was approved,
+- **Skattmästarens underskrift** carries the uploaded signature, and **Datum** the day it was signed,
+- the note at the bottom points at the receipt pages that follow.
+
+No PDF tool is involved, and the claim can be downloaded as soon as the rebuild has run. The **Signerad** column shows which claims are signed; the claim page shows the exact signature, the signer and the date.
 
 A claim that already has a signature is skipped, so running the action twice cannot restamp it. **Ta bort signaturen** removes a signing and rebuilds the PDF without it, for example when the wrong signature image was active; the claim can then be signed again.
 
 **Generera PDF på nytt** queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and the page says so if a task could not be queued.
 
-The generated PDF contains:
-
-- the association name, claim number and submission date,
-- the recipient, description, amount, payment method and IBAN,
-- one page per image receipt and the PDF receipts appended after it,
-- a signature block with the approver's line and the treasurer's signature, named and dated once the claim is signed.
-
-Download the PDF and keep it with the accounting material. **Kassörens signeringsdatum** is written by the signing action; it is not edited by hand.
+Download the PDF and keep it with the accounting material. **Skattmästarens signeringsdatum** is written by the signing action; it is not edited by hand.
 
 ## Notes
 
@@ -64,4 +65,4 @@ Download the PDF and keep it with the accounting material. **Kassörens signerin
 - Receipts are read-only in the admin. A wrong or missing receipt means asking the member to submit a new claim.
 - Deleting a member also deletes their claims and the stored receipt and PDF files. Export a signed PDF first if the financial record has to survive.
 - The signature image and the generated PDF are staff only: a member never sees either one.
-- The PDF is Swedish and fixed in layout; the rest of the site can be viewed in English while the paper form stays the one the treasurer files.
+- The PDF is Swedish and fixed in layout, a filled copy of the association's own form; the rest of the site can be viewed in English while the paper form stays the one the treasurer files.

@@ -122,12 +122,22 @@ def signature_upload(name='signatur.png', content=None):
     return SimpleUploadedFile(name, signature_bytes() if content is None else content, content_type='image/png')
 
 
-def make_signature(name='Eva Kassör', active=False, content=None):
+def make_signature(name='Eva Skattmästare', active=False, content=None):
     return ExpenseSignature.objects.create(
         name=name,
         image=signature_upload(content=content),
         is_active=active,
     )
+
+
+def page_images_of_size(pdf, size, page=0):
+    """The images a page draws that have exactly this pixel size.
+
+    The association mark is an image on the claim page too, so a test that
+    counts images has to say which one it means.
+    """
+    images = PdfReader(io.BytesIO(pdf)).pages[page].images
+    return [image for image in images if image.image.size == size]
 
 
 class TemporaryMediaMixin:
@@ -702,12 +712,12 @@ class ExpenseSignatureModelTests(TemporaryMediaMixin, TestCase):
         self.assertRegex(path.stem, r'^[0-9a-f]{32}$')
 
     def test_a_real_png_passes_validation(self):
-        signature = ExpenseSignature(name='Eva Kassör', image=signature_upload())
+        signature = ExpenseSignature(name='Eva Skattmästare', image=signature_upload())
 
         signature.full_clean()
 
     def test_a_renamed_file_that_is_not_an_image_is_refused(self):
-        signature = ExpenseSignature(name='Eva Kassör', image=junk_upload('signatur.png'))
+        signature = ExpenseSignature(name='Eva Skattmästare', image=junk_upload('signatur.png'))
 
         with self.assertRaises(ValidationError) as raised:
             signature.full_clean()
@@ -718,7 +728,7 @@ class ExpenseSignatureModelTests(TemporaryMediaMixin, TestCase):
         buffer = io.BytesIO()
         Image.new('RGB', (10, 10), 'white').save(buffer, 'BMP')
         signature = ExpenseSignature(
-            name='Eva Kassör',
+            name='Eva Skattmästare',
             image=SimpleUploadedFile('signatur.png', buffer.getvalue(), content_type='image/png'),
         )
 
@@ -727,7 +737,7 @@ class ExpenseSignatureModelTests(TemporaryMediaMixin, TestCase):
 
     def test_an_image_over_the_size_cap_is_refused(self):
         with patch('expenses.models.MAX_SIGNATURE_BYTES', 10):
-            signature = ExpenseSignature(name='Eva Kassör', image=signature_upload())
+            signature = ExpenseSignature(name='Eva Skattmästare', image=signature_upload())
 
             with self.assertRaises(ValidationError) as raised:
                 signature.full_clean()
@@ -780,8 +790,54 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         claim.refresh_from_db()
         text = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0].extract_text()
         self.assertIn('Eva Testare', text)
-        self.assertIn('25.50 EUR', text)
+        # The form prints the amount with the euro sign rather than "EUR".
+        self.assertIn('25.50', text)
+        self.assertIn('€', text)
         self.assertIn('FI21 1234 5600 0007 85', text)
+
+    def test_the_claim_page_carries_the_printed_forms_labels(self):
+        claim = make_claim(self.member, recipient_name='Eva Testare', description='Taxi')
+        make_receipt(claim, name='bild.png')
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        text = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0].extract_text()
+        for label in (
+            'KOSTNADSERSÄTTNING',
+            'Mottagare',
+            'Vad',
+            'Summa',
+            'Ersättning',
+            'Kontant',
+            'Bank, kontonummer:',
+            'Beslutsdatum:',
+            'Skattmästarens underskrift:',
+            'Datum:',
+            'Kvitton, se nästa sida.',
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, text)
+        # The earlier, admin-shaped wording does not belong on the printed form.
+        self.assertNotIn('Inlämningsdatum', text)
+        self.assertNotIn('Beskrivning', text)
+        self.assertNotIn('Belopp', text)
+        self.assertNotIn('Betalningssätt', text)
+
+    def test_an_approved_claim_carries_the_decision_date(self):
+        claim = make_claim(
+            self.member,
+            status=ExpenseClaim.STATUS_APPROVED,
+            reviewed_at=date(2026, 3, 10),
+        )
+        make_receipt(claim, name='bild.png')
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        text = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0].extract_text()
+        self.assertIn('Beslutsdatum:', text)
+        self.assertIn('10.03.2026', text)
 
     def test_pdf_is_stored_under_a_random_name_in_the_pdf_directory(self):
         generate_expense_pdf(self.claim.pk)
@@ -815,12 +871,14 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
 
 
 class SignedExpensePdfTests(TemporaryMediaMixin, TestCase):
-    """The stamp itself: image on the fixed rule, name and date under it."""
+    """The stamp itself: the image on the form's signature rule, and the date."""
+
+    SIGNATURE_PIXELS = (240, 90)
 
     @classmethod
     def setUpTestData(cls):
         cls.member = make_member('signed-pdf-member')
-        cls.signature = make_signature(name='Eva Kassör', active=True)
+        cls.signature = make_signature(name='Eva Skattmästare', active=True)
 
     def read_pdf(self, claim):
         with claim.pdf.storage.open(claim.pdf.name, 'rb') as handle:
@@ -833,7 +891,7 @@ class SignedExpensePdfTests(TemporaryMediaMixin, TestCase):
         claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date'])
         return claim
 
-    def test_a_signed_claim_carries_the_signature_image_its_name_and_the_date(self):
+    def test_a_signed_claim_carries_the_signature_image_and_the_date(self):
         claim = make_claim(self.member)
         make_receipt(claim, name='bild.png')
         self.sign(claim)
@@ -841,25 +899,23 @@ class SignedExpensePdfTests(TemporaryMediaMixin, TestCase):
         generate_expense_pdf(claim.pk)
 
         claim.refresh_from_db()
-        reader = PdfReader(io.BytesIO(self.read_pdf(claim)))
-        self.assertEqual(len(reader.pages[0].images), 1)
-        text = reader.pages[0].extract_text()
-        self.assertIn('Kassörens signatur:', text)
-        self.assertIn('Eva Kassör', text)
+        data = self.read_pdf(claim)
+        self.assertEqual(len(page_images_of_size(data, self.SIGNATURE_PIXELS)), 1)
+        text = PdfReader(io.BytesIO(data)).pages[0].extract_text()
+        self.assertIn('Skattmästarens underskrift:', text)
         self.assertIn('12.03.2026', text)
 
-    def test_an_unsigned_claim_leaves_the_signature_rows_blank(self):
+    def test_an_unsigned_claim_leaves_the_signature_rule_blank(self):
         claim = make_claim(self.member)
         make_receipt(claim, name='bild.png')
 
         generate_expense_pdf(claim.pk)
 
         claim.refresh_from_db()
-        reader = PdfReader(io.BytesIO(self.read_pdf(claim)))
-        self.assertEqual(len(reader.pages[0].images), 0)
-        text = reader.pages[0].extract_text()
-        self.assertIn('Kassörens signatur:', text)
-        self.assertNotIn('Eva Kassör', text)
+        data = self.read_pdf(claim)
+        self.assertEqual(page_images_of_size(data, self.SIGNATURE_PIXELS), [])
+        text = PdfReader(io.BytesIO(data)).pages[0].extract_text()
+        self.assertIn('Skattmästarens underskrift:', text)
         self.assertNotIn('12.03.2026', text)
 
     def test_regenerating_after_a_rotation_keeps_the_signature_the_claim_was_signed_with(self):
@@ -868,19 +924,19 @@ class SignedExpensePdfTests(TemporaryMediaMixin, TestCase):
         self.sign(claim)
         generate_expense_pdf(claim.pk)
         # Next year's signature replaces the active one without touching claims.
-        make_signature(name='Ny Kassör', active=True)
+        make_signature(name='Ny skattmästare', active=True, content=signature_bytes((320, 120)))
 
         generate_expense_pdf(claim.pk)
 
         claim.refresh_from_db()
-        text = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0].extract_text()
-        self.assertIn('Eva Kassör', text)
-        self.assertNotIn('Ny Kassör', text)
+        data = self.read_pdf(claim)
+        self.assertEqual(len(page_images_of_size(data, self.SIGNATURE_PIXELS)), 1)
+        self.assertEqual(page_images_of_size(data, (320, 120)), [])
 
     def test_a_signature_file_missing_from_storage_still_produces_a_pdf(self):
         claim = make_claim(self.member)
         make_receipt(claim, name='bild.png')
-        signature = make_signature(name='Eva Kassör')
+        signature = make_signature(name='Eva Skattmästare')
         self.sign(claim, signature)
         signature.image.storage.delete(signature.image.name)
 
@@ -888,7 +944,9 @@ class SignedExpensePdfTests(TemporaryMediaMixin, TestCase):
             generate_expense_pdf(claim.pk)
 
         claim.refresh_from_db()
-        self.assertTrue(self.read_pdf(claim).startswith(b'%PDF-'))
+        data = self.read_pdf(claim)
+        self.assertTrue(data.startswith(b'%PDF-'))
+        self.assertEqual(page_images_of_size(data, self.SIGNATURE_PIXELS), [])
 
 
 class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
@@ -1000,7 +1058,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_stamp_signature_signs_an_approved_claim(self, delay):
-        signature = make_signature(name='Eva Kassör', active=True)
+        signature = make_signature(name='Eva Skattmästare', active=True)
         claim = self.approve(self.claim)
 
         response = self.post_action('stamp_signature', [claim])
@@ -1079,11 +1137,11 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
     def test_a_new_signature_upload_records_the_uploader(self):
         response = self.client.post(
             reverse('admin:expenses_expensesignature_add'),
-            {'name': 'Eva Kassör', 'image': signature_upload(), 'is_active': 'on'},
+            {'name': 'Eva Skattmästare', 'image': signature_upload(), 'is_active': 'on'},
         )
 
         self.assertEqual(response.status_code, 302)
-        signature = ExpenseSignature.objects.get(name='Eva Kassör')
+        signature = ExpenseSignature.objects.get(name='Eva Skattmästare')
         self.assertEqual(signature.uploaded_by, self.staff)
         self.assertTrue(signature.is_active)
 
@@ -1138,7 +1196,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
     def test_the_signature_link_shows_the_stored_signature(self):
         model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)
-        signature = make_signature(name='Eva Kassör')
+        signature = make_signature(name='Eva Skattmästare')
         claim = self.approve(self.claim)
 
         self.assertEqual(model_admin.signature_link(claim), 'Inte signerad')
@@ -1148,10 +1206,10 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         html = model_admin.signature_link(claim)
 
         self.assertIn(reverse('admin:expenses_expensesignature_change', args=[signature.pk]), html)
-        self.assertIn('Eva Kassör', html)
+        self.assertIn('Eva Skattmästare', html)
 
     def test_the_signature_change_page_renders_the_preview(self):
-        signature = make_signature(name='Eva Kassör')
+        signature = make_signature(name='Eva Skattmästare')
 
         response = self.client.get(reverse('admin:expenses_expensesignature_change', args=[signature.pk]))
 
@@ -1159,7 +1217,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.assertContains(response, reverse('expenses:signature-image', args=[signature.pk]))
 
     def test_the_claim_change_page_shows_the_signature_it_was_signed_with(self):
-        signature = make_signature(name='Eva Kassör')
+        signature = make_signature(name='Eva Skattmästare')
         claim = self.approve(self.claim)
         claim.signature = signature
         claim.signed_by = self.staff
@@ -1169,7 +1227,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         response = self.client.get(reverse('admin:expenses_expenseclaim_change', args=[claim.pk]))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Eva Kassör')
+        self.assertContains(response, 'Eva Skattmästare')
         self.assertContains(response, 'Signerad av')
 
 

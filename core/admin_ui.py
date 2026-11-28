@@ -156,7 +156,7 @@ SIDEBAR_NAVIGATION = (
                 permission='expenses.view_expenseclaim',
             ),
             AdminLink(
-                _('Kassörens signatur'),
+                _('Skattmästarens signatur'),
                 icon='draw',
                 url_name='admin:expenses_expensesignature_changelist',
                 permission='expenses.view_expensesignature',

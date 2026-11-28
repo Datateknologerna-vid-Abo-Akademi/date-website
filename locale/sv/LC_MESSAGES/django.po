@@ -3983,8 +3983,8 @@ msgstr "Behandlad av"
 msgid "Behandlad"
 msgstr "Behandlad"
 
-msgid "Kassörens signeringsdatum"
-msgstr "Kassörens signeringsdatum"
+msgid "Skattmästarens signeringsdatum"
+msgstr "Skattmästarens signeringsdatum"
 
 msgid "PDF"
 msgstr "PDF"
@@ -4166,11 +4166,11 @@ msgstr "Filen är inte en giltig bild."
 msgid "Signaturbild"
 msgstr "Signaturbild"
 
-msgid "Skrivs ut under signaturen i PDF:en."
-msgstr "Skrivs ut under signaturen i PDF:en."
+msgid "Håller isär årets signaturer i admin, till exempel Skattmästare 2026."
+msgstr "Håller isär årets signaturer i admin, till exempel Skattmästare 2026."
 
-msgid "En bild med genomskinlig bakgrund blir snyggast."
-msgstr "En bild med genomskinlig bakgrund blir snyggast."
+msgid "Bilden placeras på raden Skattmästarens underskrift i PDF:en. En bild med genomskinlig bakgrund blir snyggast."
+msgstr "Bilden placeras på raden Skattmästarens underskrift i PDF:en. En bild med genomskinlig bakgrund blir snyggast."
 
 msgid "Aktiv"
 msgstr "Aktiv"
@@ -4181,11 +4181,11 @@ msgstr "Den aktiva signaturen stämplas på de utlägg du signerar. Bara en sign
 msgid "Uppladdad av"
 msgstr "Uppladdad av"
 
-msgid "Kassörens signatur"
-msgstr "Kassörens signatur"
+msgid "Skattmästarens signatur"
+msgstr "Skattmästarens signatur"
 
-msgid "Kassörens signaturer"
-msgstr "Kassörens signaturer"
+msgid "Skattmästarens signaturer"
+msgstr "Skattmästarens signaturer"
 
 msgid "Signerad av"
 msgstr "Signerad av"
@@ -4199,11 +4199,11 @@ msgstr "Signerad"
 msgid "Inte signerad"
 msgstr "Inte signerad"
 
-msgid "Stämpla kassörens signatur"
-msgstr "Stämpla kassörens signatur"
+msgid "Stämpla skattmästarens signatur"
+msgstr "Stämpla skattmästarens signatur"
 
-msgid "Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."
-msgstr "Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."
+msgid "Ingen aktiv signatur finns. Ladda upp en under Skattmästarens signatur."
+msgstr "Ingen aktiv signatur finns. Ladda upp en under Skattmästarens signatur."
 
 msgid "{count} utlägg signerade med signaturen {name}."
 msgstr "{count} utlägg signerade med signaturen {name}."

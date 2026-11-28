@@ -4051,7 +4051,7 @@ msgstr "Käsittelijä"
 msgid "Behandlad"
 msgstr "Käsitelty"
 
-msgid "Kassörens signeringsdatum"
+msgid "Skattmästarens signeringsdatum"
 msgstr "Rahastonhoitajan allekirjoituspäivä"
 
 msgid "PDF"
@@ -4234,11 +4234,11 @@ msgstr "Tiedosto ei ole kelvollinen kuva."
 msgid "Signaturbild"
 msgstr "Allekirjoituskuva"
 
-msgid "Skrivs ut under signaturen i PDF:en."
-msgstr "Tulostetaan allekirjoituksen alle PDF:ssä."
+msgid "Håller isär årets signaturer i admin, till exempel Skattmästare 2026."
+msgstr "Erottaa vuosien allekirjoitukset ylläpidossa, esimerkiksi Skattmästare 2026."
 
-msgid "En bild med genomskinlig bakgrund blir snyggast."
-msgstr "Läpinäkyvätaustainen kuva näyttää parhaimmalta."
+msgid "Bilden placeras på raden Skattmästarens underskrift i PDF:en. En bild med genomskinlig bakgrund blir snyggast."
+msgstr "Kuva sijoitetaan PDF:n allekirjoitusriville. Läpinäkyvätaustainen kuva näyttää parhaimmalta."
 
 msgid "Aktiv"
 msgstr "Aktiivinen"
@@ -4249,10 +4249,10 @@ msgstr "Aktiivinen allekirjoitus leimataan allekirjoittamiisi kulukorvauksiin. V
 msgid "Uppladdad av"
 msgstr "Ladannut"
 
-msgid "Kassörens signatur"
+msgid "Skattmästarens signatur"
 msgstr "Rahastonhoitajan allekirjoitus"
 
-msgid "Kassörens signaturer"
+msgid "Skattmästarens signaturer"
 msgstr "Rahastonhoitajan allekirjoitukset"
 
 msgid "Signerad av"
@@ -4267,10 +4267,10 @@ msgstr "Allekirjoitettu"
 msgid "Inte signerad"
 msgstr "Ei allekirjoitettu"
 
-msgid "Stämpla kassörens signatur"
+msgid "Stämpla skattmästarens signatur"
 msgstr "Leimaa rahastonhoitajan allekirjoitus"
 
-msgid "Ingen aktiv signatur finns. Ladda upp en under Kassörens signatur."
+msgid "Ingen aktiv signatur finns. Ladda upp en under Skattmästarens signatur."
 msgstr "Aktiivista allekirjoitusta ei ole ladattu. Lisää sellainen kohtaan Rahastonhoitajan allekirjoitus."
 
 msgid "{count} utlägg signerade med signaturen {name}."
