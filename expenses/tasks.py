@@ -69,6 +69,9 @@ SIGNATURE_RULE_END = 461.5
 SIGNATURE_WIDTH = 198.0
 SIGNATURE_HEIGHT = 34.0
 
+# Space between two receipts on the same page.
+RECEIPT_GAP = 0.6 * cm
+
 
 @shared_task
 def generate_expense_pdf(expense_id: int) -> None:
@@ -149,11 +152,7 @@ def _build_document(expense) -> bytes:
         y = PAGE_HEIGHT - MARGIN
     _draw_decision_and_signature(canvas_, y, expense)
 
-    for receipt in receipts:
-        if receipt.is_pdf:
-            continue
-        canvas_.showPage()
-        _draw_receipt_page(canvas_, receipt, expense)
+    _draw_receipts(canvas_, receipts, expense)
 
     canvas_.save()
 
@@ -320,25 +319,48 @@ def _draw_claim_signature(canvas_, expense, x: float, y: float) -> None:
         logger.exception("Could not embed signature %s on expense claim %s", signature.pk, expense.pk)
 
 
-def _draw_receipt_page(canvas_, receipt, expense) -> None:
-    """One receipt image on its own page, where the form says to put it."""
-    try:
-        with receipt.file.open("rb") as file_handle:
-            image = ImageReader(io.BytesIO(file_handle.read()))
-        canvas_.drawImage(
-            image,
-            MARGIN,
-            MARGIN,
-            width=CONTENT_WIDTH,
-            height=PAGE_HEIGHT - 2 * MARGIN,
-            preserveAspectRatio=True,
-            anchor="n",
-            mask="auto",
-        )
-    except Exception:
-        logger.exception("Could not embed image receipt %s on claim %s", receipt.pk, expense.pk)
-        canvas_.setFont(BODY_FONT, 12)
-        canvas_.drawString(MARGIN, PAGE_HEIGHT - MARGIN, f"Kvitto #{receipt.pk} kunde inte bäddas in.")
+def _draw_receipts(canvas_, receipts, expense) -> None:
+    """Flow the image receipts onto as many pages as they need.
+
+    A receipt is scaled to the content width, and never enlarged past its own
+    pixel size, so a page carries as many as fit instead of one per page. A
+    receipt starts a new page when the space left is too short for it.
+    """
+    page_height = PAGE_HEIGHT - 2 * MARGIN
+    y = None
+    for receipt in receipts:
+        if receipt.is_pdf:
+            continue
+        image = None
+        width = height = 0.0
+        try:
+            with receipt.file.open("rb") as file_handle:
+                image = ImageReader(io.BytesIO(file_handle.read()))
+            pixel_width, pixel_height = image.getSize()
+            scale = min(1.0, CONTENT_WIDTH / pixel_width, page_height / pixel_height)
+            width, height = pixel_width * scale, pixel_height * scale
+        except Exception:
+            logger.exception("Could not embed image receipt %s on claim %s", receipt.pk, expense.pk)
+            height = BODY_SIZE + 6
+
+        if y is None or y - height < MARGIN:
+            canvas_.showPage()
+            y = PAGE_HEIGHT - MARGIN
+        if image is not None:
+            canvas_.drawImage(
+                image,
+                MARGIN,
+                y - height,
+                width=width,
+                height=height,
+                preserveAspectRatio=True,
+                anchor="sw",
+                mask="auto",
+            )
+        else:
+            canvas_.setFont(BODY_FONT, 12)
+            canvas_.drawString(MARGIN, y - 12, f"Kvitto #{receipt.pk} kunde inte bäddas in.")
+        y -= height + RECEIPT_GAP
 
 
 def _failure_page(receipt_id: int) -> PdfReader:

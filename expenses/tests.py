@@ -775,6 +775,36 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         self.assertGreaterEqual(len(PdfReader(io.BytesIO(data)).pages), 3)
         self.assertIsNotNone(self.claim.pdf_generated_at)
 
+    def test_small_receipts_share_one_page(self):
+        claim = make_claim(self.member)
+        for _ in range(3):
+            make_receipt(claim, name='liten.png', content=image_bytes('PNG', size=(120, 60)))
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        self.assertEqual(len(PdfReader(io.BytesIO(self.read_pdf(claim))).pages), 2)
+
+    def test_large_receipts_take_the_pages_they_need(self):
+        claim = make_claim(self.member)
+        for _ in range(2):
+            make_receipt(claim, name='stor.png', content=image_bytes('PNG', size=(1200, 1600)))
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        self.assertEqual(len(PdfReader(io.BytesIO(self.read_pdf(claim))).pages), 3)
+
+    def test_a_small_receipt_follows_a_large_one_on_the_same_page(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='stor.png', content=image_bytes('PNG', size=(600, 700)))
+        make_receipt(claim, name='liten.png', content=image_bytes('PNG', size=(150, 75)))
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        self.assertEqual(len(PdfReader(io.BytesIO(self.read_pdf(claim))).pages), 2)
+
     def test_claim_page_carries_the_claim_details_and_bank_account(self):
         claim = make_claim(
             self.member,

@@ -49,7 +49,7 @@ The generated PDF is a filled copy of the association's printed reimbursement fo
 - **Ersättning** has the box ticked for cash or for the bank account the member gave,
 - **Beslutsdatum** is the date the claim was approved,
 - **Skattmästarens underskrift** carries the uploaded signature, and **Datum** the day it was signed,
-- the receipts follow on their own pages, one per file, so nothing has to be inserted by hand.
+- the receipts follow in upload order, as many per page as fit, so nothing has to be inserted by hand.
 
 No PDF tool is involved, and the claim can be downloaded as soon as the rebuild has run. The **Signerad** column shows which claims are signed; the claim page shows the exact signature, the signer and the date.
 
