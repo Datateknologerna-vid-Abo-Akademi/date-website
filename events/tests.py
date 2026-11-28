@@ -3,7 +3,7 @@ import logging
 import tempfile
 import threading
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import BytesIO, StringIO
 from types import SimpleNamespace
 from unittest import skipUnless
@@ -554,6 +554,89 @@ class EventTestCase(TestCase):
 
         attendee = self.event.get_registrations().get()
         mock_handle_event_billing.assert_called_once_with(attendee)
+
+
+class EventIndexingTests(TestCase):
+    """Event pages stop being indexed a grace period after they end.
+
+    The detail template emits ``<meta name="robots" content="noindex">`` when the
+    event ended more than seven days ago, except for the five newest past events,
+    which stay indexed because visitors still reach them from the past events list.
+    """
+
+    GRACE_PERIOD = timedelta(days=7)
+
+    def setUp(self):
+        self.now = timezone.now()
+        self.author = Member.objects.create_user(username="indexing-author", email="indexing@example.com")
+        self.published_time = self.now - timedelta(days=30)
+
+    def _create_event(self, slug, *, ended):
+        """Create a published event that ended ``ended`` before the test started."""
+        event_date_end = self.now - ended
+        return Event.objects.create(
+            title=slug,
+            slug=slug,
+            author=self.author,
+            event_date_start=event_date_end - timedelta(days=1),
+            event_date_end=event_date_end,
+            published_time=self.published_time,
+        )
+
+    def _fill_past_events_list(self, *, ended):
+        """Create five events newer than ``ended`` so a target event drops off the list."""
+        for index in range(5):
+            self._create_event(f"newer-past-event-{index}", ended=ended - timedelta(hours=index + 1))
+
+    def _detail_response(self, event):
+        response = self.client.get(reverse('events:detail', args=[event.slug]))
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def test_event_inside_grace_period_stays_indexed(self):
+        # Five newer events push this one off the past events list, so only the
+        # grace period keeps its page indexable.
+        event = self._create_event("recent-past-event", ended=timedelta(days=6))
+        self._fill_past_events_list(ended=timedelta(days=6))
+
+        self.assertFalse(event.exclude_indexing())
+        self.assertFalse(event.in_past_event_list())
+        self.assertNotContains(self._detail_response(event), 'name="robots"')
+
+    def test_event_after_grace_period_is_not_indexed(self):
+        event = self._create_event("old-event", ended=timedelta(days=30))
+        self._fill_past_events_list(ended=timedelta(days=30))
+
+        self.assertTrue(event.exclude_indexing())
+        self.assertFalse(event.in_past_event_list())
+        self.assertContains(self._detail_response(event), '<meta name="robots" content="noindex">')
+
+    def test_grace_period_boundary(self):
+        inside = self._create_event("ended-inside-grace", ended=self.GRACE_PERIOD - timedelta(minutes=1))
+        outside = self._create_event("ended-outside-grace", ended=self.GRACE_PERIOD + timedelta(minutes=1))
+
+        self.assertFalse(inside.exclude_indexing())
+        self.assertTrue(outside.exclude_indexing())
+
+    def test_event_in_past_events_list_stays_indexed(self):
+        event = self._create_event("past-event-in-list", ended=timedelta(days=30))
+
+        self.assertTrue(event.exclude_indexing())
+        self.assertTrue(event.in_past_event_list())
+        self.assertNotContains(self._detail_response(event), 'name="robots"')
+
+    def test_past_event_list_holds_the_five_newest_events(self):
+        events = [self._create_event(f"past-event-{days}", ended=timedelta(days=days)) for days in range(8, 14)]
+
+        self.assertEqual([event.in_past_event_list() for event in events], [True] * 5 + [False])
+        self.assertTrue(all(event.exclude_indexing() for event in events))
+
+    def test_unpublished_event_is_not_in_the_past_events_list(self):
+        event = self._create_event("unpublished-past-event", ended=timedelta(days=1))
+        event.unpublish()
+
+        self.assertFalse(event.in_past_event_list())
+        self.assertFalse(event.exclude_indexing())
 
 
 class EventsUpcomingApiTests(TestCase):
