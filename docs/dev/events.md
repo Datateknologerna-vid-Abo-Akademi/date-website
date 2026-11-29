@@ -93,6 +93,131 @@
   `exists()` query, not a full attendee scan (the scan became a bottleneck at
   scale on the shared postgres; measured on qa 2026-08-30).
 
+## Change and Cancel Links
+
+- Every published event with signups gets a link at the bottom of the signup
+  area: `/events/<slug>/change/` (`events:signup_manage_request`). It is shown
+  while `Event.registration_management_is_open()` holds, and both pages enforce
+  the same condition server-side.
+- The page asks for the address used at signup and always answers the same way:
+  a mail has been sent if the address belongs to a signup. The view does no
+  lookup at all: it queues `events.tasks.send_signup_management_email` for every
+  accepted submission, matching or not, and the task decides who gets a mail. A
+  lookup in the view would make a registered address answer slower than an
+  unregistered one, which is enough to learn who is on an event (most tellingly
+  for the anonymous signups), so the two paths are made identical instead. Every
+  address is redirected to `?sent=1`.
+- The mail carries a signed link (`django.core.signing`, salt
+  `events.signup-management`) with the event id, the attendee id, the address
+  and an expiry. The address is part of the payload so a link mailed to an
+  address that an admin has since corrected stops working: the person that mail
+  reached is no longer the identity on the row. The expiry is part of the signed
+  payload rather than `max_age` on the signature, so a link sent early works
+  until the deadline instead of a fixed time after it was issued. The link is
+  `/events/<slug>/change/<token>/` (`events:signup_manage`). Opening it changes
+  nothing: the page only shows the stored signup, and the owner has to submit
+  the form. A tampered, expired, foreign or stale token gets a 410 page. The
+  expiry is fixed when the mail is sent, so extending a deadline afterwards does
+  not extend an already mailed link; the participant can request a new one.
+- The link is built from `request.build_absolute_uri()`, not from
+  `CONTENT_VARIABLES['SITE_URL']`: the chart sets `USE_X_FORWARDED_HOST` and
+  `TRUST_X_FORWARDED_PROTO`, so the request names the association's domain in
+  production and the instance's own address on QA or a laptop, which is the only
+  way the mailed link can be followed there. The address and the request's
+  language are captured at request time and handed to the task, because the
+  worker has neither.
+- The window rules live on the model so the template, both views and the token
+  agree. `registration_change_deadline()` is the earlier of
+  `sign_up_deadline` and `event_date_end`, and a missing signup deadline uses
+  the event end. `registration_cancel_deadline()` returns `None` when
+  `sign_up_cancelling` is off, and otherwise honours
+  `min(sign_up_cancelling_deadline, event_date_end)` so an event that orders
+  catering can close cancellation before signup closes; with no deadline of its
+  own it falls back to the change deadline. Both `sign_up_cancelling` and
+  `sign_up_cancelling_deadline` start empty (migrations `0030` and `0031`), so
+  an event that never opted in allows no cancellation and one that opts in
+  without a date follows the signup deadline. The admin forms leave the date
+  blank for the same reason; a prefilled timestamp would close cancellation the
+  moment the switch was ticked. `registration_management_deadline()` is the
+  later of the two windows and becomes the token expiry, which lets a signup
+  still be cancelled after changes have closed.
+- The manage page edits name, anonymous flag and the current answers. The
+  address is the identity the link was mailed to and is not editable for either
+  signup of a pair: changing it means cancelling and signing up again within the
+  window, and the partner's address is what their own link is bound to.
+  `update_event_registration()` never writes an address, so a page opened before
+  an admin corrected or cleared one cannot put the old value back. The form's
+  own control is posted as `signup_action`, a name reserved in
+  `EventRegistrationForm.RESERVED_NAMES`, so an answer to a question called
+  `action` cannot be read as the cancel button. Answers whose question was
+  deleted stay in `preferences` instead of being dropped. A question whose
+  stored select answer is no longer among the options keeps it as an extra
+  option, and an optional select gets an empty choice, so neither a rename nor a
+  save of something else can move or invent the answer (and the billing price
+  that follows it). Answers are only required where the signup form required
+  them: the partner's were all optional there, so an unanswered one must not
+  block a name change. A primary signup with a partner edits the partner's name,
+  anonymous flag and answers too; a partner only edits itself. Cancelling
+  deletes the row and the partner that row registered, and a partner can cancel
+  only itself. The `avec_for` foreign key cascades, so an admin deleting a
+  primary cannot leave a partner row behind that would be treated as a primary
+  everywhere else, and `EventAttendeesInlineFormSet._should_delete_form()` also
+  marks the partner for deletion in the same submission so the cascade cannot
+  remove a row the formset is still about to save. Cancellation is refused when
+  the signup has an `EventInvoice`, because deleting the row cascades into the
+  bill: the page explains it and names the board's address, and the board
+  cancels in admin after deciding what happens to the invoice. A cancellation
+  that goes through deletes the `EventAttendees` row, so anything else that
+  cascades from it goes with it, and the `date` log records it because nothing
+  else does. Nothing notifies the next reserve on the waiting list.
+- The request form is the only public surface that causes mail. Every counter is
+  spent only after Turnstile has accepted the submission, so a failed
+  verification cannot use up a real participant's budget or close the page for
+  everyone. It is rate limited in the cache by hashed event id (150 per hour, a
+  ceiling for clients that drop their cookies), by the visitor's own address
+  (5 per hour, only when the deployment trusts `CF-Connecting-IP`, because
+  `REMOTE_ADDR` behind Cloudflare is the proxy), by hashed event and address
+  (3 per hour) and by session (5 per hour). The ceiling is per event so one
+  event's traffic cannot close another event's page. `client_ip()` returns no
+  address unless `TRUST_CLOUDFLARE_CLIENT_IP` is on, which is the deployment
+  saying that nothing reaches the origin without passing through Cloudflare and
+  the chart sets by default; without it there is no visitor address to count.
+  Turnstile is validated on every submission when `TURNSTILE_SECRET_KEY` is
+  set, independent of the event's
+  `captcha` flag, because this form sits outside the signup form. With no
+  secret configured there is no verification to separate junk from a
+  participant, so the event ceiling is the only thing bounding a script and one
+  event's page can be closed for an hour; configure Turnstile for a public
+  event. The counters also do nothing under the development dummy cache
+  (`CACHES` when `DEVELOP` is on), as with every other cache-backed limit.
+- The live attendee list is not told about changes or cancellations, only about
+  new signups, so other viewers see the edited name or the removed row after a
+  reload.
+- `render_management_mail()` renders
+  `templates/common/events/emails/signup_management.txt` and `.html` inside the
+  task, which then queues `send_email_task`. A broker failure in either step is
+  logged rather than raised, so the visitor still gets the generic answer
+  instead of an error page.
+- Gates: the event must be published, have `sign_up` set and no
+  `redirect_link`. `members_only` redirects to login exactly as the signup page
+  does. A passcode is not asked for again; the signed link is the credential.
+  Child-event signups are stored on the parent but belong to the child page:
+  `Event.get_manageable_registrations()` keeps a parent's lookup to rows with
+  `original_event` set to the parent or to nothing (legacy and admin rows), and
+  a child keeps the `original_event` filter it already had. Without that, a
+  parent's change page would mail links for waiting-list signups and save the
+  parent's questions into the child's row. A partner is matched on
+  `original_event` too (`get_avec_for()` and `EventAttendees.clean()`), because
+  two children of one parent share the same attendee rows and a partner written
+  for one would otherwise be edited with the other's questions and cancelled
+  with its signup.
+- Rollout notes for the release that introduces this: migration `0030` clears
+  the switch, but an old pod still serving can create an event with it on until
+  the old replicas are gone, so check events created during the rollout. The
+  mail task is new, so an old worker that receives it before it is replaced
+  discards it; a participant who gets no mail in that window can ask again.
+
+
 ## Admin Customizations
 
 - `EventAdmin` swaps between `EventCreationForm` and `EventEditForm`, injecting
@@ -178,6 +303,12 @@
   (`slugify_max`), normalize signup settings when `sign_up` is false, and stamp
   modified times.
 - `PasscodeForm` is a simple `forms.Form` used when `passcode` is required.
+- `SignupManagementRequestForm` asks for the address on the change page.
+  `EventAttendeeChangeForm` builds the editable part of one signup from the
+  event's registration questions and, for a primary signup, the partner's name,
+  anonymous flag and answers. It asks for no address at all, since the address
+  is the identity neither the owner nor the primary can rewrite, and it skips
+  the terms input that the original signup already accepted.
 
 ## Views & Routing
 
@@ -186,6 +317,10 @@
   (passcode validation + signup). On success it redirects back to the detail
   page with anchor fragments for certain event types (Årsfest, etc.). Template
   overrides can be triggered by event title or slug for special layouts.
+- `EventSignupManageRequestView` (`/events/<slug>/change/`) sends the change
+  and cancel link, and `EventSignupManageView`
+  (`/events/<slug>/change/<token>/`) shows, updates or cancels one signup. See
+  "Change and Cancel Links".
 - `events/api.py::upcoming_events` (`GET /api/events/upcoming/`, route name
   `api:events:upcoming`) is a public, unauthenticated JSON endpoint listing
   published events with `event_date_end` in the future. It is wired in from

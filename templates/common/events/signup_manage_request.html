@@ -1,0 +1,63 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% load static %}
+{% block title %}
+  {% trans "Hantera din anmälan" %} - {{ event.title }}
+{% endblock %}
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'events/css/form.css' %}">
+  {% if CAPTCHA_SITE_KEY %}
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+            async
+            defer></script>
+  {% endif %}
+{% endblock %}
+{% block content %}
+  <div class="container-md min-vh-100 container-margin-top">
+    <div class="container-size break-words">
+      <div class="content">
+        <h1>{% trans "Hantera din anmälan" %}</h1>
+        <h4>
+          <a href="{{ event.get_absolute_url }}">{{ event.title }}</a>
+        </h4>
+        {% if not management_open %}
+          <p>{% trans "Det går inte längre att ändra eller avanmäla anmälan för det här evenemanget." %}</p>
+          <p>{% trans "Kontakta styrelsen om du behöver hjälp med din anmälan." %}</p>
+        {% elif sent %}
+          <p>{% trans "Om adressen hör till en anmälan har vi skickat ett mejl med en länk." %}</p>
+          <p>{% trans "Kolla din inkorg och skräpposten." %}</p>
+          <p>{% blocktrans with deadline=deadline|date:"j.n.Y H:i" %}Länken fungerar till {{ deadline }}.{% endblocktrans %}</p>
+        {% else %}
+          <p>
+            {% trans "Ange e-postadressen som du anmälde dig med. Vi skickar en länk som du kan använda för att ändra uppgifterna eller avanmäla dig." %}
+          </p>
+          <form method="post" class="form">
+            {% csrf_token %}
+            {% for error in form.non_field_errors %}
+              <div class="alert alert-danger">
+                <strong>{{ error|escape }}</strong>
+              </div>
+            {% endfor %}
+            <p>
+              {{ form.email.label_tag }}
+              {{ form.email }}
+            </p>
+            {% for error in form.email.errors %}
+              <div class="alert alert-danger">
+                <strong>{{ error|escape }}</strong>
+              </div>
+            {% endfor %}
+            {% if CAPTCHA_SITE_KEY %}
+              <div class="cf-turnstile" data-sitekey="{{ CAPTCHA_SITE_KEY }}"></div>
+            {% endif %}
+            <button class="button" type="submit">{% trans "Skicka länken" %}</button>
+          </form>
+        {% endif %}
+        <p class="mt-3">
+          <a href="{{ event.get_absolute_url }}">{% trans "Tillbaka till evenemanget" %}</a>
+        </p>
+      </div>
+    </div>
+  </div>
+{% endblock %}

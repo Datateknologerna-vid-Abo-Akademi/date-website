@@ -99,7 +99,10 @@ class EventCreationForm(UnfoldFormMixin, forms.ModelForm):
     sign_up_others = flatpickr_datetime_field(initial=now(), required=False)
     sign_up_members = flatpickr_datetime_field(initial=now(), required=False)
     sign_up_deadline = flatpickr_datetime_field(initial=now(), required=False)
-    sign_up_cancelling_deadline = flatpickr_datetime_field(initial=now(), required=False)
+    # No initial: an empty field means no window of its own, so cancelling
+    # follows the entry that closes signup instead of starting at the server's
+    # clock and being closed before it ever opened.
+    sign_up_cancelling_deadline = flatpickr_datetime_field(required=False)
     parent: forms.ModelChoiceField = forms.ModelChoiceField(
         queryset=Event.objects.filter(event_date_end__gte=now()), required=False
     )
@@ -194,7 +197,13 @@ class EventEditForm(UnfoldFormMixin, forms.ModelForm):
     sign_up_others = forms.DateTimeField(**sign_up_args)
     sign_up_members = forms.DateTimeField(**sign_up_args)
     sign_up_deadline = forms.DateTimeField(**sign_up_args)
-    sign_up_cancelling_deadline = forms.DateTimeField(**sign_up_args)
+    # No initial, for the reason the creation form gives: an empty field is the
+    # "follow the signup deadline" choice, and a prefilled timestamp is not.
+    sign_up_cancelling_deadline = forms.DateTimeField(
+        widget=flatpickr_datetime_widget(),
+        input_formats=FLATPICKR_DATETIME_INPUT_FORMATS,
+        required=False,
+    )
     parent: forms.ModelChoiceField = forms.ModelChoiceField(queryset=Event.objects.all(), required=False)
 
     def __init__(self, *args, **kwargs):
@@ -285,3 +294,107 @@ class EventEditForm(UnfoldFormMixin, forms.ModelForm):
 
 class PasscodeForm(forms.Form):
     passcode = forms.CharField()
+
+
+class SignupManagementRequestForm(forms.Form):
+    """Ask where to send the change and cancel link."""
+
+    email = forms.EmailField(
+        label=_('E-postadress'),
+        max_length=320,
+        widget=forms.EmailInput(attrs={'autocomplete': 'email'}),
+    )
+
+
+_KNOWN_QUESTION_TYPES = {'text', 'select', 'checkbox'}
+
+
+def _stored_preferences(attendee):
+    """The answers as a mapping, whatever legacy or hand-written rows hold."""
+    return attendee.preferences if isinstance(attendee.preferences, dict) else {}
+
+
+def _select_choices(question, initial):
+    """The offered options, plus the stored answer when it is no longer one.
+
+    An admin who renames or drops an option leaves the signups that picked it
+    holding a value the select cannot show, and a select without a matching
+    option submits the first choice. Saving a name change would then quietly
+    move that answer, and the billing price that follows it, to another option.
+    """
+    choices = question.get_choices()
+    if initial and initial not in choices:
+        return [*choices, initial]
+    return choices
+
+
+def _registration_question_field(question, initial, *, required):
+    if question.type == 'select':
+        choices = _select_choices(question, initial)
+        # An optional question needs a way to stay unanswered. Without an empty
+        # choice the browser submits whichever option happens to be first, so
+        # saving an unrelated change would invent an answer, and the price
+        # billing reads from it.
+        options = [('', '---------')] if not required else []
+        options += [(choice, choice) for choice in choices]
+        return forms.ChoiceField(
+            label=question.name,
+            choices=options,
+            required=required,
+            initial=initial,
+        )
+    if question.type == 'checkbox':
+        return forms.BooleanField(label=question.name, required=required, initial=bool(initial))
+    return forms.CharField(label=question.name, required=required, max_length=255, initial=initial or '')
+
+
+class EventAttendeeChangeForm(forms.Form):
+    """The parts of a signup its owner can change after registering.
+
+    The address is the identity the link was sent to, and the registration terms
+    were accepted at signup, so neither is asked again. A signup that brought a
+    partner edits that partner's name, anonymous flag and answers here too: the
+    two were registered together. The partner's address stays fixed for the same
+    reason the owner's does, since it is what their own link is bound to.
+    """
+
+    def __init__(self, event, attendee, avec=None, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.event = event
+        self.attendee = attendee
+        self.avec = avec
+        self.fields['user'] = forms.CharField(label=_('Namn'), max_length=255, initial=attendee.user)
+        self.fields['anonymous'] = forms.BooleanField(label=_('Anonymt'), required=False, initial=attendee.anonymous)
+        attendee_preferences = _stored_preferences(attendee)
+        for question in event.get_registration_form():
+            if question.type not in _KNOWN_QUESTION_TYPES:
+                # The signup form skips a question without a known type, so the
+                # change page must not invent an answer for one either.
+                continue
+            if attendee.avec_for_id and question.hide_for_avec:
+                # The partner was never asked this at signup, so the page must
+                # not ask for it now and overwrite the stored answer with None.
+                continue
+            self.fields[question.name] = _registration_question_field(
+                question,
+                attendee_preferences.get(str(question), ''),
+                # Only the primary's answers were required at signup: every
+                # question asked of a partner was optional there, so an
+                # unanswered one must not block the owner from saving.
+                required=question.required and not attendee.avec_for_id,
+            )
+        if avec is None:
+            return
+        self.fields['avec_user'] = forms.CharField(label=_('Namn'), max_length=255, initial=avec.user)
+        self.fields['avec_anonymous'] = forms.BooleanField(label=_('Anonymt'), required=False, initial=avec.anonymous)
+        avec_preferences = _stored_preferences(avec)
+        for question in event.get_registration_form():
+            if question.type not in _KNOWN_QUESTION_TYPES or question.hide_for_avec:
+                continue
+            self.fields['avec_' + question.name] = _registration_question_field(
+                question, avec_preferences.get(str(question), ''), required=False
+            )
+
+    @property
+    def has_avec(self):
+        return 'avec_user' in self.fields

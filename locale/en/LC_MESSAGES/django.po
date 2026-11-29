@@ -4287,3 +4287,135 @@ msgstr "Signed"
 
 msgid "Osignerade"
 msgstr "Not signed"
+
+msgid "Ange e-postadressen som du anmälde dig med. Vi skickar en länk som du kan använda för att ändra uppgifterna eller avanmäla dig."
+msgstr "Enter the email address you signed up with. We will send a link you can use to change the details or cancel your signup."
+
+msgid "Avanmäl"
+msgstr "Cancel signup"
+
+msgid "Din anmälan har fakturerats och kan därför inte tas bort här."
+msgstr "Your signup has been invoiced and can therefore not be removed here."
+
+msgid "Kontakta styrelsen via %(email)s om du vill avanmäla dig."
+msgstr "Contact the board at %(email)s if you want to cancel your signup."
+
+msgid "Kontakta styrelsen om du vill avanmäla dig."
+msgstr "Contact the board if you want to cancel your signup."
+
+msgid "Avanmäl mig"
+msgstr "Cancel my signup"
+
+msgid "Avanmälningen är stängd."
+msgstr "Cancelling is closed."
+
+msgid "Avecen anmäldes tillsammans med dig och ändras här."
+msgstr "The partner was signed up together with you and is edited here."
+
+msgid "Begär en ny länk"
+msgstr "Request a new link"
+
+msgid "Det går inte längre att ändra anmälan."
+msgstr "It is no longer possible to change the signup."
+
+msgid "Det går inte längre att ändra eller avanmäla anmälan för det här evenemanget."
+msgstr "It is no longer possible to change or cancel the signup for this event."
+
+msgid "Det går inte längre att ändra uppgifterna."
+msgstr "It is no longer possible to change the details."
+
+msgid "Din anmälan"
+msgstr "Your signup"
+
+msgid "Din anmälan har tagits bort."
+msgstr "Your signup has been removed."
+
+msgid "Din anmälan har uppdaterats."
+msgstr "Your signup has been updated."
+
+msgid "Du bad om en länk för att ändra eller avanmäla din anmälan."
+msgstr "You asked for a link to change or cancel your signup."
+
+msgid "Du kan avanmäla dig till %(deadline)s."
+msgstr "You can cancel until %(deadline)s."
+
+msgid "Du kan ändra uppgifterna till %(deadline)s."
+msgstr "You can change the details until %(deadline)s."
+
+msgid "Du är anmäld som %(name)s (%(email)s)."
+msgstr "You are signed up as %(name)s (%(email)s)."
+
+msgid "Du är anmäld som avec till %(name)s."
+msgstr "You are signed up as the partner of %(name)s."
+
+msgid "Evenemang:"
+msgstr "Event:"
+
+msgid "För många förfrågningar just nu. Försök igen om en stund."
+msgstr "Too many requests right now. Try again in a moment."
+
+msgid "Hantera din anmälan"
+msgstr "Manage your signup"
+
+msgid "Har du frågor, kontakta styrelsen via %(association_email)s."
+msgstr "If you have questions, contact the board at %(association_email)s."
+
+msgid "Hej!"
+msgstr "Hi!"
+
+msgid "Hälsningar,"
+msgstr "Best regards,"
+
+msgid "Kolla din inkorg och skräpposten."
+msgstr "Check your inbox and spam folder."
+
+msgid "Kontakta styrelsen om du behöver hjälp med din anmälan."
+msgstr "Contact the board if you need help with your signup."
+
+msgid "Länken fungerar inte"
+msgstr "The link does not work"
+
+msgid "Länken fungerar inte längre"
+msgstr "The link no longer works"
+
+msgid "Länken fungerar till %(deadline)s."
+msgstr "The link is valid until %(deadline)s."
+
+msgid "Länken har gått ut eller hör inte till det här evenemanget. Då går det inte längre att ändra eller avanmäla anmälan."
+msgstr "The link has expired or does not belong to this event. Changing or cancelling the signup is no longer possible."
+
+msgid "Om adressen hör till en anmälan har vi skickat ett mejl med en länk."
+msgstr "If the address belongs to a signup, we have sent an email with a link."
+
+msgid "Om du inte bad om det här kan du bortse från mejlet."
+msgstr "If you did not ask for this, you can ignore the email."
+
+msgid "Redan anmäld? Ändra eller avanmäl din anmälan"
+msgstr "Already signed up? Change or cancel your signup"
+
+msgid "Skicka länken"
+msgstr "Send the link"
+
+msgid "Spara ändringarna"
+msgstr "Save the changes"
+
+msgid "Tillbaka till evenemanget"
+msgstr "Back to the event"
+
+msgid "Verifieringen misslyckades. Försök igen."
+msgstr "The verification failed. Try again."
+
+msgid "Vill du ta bort din anmälan? Det går inte att ångra."
+msgstr "Do you want to remove your signup? This cannot be undone."
+
+msgid "Ändra eller avanmäl din anmälan: %(event)s"
+msgstr "Change or cancel your signup: %(event)s"
+
+msgid "Ändra uppgifterna"
+msgstr "Change the details"
+
+msgid "Öppna din anmälan"
+msgstr "Open your signup"
+
+msgid "Öppna länken nedan:"
+msgstr "Open the link below:"

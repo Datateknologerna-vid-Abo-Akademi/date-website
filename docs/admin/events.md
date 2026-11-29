@@ -57,6 +57,16 @@ Each event can have dynamic questions managed inline:
 
 **Large events:** the Deltagare table shows 50 attendees per page in the Unfold admin. Use the page links below the table to move between pages; saving only changes the rows on the current page. **Avec till** and answers remain editable per row. Drag reordering only exchanges the existing order numbers on the current page, leaving attendees on other pages unchanged. Save newly added attendees before dragging rows. Save before changing pages; unsaved edits on the previous page are not retained. If someone signs up while you are reordering, saving asks you to reload instead of applying the drag; edit without dragging, or reload and drag again.
 
+## Change and Cancel Links
+Participants can change or cancel their own signup from the link in the signup area of the event page (`/events/<slug>/change/`). They enter the address they signed up with and receive a mail with a personal link. The page answers the same way whether or not the address is registered, so it cannot be used to check who is coming.
+- Changes follow **Anmälningen stängs** and stop at the event's end date.
+- Cancelling is off unless **Avanmälning** is ticked, and it is off on every event that existed before this feature. Ticking it turns it on for that event; set **Avanmälningen stängs** at the same time. The deadline is honoured as set, so it can close before signup does (catering ordered on Wednesday, signup open until Thursday), and it is still bounded by the event's end date. Leave it blank to make cancellation follow **Anmälningen stängs**.
+- The change page is protected with Turnstile when the site has it configured, and repeated requests are throttled per event, per address and per browser session, all counted only after the verification passes. Only people who ask for a link get mail, but this still adds mail volume, so check the mail provider before promoting the link on a large event. Without Turnstile configured, a script can use up an event's hourly budget and close its change page for the rest of the hour.
+- A participant can change their name, anonymous flag and answers, but not the address. The same holds for an avec: the primary cannot rewrite the avec's address either. To change an address, cancel and sign up again while the window is open; correcting the stored address in admin makes the link in the old mail stop working, and that person asks for a new one.
+- A signup that brought an avec edits the avec's name, anonymous flag and answers too. Cancelling the primary signup also removes the avec; an avec can cancel only themselves, and a cancellation they make is written to the server log. Deleting a primary attendee in admin also removes its avec, because an avec cannot stand on its own, including when the same save edits the avec. A partner can only be linked to a signup of the same event, not to a signup of a sibling child event.
+- If billing is enabled for the event, a participant whose signup has an invoice cannot cancel it themselves: the page tells them to contact the board instead. Cancel it in admin after deciding what happens to the invoice, because deleting the signup also deletes the invoice. Changing an answer does not update an existing invoice and never re-issues one, so correct the invoice in admin when a change affects the price.
+- Once neither changing nor cancelling is possible, the link disappears from the event page and previously mailed links stop working.
+
 ## Handling Waiting Lists / Child Events
 - The **Parent** dropdown lets you chain events together. Registrations for child events roll up to the parent so attendee numbers stay consistent.
 
@@ -65,5 +75,6 @@ Each event can have dynamic questions managed inline:
 
 ## Tips for Successful Signups
 - Always set `Anmälan öppnas` and deadline times; leaving the defaults (current timestamp) might close the form immediately.
+- If you tick **Avanmälning**, set `Avanmälningen stängs` at the same time, or leave it blank so cancellation follows **Anmälningen stängs**. A value in the past means participants cannot cancel at all.
 - Use the **Captcha** checkbox for high-demand events to reduce spam.
 - Before promoting the signup link, view the event page in an incognito window to confirm visibility, passcodes, and registration form behavior.

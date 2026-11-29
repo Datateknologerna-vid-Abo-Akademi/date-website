@@ -4259,3 +4259,135 @@ msgstr "Signerade"
 
 msgid "Osignerade"
 msgstr "Osignerade"
+
+msgid "Ange e-postadressen som du anmälde dig med. Vi skickar en länk som du kan använda för att ändra uppgifterna eller avanmäla dig."
+msgstr "Ange e-postadressen som du anmälde dig med. Vi skickar en länk som du kan använda för att ändra uppgifterna eller avanmäla dig."
+
+msgid "Avanmäl"
+msgstr "Avanmäl"
+
+msgid "Din anmälan har fakturerats och kan därför inte tas bort här."
+msgstr "Din anmälan har fakturerats och kan därför inte tas bort här."
+
+msgid "Kontakta styrelsen via %(email)s om du vill avanmäla dig."
+msgstr "Kontakta styrelsen via %(email)s om du vill avanmäla dig."
+
+msgid "Kontakta styrelsen om du vill avanmäla dig."
+msgstr "Kontakta styrelsen om du vill avanmäla dig."
+
+msgid "Avanmäl mig"
+msgstr "Avanmäl mig"
+
+msgid "Avanmälningen är stängd."
+msgstr "Avanmälningen är stängd."
+
+msgid "Avecen anmäldes tillsammans med dig och ändras här."
+msgstr "Avecen anmäldes tillsammans med dig och ändras här."
+
+msgid "Begär en ny länk"
+msgstr "Begär en ny länk"
+
+msgid "Det går inte längre att ändra anmälan."
+msgstr "Det går inte längre att ändra anmälan."
+
+msgid "Det går inte längre att ändra eller avanmäla anmälan för det här evenemanget."
+msgstr "Det går inte längre att ändra eller avanmäla anmälan för det här evenemanget."
+
+msgid "Det går inte längre att ändra uppgifterna."
+msgstr "Det går inte längre att ändra uppgifterna."
+
+msgid "Din anmälan"
+msgstr "Din anmälan"
+
+msgid "Din anmälan har tagits bort."
+msgstr "Din anmälan har tagits bort."
+
+msgid "Din anmälan har uppdaterats."
+msgstr "Din anmälan har uppdaterats."
+
+msgid "Du bad om en länk för att ändra eller avanmäla din anmälan."
+msgstr "Du bad om en länk för att ändra eller avanmäla din anmälan."
+
+msgid "Du kan avanmäla dig till %(deadline)s."
+msgstr "Du kan avanmäla dig till %(deadline)s."
+
+msgid "Du kan ändra uppgifterna till %(deadline)s."
+msgstr "Du kan ändra uppgifterna till %(deadline)s."
+
+msgid "Du är anmäld som %(name)s (%(email)s)."
+msgstr "Du är anmäld som %(name)s (%(email)s)."
+
+msgid "Du är anmäld som avec till %(name)s."
+msgstr "Du är anmäld som avec till %(name)s."
+
+msgid "Evenemang:"
+msgstr "Evenemang:"
+
+msgid "För många förfrågningar just nu. Försök igen om en stund."
+msgstr "För många förfrågningar just nu. Försök igen om en stund."
+
+msgid "Hantera din anmälan"
+msgstr "Hantera din anmälan"
+
+msgid "Har du frågor, kontakta styrelsen via %(association_email)s."
+msgstr "Har du frågor, kontakta styrelsen via %(association_email)s."
+
+msgid "Hej!"
+msgstr "Hej!"
+
+msgid "Hälsningar,"
+msgstr "Hälsningar,"
+
+msgid "Kolla din inkorg och skräpposten."
+msgstr "Kolla din inkorg och skräpposten."
+
+msgid "Kontakta styrelsen om du behöver hjälp med din anmälan."
+msgstr "Kontakta styrelsen om du behöver hjälp med din anmälan."
+
+msgid "Länken fungerar inte"
+msgstr "Länken fungerar inte"
+
+msgid "Länken fungerar inte längre"
+msgstr "Länken fungerar inte längre"
+
+msgid "Länken fungerar till %(deadline)s."
+msgstr "Länken fungerar till %(deadline)s."
+
+msgid "Länken har gått ut eller hör inte till det här evenemanget. Då går det inte längre att ändra eller avanmäla anmälan."
+msgstr "Länken har gått ut eller hör inte till det här evenemanget. Då går det inte längre att ändra eller avanmäla anmälan."
+
+msgid "Om adressen hör till en anmälan har vi skickat ett mejl med en länk."
+msgstr "Om adressen hör till en anmälan har vi skickat ett mejl med en länk."
+
+msgid "Om du inte bad om det här kan du bortse från mejlet."
+msgstr "Om du inte bad om det här kan du bortse från mejlet."
+
+msgid "Redan anmäld? Ändra eller avanmäl din anmälan"
+msgstr "Redan anmäld? Ändra eller avanmäl din anmälan"
+
+msgid "Skicka länken"
+msgstr "Skicka länken"
+
+msgid "Spara ändringarna"
+msgstr "Spara ändringarna"
+
+msgid "Tillbaka till evenemanget"
+msgstr "Tillbaka till evenemanget"
+
+msgid "Verifieringen misslyckades. Försök igen."
+msgstr "Verifieringen misslyckades. Försök igen."
+
+msgid "Vill du ta bort din anmälan? Det går inte att ångra."
+msgstr "Vill du ta bort din anmälan? Det går inte att ångra."
+
+msgid "Ändra eller avanmäl din anmälan: %(event)s"
+msgstr "Ändra eller avanmäl din anmälan: %(event)s"
+
+msgid "Ändra uppgifterna"
+msgstr "Ändra uppgifterna"
+
+msgid "Öppna din anmälan"
+msgstr "Öppna din anmälan"
+
+msgid "Öppna länken nedan:"
+msgstr "Öppna länken nedan:"

@@ -1,0 +1,21 @@
+{# djlint:off #}
+{% load i18n %}{% autoescape off %}{% trans "Hej!" %}
+
+{% trans "Du bad om en länk för att ändra eller avanmäla din anmälan." %}
+
+{% trans "Evenemang:" %} {{ event }}, {{ event_date }}
+
+{% trans "Öppna länken nedan:" %}
+{{ manage_url }}
+
+{% blocktrans with deadline=deadline|date:"j.n.Y H:i" %}Länken fungerar till {{ deadline }}.{% endblocktrans %}
+
+{% trans "Om du inte bad om det här kan du bortse från mejlet." %}{% if association_email %}
+
+{% blocktrans %}Har du frågor, kontakta styrelsen via {{ association_email }}.{% endblocktrans %}{% endif %}
+
+{% trans "Hälsningar," %}
+{{ association_name }}{% if site_url %}
+
+{% trans "Webbplatsen:" %} {{ site_url }}{% endif %}{% endautoescape %}
+{# djlint:on #}

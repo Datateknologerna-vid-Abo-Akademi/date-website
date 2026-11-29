@@ -145,6 +145,12 @@ if not DEVELOP:
 USE_X_FORWARDED_HOST = env('USE_X_FORWARDED_HOST', bool, False)
 if env('TRUST_X_FORWARDED_PROTO', bool, False):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# The sites sit behind the Cloudflare proxy, which overwrites CF-Connecting-IP
+# with the visitor's own address. Trusting that header is what lets a
+# per-address limit see past the proxy, but it is only true while nothing can
+# reach the origin without passing through Cloudflare: a direct client can send
+# the header itself. Turn it off for a deployment that is exposed directly.
+TRUST_CLOUDFLARE_CLIENT_IP = env('TRUST_CLOUDFLARE_CLIENT_IP', bool, False)
 
 
 def get_installed_apps(proj_apps):

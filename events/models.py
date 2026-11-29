@@ -7,7 +7,7 @@ from django import forms
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import connections, models, router
-from django.db.models import JSONField, Max
+from django.db.models import JSONField, Max, Q
 from django.template.defaulttags import register
 from django.urls import reverse
 from django.utils import timezone
@@ -86,8 +86,12 @@ class Event(models.Model):  # type: ignore[django-manager-missing]
     sign_up_members = models.DateTimeField(_('Anmälan öppnas (medlemmar)'), null=True, blank=True, default=now)
     sign_up_others = models.DateTimeField(_('Anmälan öppnas (övriga)'), null=True, blank=True, default=now)
     sign_up_deadline = models.DateTimeField(_('Anmälningen stängs'), null=True, blank=True, default=now)
-    sign_up_cancelling = models.BooleanField(_('Avanmälning'), default=True)
-    sign_up_cancelling_deadline = models.DateTimeField(_('Avanmälningen stängs'), null=True, blank=True, default=now)
+    sign_up_cancelling = models.BooleanField(_('Avanmälning'), default=False)
+    # Null means no window of its own, so cancelling follows the entry that
+    # closes signup. A timestamp default would put the server's start time in
+    # every new event, and a field left alone in the admin would then close
+    # cancellation the moment the switch is ticked.
+    sign_up_cancelling_deadline = models.DateTimeField(_('Avanmälningen stängs'), null=True, blank=True, default=None)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     created_time = models.DateTimeField(_('Skapad'), default=now)
     published_time = models.DateTimeField(
@@ -272,6 +276,21 @@ class Event(models.Model):  # type: ignore[django-manager-missing]
             return EventAttendees.objects.filter(event=self.parent, original_event=self).order_by('attendee_nr')
         return EventAttendees.objects.filter(event=self).order_by('attendee_nr')
 
+    def get_manageable_registrations(self):
+        """Registrations a visitor can change or cancel from this event's page.
+
+        A parent event stores its children's signups on itself, and
+        ``get_registrations()`` lists all of them, but a child signup answers
+        the child's questions and belongs on the child's page. Managing it from
+        the parent would show and save the wrong fields, so a parent only offers
+        rows it owns: itself, or legacy rows with no origin. A child event keeps
+        the filtered queryset it already has.
+        """
+        registrations = self.get_registrations()
+        if self.parent_id:
+            return registrations
+        return registrations.filter(Q(original_event=self) | Q(original_event__isnull=True))
+
     def get_highest_attendee_nr(self):
         return EventAttendees.objects.filter(event=self).aggregate(Max('attendee_nr'))
 
@@ -335,6 +354,59 @@ class Event(models.Model):  # type: ignore[django-manager-missing]
         if self.sign_up_deadline is None:
             return False
         return now() > self.sign_up_deadline
+
+    def registration_change_deadline(self):
+        """The last moment a signup can still be changed.
+
+        The registration deadline is the natural end, and an event that is over
+        cannot be changed either, so the earlier of the two wins. A missing
+        registration deadline means sign-ups never close (see
+        registration_past_due); the end of the event still bounds the change.
+        """
+        if self.sign_up_deadline is None:
+            return self.event_date_end
+        return min(self.sign_up_deadline, self.event_date_end)
+
+    def registration_cancel_deadline(self):
+        """The last moment a signup can still be cancelled, or None when off.
+
+        Cancelling is switched on per event, and its own deadline sets the
+        window rather than extending the registration one: an event that orders
+        catering on Wednesday has to stop accepting cancellations on Wednesday
+        even when signup runs to Thursday. The end of the event bounds it, and
+        an event that has no deadline of its own falls back to the change
+        deadline so switching cancelling on is enough to keep it usable.
+        """
+        if not self.sign_up_cancelling:
+            return None
+        if self.sign_up_cancelling_deadline is not None:
+            return min(self.sign_up_cancelling_deadline, self.event_date_end)
+        return self.registration_change_deadline()
+
+    def registration_change_is_open(self, at=None):
+        at = at or now()
+        return self.sign_up and at <= self.registration_change_deadline()
+
+    def registration_cancel_is_open(self, at=None):
+        at = at or now()
+        deadline = self.registration_cancel_deadline()
+        return self.sign_up and deadline is not None and at <= deadline
+
+    def registration_management_deadline(self):
+        """The last moment the change and cancel page has anything left to do.
+
+        A signed management link names this moment, so a link stops working
+        when neither changing nor cancelling is possible any more even if the
+        mailbox is reachable long after the event.
+        """
+        deadlines = [self.registration_change_deadline()]
+        cancel_deadline = self.registration_cancel_deadline()
+        if cancel_deadline is not None:
+            deadlines.append(cancel_deadline)
+        return max(deadlines)
+
+    def registration_management_is_open(self, at=None):
+        return self.registration_change_is_open(at) or self.registration_cancel_is_open(at)
 
     def event_is_full(self):
         if self.sign_up_max_participants == 0:
@@ -530,6 +602,7 @@ class EventRegistrationForm(models.Model):  # type: ignore[django-manager-missin
         'avec_email',
         'avec_user',
         'email',
+        'signup_action',
         'terms_accepted',
         'user',
     }
@@ -617,7 +690,7 @@ class EventAttendees(models.Model):  # type: ignore[django-manager-missing]
     preferences = JSONField(_('Svar'), default=list, blank=True)
     anonymous = models.BooleanField(_('Anonymt'), default=False)
     time_registered = models.DateTimeField(_('Registrerad'))
-    avec_for = models.ForeignKey("self", verbose_name=_('Avec till'), null=True, blank=True, on_delete=models.SET_NULL)
+    avec_for = models.ForeignKey("self", verbose_name=_('Avec till'), null=True, blank=True, on_delete=models.CASCADE)
     original_event = models.ForeignKey(
         Event,
         verbose_name=_('Ursprungligt evenemang'),
@@ -668,6 +741,12 @@ class EventAttendees(models.Model):  # type: ignore[django-manager-missing]
         if self.pk and self.avec_for_id == self.pk:
             raise ValidationError({'avec_for': _('En deltagare kan inte vara sin egen avec.')})
         if self.event_id and self.avec_for.event_id != self.event_id:
+            raise ValidationError({'avec_for': _('Avec-deltagaren måste höra till samma evenemang.')})
+        if self.avec_for.original_event_id != self.original_event_id:
+            # Child events share the parent's attendee rows, so the storage
+            # event cannot tell two children apart. A partner from a sibling
+            # event would be edited with the wrong questions and cancelled
+            # along with a signup of another event.
             raise ValidationError({'avec_for': _('Avec-deltagaren måste höra till samma evenemang.')})
 
     def save(self, *args, **kwargs):  # noqa: DJ012
