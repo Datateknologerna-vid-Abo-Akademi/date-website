@@ -1,0 +1,63 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% load static %}
+{% block title %}
+  {% translate "Skicka in kostnadsersättning" %}
+{% endblock title %}
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'expenses/css/expenses.css' %}">
+{% endblock extra_head %}
+{% block content %}
+  <div class="container container-margin-top">
+    <div class="row justify-content-center">
+      <div class="col-md-8">
+        <h1 class="h3">{% translate "Skicka in kostnadsersättning" %}</h1>
+        <p class="text-muted">
+          {% translate "Fyll i vad utlägget gäller och bifoga kvittona. Styrelsen behandlar ansökan och betalar ut beloppet enligt den valda betalningsmetoden." %}
+        </p>
+        <form method="post" enctype="multipart/form-data" class="mt-3">
+          {% csrf_token %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
+                {{ field.label }}
+                {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
+              </label>
+              {{ field }}
+              <div id="{{ field.auto_id }}_helptext" class="form-text">
+                {{ field.help_text }}
+                {% for error in field.errors %}
+                  <span class="d-block text-danger">{{ error }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger">{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
+          {% endif %}
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">{% translate "Skicka in" %}</button>
+            <a href="{% url 'expenses:list' %}" class="btn btn-secondary">{% translate "Avbryt" %}</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script>
+    // The account number only matters for a bank transfer, so hide it for cash.
+    // It stays in the form and the server still checks it, so this only removes
+    // a field nobody has to fill in; it never makes a rule disappear.
+    (function () {
+      var method = document.getElementById("id_payment_method");
+      var account = document.getElementById("id_bank_account");
+      if (!method || !account) return;
+      var row = account.closest(".mb-3");
+      function toggle() {
+        row.hidden = method.value !== "bank";
+      }
+      method.addEventListener("change", toggle);
+      toggle();
+    })();
+  </script>
+{% endblock content %}

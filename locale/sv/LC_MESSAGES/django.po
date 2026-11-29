@@ -3933,3 +3933,329 @@ msgstr "Ta bort"
 #: events/forms.py
 msgid "Ett alternativ får inte innehålla kommatecken."
 msgstr "Ett alternativ får inte innehålla kommatecken."
+
+# Expenses app
+msgid "Varje kvitto får vara högst %(megabytes)d MB."
+msgstr "Varje kvitto får vara högst %(megabytes)d MB."
+
+msgid "Kontant"
+msgstr "Kontant"
+
+msgid "Banköverföring"
+msgstr "Banköverföring"
+
+msgid "Väntar"
+msgstr "Väntar"
+
+msgid "Godkänd"
+msgstr "Godkänd"
+
+msgid "Nekad"
+msgstr "Nekad"
+
+msgid "Mottagare"
+msgstr "Mottagare"
+
+msgid "Vanligtvis ditt eget namn, den som ska få betalningen."
+msgstr "Vanligtvis ditt eget namn, den som ska få betalningen."
+
+msgid "Belopp (EUR)"
+msgstr "Belopp (EUR)"
+
+msgid "Beloppet i euro, till exempel 25,50."
+msgstr "Beloppet i euro, till exempel 25,50."
+
+msgid "Beloppet måste vara minst 0,01 EUR."
+msgstr "Beloppet måste vara minst 0,01 EUR."
+
+msgid "Betalningsmetod"
+msgstr "Betalningsmetod"
+
+msgid "Bankkonto (IBAN)"
+msgstr "Bankkonto (IBAN)"
+
+msgid "Krävs endast för banköverföring, till exempel FI21 1234 5600 0007 85."
+msgstr "Krävs endast för banköverföring, till exempel FI21 1234 5600 0007 85."
+
+msgid "Inskickad av"
+msgstr "Inskickad av"
+
+msgid "Inskickad"
+msgstr "Inskickad"
+
+msgid "Behandlad av"
+msgstr "Behandlad av"
+
+msgid "Behandlad"
+msgstr "Behandlad"
+
+msgid "Skattmästarens signeringsdatum"
+msgstr "Skattmästarens signeringsdatum"
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "PDF genererad"
+msgstr "PDF genererad"
+
+msgid "kostnadsersättning"
+msgstr "kostnadsersättning"
+
+msgid "kostnadsersättningar"
+msgstr "kostnadsersättningar"
+
+msgid "Bankkonto (IBAN) krävs för banköverföring."
+msgstr "Bankkonto (IBAN) krävs för banköverföring."
+
+msgid "Ogiltigt IBAN-nummer."
+msgstr "Ogiltigt IBAN-nummer."
+
+msgid "Kostnadsersättning"
+msgstr "Kostnadsersättning"
+
+msgid "Fil"
+msgstr "Fil"
+
+msgid "Endast bilder (JPEG, PNG, GIF, WebP) och PDF-filer är tillåtna."
+msgstr "Endast bilder (JPEG, PNG, GIF, WebP) och PDF-filer är tillåtna."
+
+msgid "Uppladdad"
+msgstr "Uppladdad"
+
+msgid "kvitto"
+msgstr "kvitto"
+
+msgid "kvitton"
+msgstr "kvitton"
+
+msgid "JPEG-, PNG-, GIF- eller WebP-bilder och PDF-filer"
+msgstr "JPEG-, PNG-, GIF- eller WebP-bilder och PDF-filer"
+
+msgid "Du kan skicka med högst %(count)d kvitton per utlägg."
+msgstr "Du kan skicka med högst %(count)d kvitton per utlägg."
+
+msgid "Kvittona får tillsammans vara högst %(megabytes)d MB."
+msgstr "Kvittona får tillsammans vara högst %(megabytes)d MB."
+
+msgid "Endast %(types)s är tillåtna."
+msgstr "Endast %(types)s är tillåtna."
+
+msgid "Filen är inte en giltig bild eller PDF."
+msgstr "Filen är inte en giltig bild eller PDF."
+
+msgid "Kvitton"
+msgstr "Kvitton"
+
+msgid "Du kan välja flera filer samtidigt, både bilder och PDF-filer. Varje fil får vara högst 10 MB."
+msgstr "Du kan välja flera filer samtidigt, både bilder och PDF-filer. Varje fil får vara högst 10 MB."
+
+msgid "Kostnadsersättningen har skickats in."
+msgstr "Kostnadsersättningen har skickats in."
+
+msgid "Kvittot finns inte."
+msgstr "Kvittot finns inte."
+
+msgid "PDF:en har inte genererats än."
+msgstr "PDF:en har inte genererats än."
+
+msgid "PDF:en är inte uppdaterad än."
+msgstr "PDF:en är inte uppdaterad än."
+
+msgid "Ett beslut kräver beslutsdatum och beslutsfattare."
+msgstr "Ett beslut kräver beslutsdatum och beslutsfattare."
+
+msgid "Kvitto"
+msgstr "Kvitto"
+
+msgid "Öppna kvitto"
+msgstr "Öppna kvitto"
+
+msgid "Inte genererad"
+msgstr "Inte genererad"
+
+msgid "Ladda ned PDF"
+msgstr "Ladda ned PDF"
+
+msgid "Generera PDF på nytt"
+msgstr "Generera PDF på nytt"
+
+msgid "PDF-generering startad för {count} utlägg."
+msgstr "PDF-generering startad för {count} utlägg."
+
+msgid "Godkänn valda utlägg"
+msgstr "Godkänn valda utlägg"
+
+
+msgid "Neka valda utlägg"
+msgstr "Neka valda utlägg"
+
+
+msgid "Kostnadsersättningar"
+msgstr "Kostnadsersättningar"
+
+msgid "Skicka in ny kostnadsersättning"
+msgstr "Skicka in ny kostnadsersättning"
+
+msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
+msgstr "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
+
+msgid "Belopp"
+msgstr "Belopp"
+
+msgid "Åtgärder"
+msgstr "Åtgärder"
+
+msgid "Visa"
+msgstr "Visa"
+
+msgid "Inga kostnadsersättningar hittades."
+msgstr "Inga kostnadsersättningar hittades."
+
+msgid "Bankkonto"
+msgstr "Bankkonto"
+
+msgid "PDF:en genereras. Ladda om sidan om en stund."
+msgstr "PDF:en genereras. Ladda om sidan om en stund."
+
+msgid "Skicka in kostnadsersättning"
+msgstr "Skicka in kostnadsersättning"
+
+msgid "Fyll i vad utlägget gäller och bifoga kvittona. Styrelsen behandlar ansökan och betalar ut beloppet enligt den valda betalningsmetoden."
+msgstr "Fyll i vad utlägget gäller och bifoga kvittona. Styrelsen behandlar ansökan och betalar ut beloppet enligt den valda betalningsmetoden."
+
+msgid "Skicka in"
+msgstr "Skicka in"
+
+# Admin sidebar section for the expenses app
+msgid "Expenses"
+msgstr "Utlägg"
+
+msgid "Expense claims"
+msgstr "Kostnadsersättningar"
+
+
+# Expenses app follow-up strings
+msgid "godkända"
+msgstr "godkända"
+
+msgid "nekade"
+msgstr "nekade"
+
+msgid "{count} utlägg markerade som {label}."
+msgstr "{count} utlägg markerade som {label}."
+
+msgid "{count} utlägg hoppades över eftersom de redan hade behandlats."
+msgstr "{count} utlägg hoppades över eftersom de redan hade behandlats."
+
+msgid "PDF-generering kunde inte startas för {count} utlägg."
+msgstr "PDF-generering kunde inte startas för {count} utlägg."
+
+msgid "Sidnavigering"
+msgstr "Sidnavigering"
+
+msgid "Bilden har för många pixlar. Förminska den och försök igen."
+msgstr "Bilden har för många pixlar. Förminska den och försök igen."
+
+msgid "PDF:en har för många sidor."
+msgstr "PDF:en har för många sidor."
+
+msgid "Kvitto #%(pk)s"
+msgstr "Kvitto #%(pk)s"
+
+# Expenses signature strings
+msgid "Signaturbilden får vara högst %(megabytes)d MB."
+msgstr "Signaturbilden får vara högst %(megabytes)d MB."
+
+msgid "Endast PNG-, JPEG- och WebP-bilder är tillåtna."
+msgstr "Endast PNG-, JPEG- och WebP-bilder är tillåtna."
+
+msgid "Signaturbilden har för många pixlar. Förminska den och försök igen."
+msgstr "Signaturbilden har för många pixlar. Förminska den och försök igen."
+
+msgid "Filen är inte en giltig bild."
+msgstr "Filen är inte en giltig bild."
+
+msgid "Signaturbild"
+msgstr "Signaturbild"
+
+msgid "Håller isär årets signaturer i admin, till exempel Skattmästare 2026."
+msgstr "Håller isär årets signaturer i admin, till exempel Skattmästare 2026."
+
+msgid "Bilden placeras på raden Skattmästarens underskrift i PDF:en. En bild med genomskinlig bakgrund blir snyggast."
+msgstr "Bilden placeras på raden Skattmästarens underskrift i PDF:en. En bild med genomskinlig bakgrund blir snyggast."
+
+msgid "Aktiv"
+msgstr "Aktiv"
+
+msgid "Den aktiva signaturen stämplas på de utlägg du signerar. Bara en signatur kan vara aktiv."
+msgstr "Den aktiva signaturen stämplas på de utlägg du signerar. Bara en signatur kan vara aktiv."
+
+msgid "Uppladdad av"
+msgstr "Uppladdad av"
+
+msgid "Skattmästarens signatur"
+msgstr "Skattmästarens signatur"
+
+msgid "Skattmästarens signaturer"
+msgstr "Skattmästarens signaturer"
+
+msgid "Signerad av"
+msgstr "Signerad av"
+
+msgid "Förhandsgranskning"
+msgstr "Förhandsgranskning"
+
+msgid "Signerad"
+msgstr "Signerad"
+
+msgid "Inte signerad"
+msgstr "Inte signerad"
+
+msgid "Stämpla skattmästarens signatur"
+msgstr "Stämpla skattmästarens signatur"
+
+msgid "Ingen aktiv signatur finns. Ladda upp en under Skattmästarens signatur."
+msgstr "Ingen aktiv signatur finns. Ladda upp en under Skattmästarens signatur."
+
+msgid "{count} utlägg signerade med signaturen {name}."
+msgstr "{count} utlägg signerade med signaturen {name}."
+
+msgid "{count} utlägg var redan signerade."
+msgstr "{count} utlägg var redan signerade."
+
+msgid "{count} utlägg var inte godkända och signerades inte."
+msgstr "{count} utlägg var inte godkända och signerades inte."
+
+msgid "{count} utlägg kunde inte signeras eftersom PDF:en inte kunde köas."
+msgstr "{count} utlägg kunde inte signeras eftersom PDF:en inte kunde köas."
+
+msgid "Ta bort signaturen"
+msgstr "Ta bort signaturen"
+
+msgid "{count} signeringar borttagna."
+msgstr "{count} signeringar borttagna."
+
+msgid "{count} utlägg var inte signerade."
+msgstr "{count} utlägg var inte signerade."
+
+msgid "{count} signeringar kunde inte tas bort eftersom PDF:en inte kunde köas."
+msgstr "{count} signeringar kunde inte tas bort eftersom PDF:en inte kunde köas."
+
+msgid "Signaturen finns inte."
+msgstr "Signaturen finns inte."
+
+# Expenses form and signing filters
+msgid "Välj betalningsmetod"
+msgstr "Välj betalningsmetod"
+
+msgid "Ta bort signaturen innan status ändras."
+msgstr "Ta bort signaturen innan status ändras."
+
+msgid "Signering"
+msgstr "Signering"
+
+msgid "Signerade"
+msgstr "Signerade"
+
+msgid "Osignerade"
+msgstr "Osignerade"

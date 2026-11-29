@@ -4001,3 +4001,329 @@ msgstr "Poista"
 #: events/forms.py
 msgid "Ett alternativ får inte innehålla kommatecken."
 msgstr "Vaihtoehto ei saa sisältää pilkkua."
+
+# Expenses app
+msgid "Varje kvitto får vara högst %(megabytes)d MB."
+msgstr "Jokainen kuitti saa olla enintään %(megabytes)d MB."
+
+msgid "Kontant"
+msgstr "Käteinen"
+
+msgid "Banköverföring"
+msgstr "Tilisiirto"
+
+msgid "Väntar"
+msgstr "Odottaa"
+
+msgid "Godkänd"
+msgstr "Hyväksytty"
+
+msgid "Nekad"
+msgstr "Hylätty"
+
+msgid "Mottagare"
+msgstr "Vastaanottaja"
+
+msgid "Vanligtvis ditt eget namn, den som ska få betalningen."
+msgstr "Yleensä oma nimesi, henkilö joka vastaanottaa maksun."
+
+msgid "Belopp (EUR)"
+msgstr "Summa (EUR)"
+
+msgid "Beloppet i euro, till exempel 25,50."
+msgstr "Summa euroina, esimerkiksi 25,50."
+
+msgid "Beloppet måste vara minst 0,01 EUR."
+msgstr "Summan måste vara minst 0,01 EUR."
+
+msgid "Betalningsmetod"
+msgstr "Maksutapa"
+
+msgid "Bankkonto (IBAN)"
+msgstr "Pankkitili (IBAN)"
+
+msgid "Krävs endast för banköverföring, till exempel FI21 1234 5600 0007 85."
+msgstr "Vaaditaan vain tilisiirtoa varten, esimerkiksi FI21 1234 5600 0007 85."
+
+msgid "Inskickad av"
+msgstr "Lähettäjä"
+
+msgid "Inskickad"
+msgstr "Lähetetty"
+
+msgid "Behandlad av"
+msgstr "Käsittelijä"
+
+msgid "Behandlad"
+msgstr "Käsitelty"
+
+msgid "Skattmästarens signeringsdatum"
+msgstr "Rahastonhoitajan allekirjoituspäivä"
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "PDF genererad"
+msgstr "PDF luotu"
+
+msgid "kostnadsersättning"
+msgstr "kulukorvaus"
+
+msgid "kostnadsersättningar"
+msgstr "kulukorvaukset"
+
+msgid "Bankkonto (IBAN) krävs för banköverföring."
+msgstr "Tilisiirtoa varten tarvitaan pankkitili (IBAN)."
+
+msgid "Ogiltigt IBAN-nummer."
+msgstr "Virheellinen IBAN."
+
+msgid "Kostnadsersättning"
+msgstr "Kulukorvaus"
+
+msgid "Fil"
+msgstr "Tiedosto"
+
+msgid "Endast bilder (JPEG, PNG, GIF, WebP) och PDF-filer är tillåtna."
+msgstr "Vain kuvat (JPEG, PNG, GIF, WebP) ja PDF-tiedostot ovat sallittuja."
+
+msgid "Uppladdad"
+msgstr "Ladattu"
+
+msgid "kvitto"
+msgstr "kuitti"
+
+msgid "kvitton"
+msgstr "kuitit"
+
+msgid "JPEG-, PNG-, GIF- eller WebP-bilder och PDF-filer"
+msgstr "JPEG-, PNG-, GIF- tai WebP-kuvat ja PDF-tiedostot"
+
+msgid "Du kan skicka med högst %(count)d kvitton per utlägg."
+msgstr "Voit liittää enintään %(count)d kuittia kulukorvausta kohden."
+
+msgid "Kvittona får tillsammans vara högst %(megabytes)d MB."
+msgstr "Kuitit saavat olla yhteensä enintään %(megabytes)d MB."
+
+msgid "Endast %(types)s är tillåtna."
+msgstr "Vain %(types)s ovat sallittuja."
+
+msgid "Filen är inte en giltig bild eller PDF."
+msgstr "Tiedosto ei ole kelvollinen kuva tai PDF."
+
+msgid "Kvitton"
+msgstr "Kuitit"
+
+msgid "Du kan välja flera filer samtidigt, både bilder och PDF-filer. Varje fil får vara högst 10 MB."
+msgstr "Voit valita useita tiedostoja kerrallaan, sekä kuvia että PDF-tiedostoja. Jokainen tiedosto saa olla enintään 10 MB."
+
+msgid "Kostnadsersättningen har skickats in."
+msgstr "Kulukorvaus on lähetetty."
+
+msgid "Kvittot finns inte."
+msgstr "Kuittia ei ole olemassa."
+
+msgid "PDF:en har inte genererats än."
+msgstr "PDF:ää ei ole vielä luotu."
+
+msgid "PDF:en är inte uppdaterad än."
+msgstr "PDF ei ole vielä ajan tasalla."
+
+msgid "Ett beslut kräver beslutsdatum och beslutsfattare."
+msgstr "Päätös vaatii päätöspäivän ja päättäjän."
+
+msgid "Kvitto"
+msgstr "Kuitti"
+
+msgid "Öppna kvitto"
+msgstr "Avaa kuitti"
+
+msgid "Inte genererad"
+msgstr "Ei luotu"
+
+msgid "Ladda ned PDF"
+msgstr "Lataa PDF"
+
+msgid "Generera PDF på nytt"
+msgstr "Luo PDF uudelleen"
+
+msgid "PDF-generering startad för {count} utlägg."
+msgstr "PDF:n luonti aloitettu {count} kulukorvaukselle."
+
+msgid "Godkänn valda utlägg"
+msgstr "Hyväksy valitut kulukorvaukset"
+
+
+msgid "Neka valda utlägg"
+msgstr "Hylkää valitut kulukorvaukset"
+
+
+msgid "Kostnadsersättningar"
+msgstr "Kulukorvaukset"
+
+msgid "Skicka in ny kostnadsersättning"
+msgstr "Lähetä uusi kulukorvaus"
+
+msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
+msgstr "Tässä näet lähettämäsi kulukorvaukset ja niiden tilan. Kuitit näkyvät vain sinulle ja hallitukselle."
+
+msgid "Belopp"
+msgstr "Summa"
+
+msgid "Åtgärder"
+msgstr "Toiminnot"
+
+msgid "Visa"
+msgstr "Näytä"
+
+msgid "Inga kostnadsersättningar hittades."
+msgstr "Kulukorvauksia ei löytynyt."
+
+msgid "Bankkonto"
+msgstr "Pankkitili"
+
+msgid "PDF:en genereras. Ladda om sidan om en stund."
+msgstr "PDF:ää luodaan. Lataa sivu uudelleen hetken kuluttua."
+
+msgid "Skicka in kostnadsersättning"
+msgstr "Lähetä kulukorvaus"
+
+msgid "Fyll i vad utlägget gäller och bifoga kvittona. Styrelsen behandlar ansökan och betalar ut beloppet enligt den valda betalningsmetoden."
+msgstr "Kuvaile, mitä kulua korvaus koskee, ja liitä kuitit. Hallitus käsittelee hakemuksen ja maksaa summan valitulla maksutavalla."
+
+msgid "Skicka in"
+msgstr "Lähetä"
+
+# Admin sidebar section for the expenses app
+msgid "Expenses"
+msgstr "Kulut"
+
+msgid "Expense claims"
+msgstr "Kulukorvaukset"
+
+
+# Expenses app follow-up strings
+msgid "godkända"
+msgstr "hyväksytyiksi"
+
+msgid "nekade"
+msgstr "hylätyiksi"
+
+msgid "{count} utlägg markerade som {label}."
+msgstr "{count} kulukorvausta merkitty tilaan {label}."
+
+msgid "{count} utlägg hoppades över eftersom de redan hade behandlats."
+msgstr "{count} kulukorvausta ohitettiin, koska ne oli jo käsitelty."
+
+msgid "PDF-generering kunde inte startas för {count} utlägg."
+msgstr "PDF:n luontia ei voitu aloittaa {count} kulukorvaukselle."
+
+msgid "Sidnavigering"
+msgstr "Sivunavigointi"
+
+msgid "Bilden har för många pixlar. Förminska den och försök igen."
+msgstr "Kuvassa on liikaa pikseleitä. Pienennä sitä ja yritä uudelleen."
+
+msgid "PDF:en har för många sidor."
+msgstr "PDF:ssä on liikaa sivuja."
+
+msgid "Kvitto #%(pk)s"
+msgstr "Kuitti #%(pk)s"
+
+# Expenses signature strings
+msgid "Signaturbilden får vara högst %(megabytes)d MB."
+msgstr "Allekirjoituskuva saa olla enintään %(megabytes)d MB."
+
+msgid "Endast PNG-, JPEG- och WebP-bilder är tillåtna."
+msgstr "Vain PNG-, JPEG- ja WebP-kuvat ovat sallittuja."
+
+msgid "Signaturbilden har för många pixlar. Förminska den och försök igen."
+msgstr "Allekirjoituskuvassa on liikaa pikseleitä. Pienennä sitä ja yritä uudelleen."
+
+msgid "Filen är inte en giltig bild."
+msgstr "Tiedosto ei ole kelvollinen kuva."
+
+msgid "Signaturbild"
+msgstr "Allekirjoituskuva"
+
+msgid "Håller isär årets signaturer i admin, till exempel Skattmästare 2026."
+msgstr "Erottaa vuosien allekirjoitukset ylläpidossa, esimerkiksi Skattmästare 2026."
+
+msgid "Bilden placeras på raden Skattmästarens underskrift i PDF:en. En bild med genomskinlig bakgrund blir snyggast."
+msgstr "Kuva sijoitetaan PDF:n allekirjoitusriville. Läpinäkyvätaustainen kuva näyttää parhaimmalta."
+
+msgid "Aktiv"
+msgstr "Aktiivinen"
+
+msgid "Den aktiva signaturen stämplas på de utlägg du signerar. Bara en signatur kan vara aktiv."
+msgstr "Aktiivinen allekirjoitus leimataan allekirjoittamiisi kulukorvauksiin. Vain yksi allekirjoitus voi olla aktiivinen."
+
+msgid "Uppladdad av"
+msgstr "Ladannut"
+
+msgid "Skattmästarens signatur"
+msgstr "Rahastonhoitajan allekirjoitus"
+
+msgid "Skattmästarens signaturer"
+msgstr "Rahastonhoitajan allekirjoitukset"
+
+msgid "Signerad av"
+msgstr "Allekirjoittanut"
+
+msgid "Förhandsgranskning"
+msgstr "Esikatselu"
+
+msgid "Signerad"
+msgstr "Allekirjoitettu"
+
+msgid "Inte signerad"
+msgstr "Ei allekirjoitettu"
+
+msgid "Stämpla skattmästarens signatur"
+msgstr "Leimaa rahastonhoitajan allekirjoitus"
+
+msgid "Ingen aktiv signatur finns. Ladda upp en under Skattmästarens signatur."
+msgstr "Aktiivista allekirjoitusta ei ole ladattu. Lisää sellainen kohtaan Rahastonhoitajan allekirjoitus."
+
+msgid "{count} utlägg signerade med signaturen {name}."
+msgstr "{count} kulukorvausta allekirjoitettu allekirjoituksella {name}."
+
+msgid "{count} utlägg var redan signerade."
+msgstr "{count} kulukorvausta oli jo allekirjoitettu."
+
+msgid "{count} utlägg var inte godkända och signerades inte."
+msgstr "{count} kulukorvausta ei ollut hyväksytty, joten niitä ei allekirjoitettu."
+
+msgid "{count} utlägg kunde inte signeras eftersom PDF:en inte kunde köas."
+msgstr "{count} kulukorvausta ei voitu allekirjoittaa, koska PDF:ää ei voitu jonottaa."
+
+msgid "Ta bort signaturen"
+msgstr "Poista allekirjoitus"
+
+msgid "{count} signeringar borttagna."
+msgstr "{count} allekirjoitusta poistettu."
+
+msgid "{count} utlägg var inte signerade."
+msgstr "{count} kulukorvausta ei ollut allekirjoitettu."
+
+msgid "{count} signeringar kunde inte tas bort eftersom PDF:en inte kunde köas."
+msgstr "{count} allekirjoitusta ei voitu poistaa, koska PDF:ää ei voitu jonottaa."
+
+msgid "Signaturen finns inte."
+msgstr "Allekirjoitusta ei ole."
+
+# Expenses form and signing filters
+msgid "Välj betalningsmetod"
+msgstr "Valitse maksutapa"
+
+msgid "Ta bort signaturen innan status ändras."
+msgstr "Poista allekirjoitus ennen tilan muuttamista."
+
+msgid "Signering"
+msgstr "Allekirjoitus"
+
+msgid "Signerade"
+msgstr "Allekirjoitetut"
+
+msgid "Osignerade"
+msgstr "Allekirjoittamattomat"

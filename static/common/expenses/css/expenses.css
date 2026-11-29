@@ -1,0 +1,26 @@
+.expenses-table {
+  --bs-table-striped-color: var(--textColorLightish);
+  --bs-table-active-color: var(--textColorLightish);
+  --bs-table-hover-color: var(--textColorLightish);
+  color: var(--textColorLightish);
+}
+
+/* The claim form marks a control it rejected with aria-invalid, so the border
+   that tells the member where to look comes from the attribute a screen reader
+   already announces. */
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: #dc3545;
+}
+
+.expenses-receipt-thumb {
+  max-height: 120px;
+  max-width: 180px;
+  /* contain, not cover: a cropped receipt thumbnail hides the very part the
+     member is checking. */
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.175);
+  border-radius: 4px;
+}

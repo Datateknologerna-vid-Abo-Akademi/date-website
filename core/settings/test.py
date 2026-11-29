@@ -21,6 +21,7 @@ TURNSTILE_SECRET_KEY = ""
 # reading the environment here would make the tests depend on the developer's
 # .env. Tests that need the capability off use @override_settings.
 BOOKING_ENABLED = True
+EXPENSES_ENABLED = True
 
 # Use in-memory sqlite database for tests
 DATABASES = {
