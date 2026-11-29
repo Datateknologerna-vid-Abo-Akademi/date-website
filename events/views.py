@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.generic import DetailView, FormView, ListView, View
@@ -25,13 +26,13 @@ from .registration import (
     update_event_registration,
 )
 from .signup_management import (
-    find_registration,
     get_avec_for,
-    manage_request_global_rate_limited,
     manage_request_is_rate_limited,
+    normalised_email,
     read_manage_token,
-    send_manage_email,
+    request_base_url,
 )
+from .tasks import queue_signup_management_email
 from .websocket_utils import ws_send
 
 logger = logging.getLogger('date')
@@ -292,10 +293,6 @@ class EventSignupManageRequestView(FormView):
     def form_valid(self, form):
         if not self.event.registration_management_is_open():
             return self.render_page(form, status=410)
-        if manage_request_global_rate_limited():
-            self.rate_limited = True
-            form.add_error(None, _('För många förfrågningar just nu. Försök igen om en stund.'))
-            return self.form_invalid(form)
         captcha_response = self.request.POST.get('cf-turnstile-response', '')
         if not validate_captcha(captcha_response):
             form.add_error(None, _('Verifieringen misslyckades. Försök igen.'))
@@ -304,9 +301,16 @@ class EventSignupManageRequestView(FormView):
             self.rate_limited = True
             form.add_error(None, _('För många förfrågningar just nu. Försök igen om en stund.'))
             return self.form_invalid(form)
-        attendee = find_registration(self.event, form.cleaned_data['email'])
-        if attendee is not None:
-            send_manage_email(self.request, self.event, attendee)
+        # Queued for every submission, matching or not. Whether the address has
+        # a signup is decided in the task, so a registered and an unregistered
+        # address take the same path here and cannot be told apart by how long
+        # the answer takes.
+        queue_signup_management_email(
+            self.event,
+            form.cleaned_data['email'],
+            request_base_url(self.request),
+            get_language(),
+        )
         return redirect(f"{reverse('events:signup_manage_request', args=[self.event.slug])}?sent=1")
 
     def form_invalid(self, form):
@@ -328,7 +332,14 @@ class EventSignupManageView(View):
         if payload is None or payload[0] != self.event.pk:
             return self.render_invalid()
         attendee = self.event.get_manageable_registrations().filter(pk=payload[1]).first()
-        if attendee is None or not self.event.registration_management_is_open():
+        if attendee is None:
+            return self.render_invalid()
+        if normalised_email(attendee.email) != payload[2]:
+            # The address in the link is the one the mail went to. An admin who
+            # corrected it since means the person that mail reached is no longer
+            # the identity on the row.
+            return self.render_invalid()
+        if not self.event.registration_management_is_open():
             return self.render_invalid()
         self.attendee = attendee
         self.avec = get_avec_for(attendee)
@@ -354,7 +365,17 @@ class EventSignupManageView(View):
         if not self.event.registration_cancel_is_open():
             messages.error(request, _('Avanmälningen är stängd.'))
             return self.redirect_to_form()
-        cancel_event_registration(self.attendee)
+        signup_pk, signup_name = self.attendee.pk, self.attendee.user
+        if cancel_event_registration(self.attendee):
+            # Nothing else records a cancellation the participant made
+            # themselves, and the board needs it when a place moves up the
+            # waiting list or a bill has to be corrected.
+            logger.info(
+                'Signup %s (%s) for event %s was cancelled by its owner',
+                signup_pk,
+                signup_name,
+                self.event.slug,
+            )
         messages.success(request, _('Din anmälan har tagits bort.'))
         return redirect(self.event.get_absolute_url())
 

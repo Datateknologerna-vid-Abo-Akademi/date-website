@@ -305,18 +305,32 @@ def _stored_preferences(attendee):
     return attendee.preferences if isinstance(attendee.preferences, dict) else {}
 
 
-def _registration_question_field(question, initial):
+def _select_choices(question, initial):
+    """The offered options, plus the stored answer when it is no longer one.
+
+    An admin who renames or drops an option leaves the signups that picked it
+    holding a value the select cannot show, and a select without a matching
+    option submits the first choice. Saving a name change would then quietly
+    move that answer, and the billing price that follows it, to another option.
+    """
+    choices = question.get_choices()
+    if initial and initial not in choices:
+        return [*choices, initial]
+    return choices
+
+
+def _registration_question_field(question, initial, *, required):
     if question.type == 'select':
-        choices = question.get_choices()
+        choices = _select_choices(question, initial)
         return forms.ChoiceField(
             label=question.name,
             choices=list(map(list, zip(choices, choices, strict=False))),
-            required=question.required,
+            required=required,
             initial=initial,
         )
     if question.type == 'checkbox':
-        return forms.BooleanField(label=question.name, required=question.required, initial=bool(initial))
-    return forms.CharField(label=question.name, required=question.required, max_length=255, initial=initial or '')
+        return forms.BooleanField(label=question.name, required=required, initial=bool(initial))
+    return forms.CharField(label=question.name, required=required, max_length=255, initial=initial or '')
 
 
 class EventAttendeeChangeForm(forms.Form):
@@ -345,7 +359,12 @@ class EventAttendeeChangeForm(forms.Form):
                 # not ask for it now and overwrite the stored answer with None.
                 continue
             self.fields[question.name] = _registration_question_field(
-                question, attendee_preferences.get(str(question), '')
+                question,
+                attendee_preferences.get(str(question), ''),
+                # Only the primary's answers were required at signup: every
+                # question asked of a partner was optional there, so an
+                # unanswered one must not block the owner from saving.
+                required=question.required and not attendee.avec_for_id,
             )
         if avec is None:
             return
@@ -357,7 +376,7 @@ class EventAttendeeChangeForm(forms.Form):
             if question.type not in _KNOWN_QUESTION_TYPES or question.hide_for_avec:
                 continue
             self.fields['avec_' + question.name] = _registration_question_field(
-                question, avec_preferences.get(str(question), '')
+                question, avec_preferences.get(str(question), ''), required=False
             )
 
     @property

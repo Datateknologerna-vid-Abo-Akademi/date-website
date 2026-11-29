@@ -100,56 +100,80 @@
   while `Event.registration_management_is_open()` holds, and both pages enforce
   the same condition server-side.
 - The page asks for the address used at signup and always answers the same way:
-  a mail has been sent if the address belongs to a signup. Only a matching
-  `EventAttendees` row queues a mail, and every address is redirected to
-  `?sent=1`, so the form cannot be used to find out who is registered.
+  a mail has been sent if the address belongs to a signup. The view does no
+  lookup at all: it queues `events.tasks.send_signup_management_email` for every
+  accepted submission, matching or not, and the task decides who gets a mail. A
+  lookup in the view would make a registered address answer slower than an
+  unregistered one, which is enough to learn who is on an event (most tellingly
+  for the anonymous signups), so the two paths are made identical instead. Every
+  address is redirected to `?sent=1`.
 - The mail carries a signed link (`django.core.signing`, salt
-  `events.signup-management`) with the event id, the attendee id and an expiry.
-  The expiry is part of the signed payload rather than `max_age` on the
-  signature, so a link sent early works until the deadline instead of a fixed
-  time after it was issued. The link is `/events/<slug>/change/<token>/`
-  (`events:signup_manage`). Opening it changes nothing: the page only shows the
-  stored signup, and the owner has to submit the form. A tampered, expired or
-  foreign token gets a 410 page. The expiry is fixed when the mail is sent, so
-  extending a deadline afterwards does not extend an already mailed link; the
-  participant can request a new one.
+  `events.signup-management`) with the event id, the attendee id, the address
+  and an expiry. The address is part of the payload so a link mailed to an
+  address that an admin has since corrected stops working: the person that mail
+  reached is no longer the identity on the row. The expiry is part of the signed
+  payload rather than `max_age` on the signature, so a link sent early works
+  until the deadline instead of a fixed time after it was issued. The link is
+  `/events/<slug>/change/<token>/` (`events:signup_manage`). Opening it changes
+  nothing: the page only shows the stored signup, and the owner has to submit
+  the form. A tampered, expired, foreign or stale token gets a 410 page. The
+  expiry is fixed when the mail is sent, so extending a deadline afterwards does
+  not extend an already mailed link; the participant can request a new one.
+- The link is built from `request.build_absolute_uri()`, not from
+  `CONTENT_VARIABLES['SITE_URL']`: the chart sets `USE_X_FORWARDED_HOST` and
+  `TRUST_X_FORWARDED_PROTO`, so the request names the association's domain in
+  production and the instance's own address on QA or a laptop, which is the only
+  way the mailed link can be followed there. The address and the request's
+  language are captured at request time and handed to the task, because the
+  worker has neither.
 - The window rules live on the model so the template, both views and the token
   agree. `registration_change_deadline()` is the earlier of
   `sign_up_deadline` and `event_date_end`, and a missing signup deadline uses
   the event end. `registration_cancel_deadline()` returns `None` when
-  `sign_up_cancelling` is off, and otherwise takes the later of the change
-  deadline and `min(sign_up_cancelling_deadline, event_date_end)`. The `max`
-  matters: the admin form pre-fills the cancellation deadline with the current
-  time, so honouring an earlier value would close cancellation before
-  registration opened. `registration_management_deadline()` is the later of the
-  two windows and becomes the token expiry, which lets a signup still be
-  cancelled after changes have closed.
+  `sign_up_cancelling` is off, and otherwise honours
+  `min(sign_up_cancelling_deadline, event_date_end)` so an event that orders
+  catering can close cancellation before signup closes; with no deadline of its
+  own it falls back to the change deadline. `sign_up_cancelling` is off by
+  default and switched on per event (migration `0030` turns it off for the
+  events that predate the feature). `registration_management_deadline()` is the
+  later of the two windows and becomes the token expiry, which lets a signup
+  still be cancelled after changes have closed.
 - The manage page edits name, anonymous flag and the current answers. The
   address is the identity the link was mailed to and is not editable; changing
   it means cancelling and signing up again within the window. Answers whose
   question was deleted stay in `preferences` instead of being dropped. A
-  primary signup with a partner edits the partner's name, address and answers
-  too; a partner only edits itself. Cancelling deletes the row and the partner
-  that row registered, and a partner can cancel only itself. Cancellation
-  deletes the `EventAttendees` row, so anything that cascades from it (a billing
-  `EventInvoice`, for example) goes with it.
-- The request form is the only public surface that causes mail. It is rate
-  limited in the cache by hashed address (3 per hour), by session (5 per hour)
-  and by a coarse site-wide ceiling (150 per hour) for clients that drop their
-  cookies, and every counter increments. There is no per-IP limit: the site sits
+  question whose stored select answer is no longer among the options keeps it as
+  an extra option, so a save cannot silently move the answer (and the billing
+  price that follows it) to the first choice. Answers are only required where
+  the signup form required them: the partner's were all optional there, so an
+  unanswered one must not block a name change. A primary signup with a partner
+  edits the partner's name, address and answers too; a partner only edits
+  itself. Cancelling deletes the row and the partner that row registered, and a
+  partner can cancel only itself. The `avec_for` foreign key cascades, so an
+  admin deleting a primary cannot leave a partner row behind that would be
+  treated as a primary everywhere else. Cancellation deletes the
+  `EventAttendees` row, so anything that cascades from it (a billing
+  `EventInvoice`, for example) goes with it, and a cancellation the participant
+  made is written to the `date` log because nothing else records it.
+- The request form is the only public surface that causes mail. Every counter is
+  spent only after Turnstile has accepted the submission, so junk submissions
+  cannot use up a real participant's budget or close the page for everyone. It
+  is rate limited in the cache by hashed event id (150 per hour, a ceiling for
+  clients that drop their cookies), by hashed event and address (3 per hour) and
+  by session (5 per hour). The ceiling is per event so one event's traffic
+  cannot close another event's page. There is no per-IP limit: the site sits
   behind a proxy, so `REMOTE_ADDR` is the proxy and a tight shared cap would
   throttle the whole association. Turnstile is validated on every submission
   when `TURNSTILE_SECRET_KEY` is set, independent of the event's `captcha` flag,
-  because this form sits outside the signup form. A failed verification spends
-  only the site-wide counter, so junk submissions cannot use up a real
-  participant's address or session budget.
+  because this form sits outside the signup form.
 - The live attendee list is not told about changes or cancellations, only about
   new signups, so other viewers see the edited name or the removed row after a
   reload.
-- `send_manage_email()` renders
-  `templates/common/events/emails/signup_management.txt` and `.html`, then
-  queues `send_email_task` on commit. A broker error is logged rather than
-  raised, so the visitor still gets the generic answer.
+- `render_management_mail()` renders
+  `templates/common/events/emails/signup_management.txt` and `.html` inside the
+  task, which then queues `send_email_task`. A broker failure in either step is
+  logged rather than raised, so the visitor still gets the generic answer
+  instead of an error page.
 - Gates: the event must be published, have `sign_up` set and no
   `redirect_link`. `members_only` redirects to login exactly as the signup page
   does. A passcode is not asked for again; the signed link is the credential.

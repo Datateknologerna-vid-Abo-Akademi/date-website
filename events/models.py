@@ -86,7 +86,7 @@ class Event(models.Model):  # type: ignore[django-manager-missing]
     sign_up_members = models.DateTimeField(_('Anmälan öppnas (medlemmar)'), null=True, blank=True, default=now)
     sign_up_others = models.DateTimeField(_('Anmälan öppnas (övriga)'), null=True, blank=True, default=now)
     sign_up_deadline = models.DateTimeField(_('Anmälningen stängs'), null=True, blank=True, default=now)
-    sign_up_cancelling = models.BooleanField(_('Avanmälning'), default=True)
+    sign_up_cancelling = models.BooleanField(_('Avanmälning'), default=False)
     sign_up_cancelling_deadline = models.DateTimeField(_('Avanmälningen stängs'), null=True, blank=True, default=now)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     created_time = models.DateTimeField(_('Skapad'), default=now)
@@ -366,18 +366,18 @@ class Event(models.Model):  # type: ignore[django-manager-missing]
     def registration_cancel_deadline(self):
         """The last moment a signup can still be cancelled, or None when off.
 
-        Cancelling is switched on per event. Its own deadline may extend the
-        window past the registration deadline, which is the usual reason to
-        have a separate one. New events carry their creation time in that field
-        by default, so an earlier timestamp must not close cancellation before
-        registration ever opened: the registration deadline is the floor.
+        Cancelling is switched on per event, and its own deadline sets the
+        window rather than extending the registration one: an event that orders
+        catering on Wednesday has to stop accepting cancellations on Wednesday
+        even when signup runs to Thursday. The end of the event bounds it, and
+        an event that has no deadline of its own falls back to the change
+        deadline so switching cancelling on is enough to keep it usable.
         """
         if not self.sign_up_cancelling:
             return None
-        deadline = self.registration_change_deadline()
-        if self.sign_up_cancelling_deadline:
-            deadline = max(deadline, min(self.sign_up_cancelling_deadline, self.event_date_end))
-        return deadline
+        if self.sign_up_cancelling_deadline is not None:
+            return min(self.sign_up_cancelling_deadline, self.event_date_end)
+        return self.registration_change_deadline()
 
     def registration_change_is_open(self, at=None):
         at = at or now()
@@ -685,7 +685,7 @@ class EventAttendees(models.Model):  # type: ignore[django-manager-missing]
     preferences = JSONField(_('Svar'), default=list, blank=True)
     anonymous = models.BooleanField(_('Anonymt'), default=False)
     time_registered = models.DateTimeField(_('Registrerad'))
-    avec_for = models.ForeignKey("self", verbose_name=_('Avec till'), null=True, blank=True, on_delete=models.SET_NULL)
+    avec_for = models.ForeignKey("self", verbose_name=_('Avec till'), null=True, blank=True, on_delete=models.CASCADE)
     original_event = models.ForeignKey(
         Event,
         verbose_name=_('Ursprungligt evenemang'),

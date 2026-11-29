@@ -60,10 +60,10 @@ Each event can have dynamic questions managed inline:
 ## Change and Cancel Links
 Participants can change or cancel their own signup from the link in the signup area of the event page (`/events/<slug>/change/`). They enter the address they signed up with and receive a mail with a personal link. The page answers the same way whether or not the address is registered, so it cannot be used to check who is coming.
 - Changes follow **Anmälningen stängs** and stop at the event's end date.
-- Cancelling needs **Avanmälning** ticked and follows **Avanmälningen stängs**. A cancellation deadline earlier than the signup deadline is treated as the signup deadline, so leaving the pre-filled value never closes cancellation early; a later value extends the window.
-- The change page is protected with Turnstile when the site has it configured, and repeated requests are throttled per address, per browser session and site-wide. Only people who ask for a link get mail, but this still adds mail volume, so check the mail provider before promoting the link on a large event.
-- A participant can change their name, anonymous flag and answers, but not the address. To change the address they have to cancel and sign up again while the window is open.
-- A signup that brought an avec edits the avec's details too. Cancelling the primary signup also removes the avec; an avec can cancel only themselves. If billing is enabled for the event, deleting a signup also deletes its invoice, and changing an answer does not update an existing invoice. Correct invoices in admin when a change affects the price.
+- Cancelling is off unless **Avanmälning** is ticked, and it is off on every event that existed before this feature. Ticking it and setting **Avanmälningen stängs** turns it on for that event; the deadline is honoured as set, so it can close before signup does (catering ordered on Wednesday, signup open until Thursday), and it is still bounded by the event's end date.
+- The change page is protected with Turnstile when the site has it configured, and repeated requests are throttled per event, per address and per browser session, all counted only after the verification passes. Only people who ask for a link get mail, but this still adds mail volume, so check the mail provider before promoting the link on a large event.
+- A participant can change their name, anonymous flag and answers, but not the address. To change the address they have to cancel and sign up again while the window is open; an admin correcting the stored address makes the link in the old mail stop working.
+- A signup that brought an avec edits the avec's details too. Cancelling the primary signup also removes the avec; an avec can cancel only themselves, and a cancellation they make is written to the server log. Deleting a primary attendee in admin also removes its avec, because an avec cannot stand on its own. If billing is enabled for the event, deleting a signup also deletes its invoice, and changing an answer does not update an existing invoice. Correct invoices in admin when a change affects the price.
 - Once neither changing nor cancelling is possible, the link disappears from the event page and previously mailed links stop working.
 
 ## Handling Waiting Lists / Child Events
@@ -74,6 +74,6 @@ Participants can change or cancel their own signup from the link in the signup a
 
 ## Tips for Successful Signups
 - Always set `Anmälan öppnas` and deadline times; leaving the defaults (current timestamp) might close the form immediately.
-- Set `Avanmälningen stängs` to the last moment participants may cancel. It is never earlier than the signup deadline, but a value in the past still stops cancellations at the signup deadline.
+- If you tick **Avanmälning**, set `Avanmälningen stängs` at the same time. The field keeps whatever was stored when the event was created, and a value in the past means participants cannot cancel at all.
 - Use the **Captcha** checkbox for high-demand events to reduce spam.
 - Before promoting the signup link, view the event page in an incognito window to confirm visibility, passcodes, and registration form behavior.
