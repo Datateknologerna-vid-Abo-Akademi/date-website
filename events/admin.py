@@ -208,6 +208,29 @@ class EventAttendeesInlineFormSet(EventAttendeesInlineFormSetBase):
             {row.pk: row.attendee_nr for row in self.get_queryset()} if getattr(self, 'per_page', None) else {}
         )
 
+    def _should_delete_form(self, form):
+        """Also delete the partner of a row this submission deletes.
+
+        The `avec_for` key cascades, so a partner goes with its primary either
+        way. Django's formset deletes marked rows while it walks the forms,
+        which can remove the partner before that partner's own changed row is
+        saved; the save then finds no row to update and inserts one that points
+        at the deleted primary, which the database rejects with a foreign key
+        error. Answering "delete" for the partner too keeps the cascade from
+        outrunning the save.
+        """
+        if super()._should_delete_form(form):
+            return True
+        if not self.can_delete:
+            return False
+        cleaned_data = getattr(form, 'cleaned_data', None)
+        if not cleaned_data or form.instance.pk is None or form.instance.avec_for_id is None:
+            return False
+        return any(
+            getattr(other, 'cleaned_data', {}).get('DELETE') and other.instance.pk == form.instance.avec_for_id
+            for other in self.forms
+        )
+
     def clean(self):
         super().clean()
         if not self._page_attendee_nrs or any(self.errors):

@@ -123,33 +123,30 @@ def update_event_registration(event, attendee, cleaned_data, avec=None):
     shows current questions, and dropping the rest would quietly lose data an
     admin may still be reading.
 
+    The address is never written here. It is the identity the link was mailed to
+    and what binds that link to the row, so a page that was opened before an
+    admin corrected or cleared the address cannot put the old one back.
+
     Returns None when the signup was removed between opening the page and
     submitting it, so a cancel in another tab does not turn the submission into
     an error page. A partner that is gone by then is simply not updated.
     """
     questions = get_registration_questions(event)
-    try:
-        with transaction.atomic():
-            attendee = EventAttendees.objects.select_for_update().filter(pk=attendee.pk).first()
-            if attendee is None:
-                return None
-            attendee.user = cleaned_data['user']
-            attendee.anonymous = cleaned_data['anonymous']
-            attendee.preferences = _merged_preferences(attendee, questions, cleaned_data)
-            attendee.save(update_fields=['user', 'anonymous', 'preferences'])
+    with transaction.atomic():
+        attendee = EventAttendees.objects.select_for_update().filter(pk=attendee.pk).first()
+        if attendee is None:
+            return None
+        attendee.user = cleaned_data['user']
+        attendee.anonymous = cleaned_data['anonymous']
+        attendee.preferences = _merged_preferences(attendee, questions, cleaned_data)
+        attendee.save(update_fields=['user', 'anonymous', 'preferences'])
+        if avec is not None:
+            avec = EventAttendees.objects.select_for_update().filter(pk=avec.pk).first()
             if avec is not None:
-                avec = EventAttendees.objects.select_for_update().filter(pk=avec.pk).first()
-                if avec is not None:
-                    avec.user = cleaned_data['avec_user']
-                    avec.email = cleaned_data['avec_email']
-                    avec.anonymous = cleaned_data['avec_anonymous']
-                    avec.preferences = _merged_preferences(avec, questions, cleaned_data, prefix='avec_')
-                    avec.save(update_fields=['user', 'email', 'anonymous', 'preferences'])
-    except IntegrityError as exc:
-        raise EventSignupError(
-            _("Det finns redan någon anmäld med denna email"),
-            field='avec_email',
-        ) from exc
+                avec.user = cleaned_data['avec_user']
+                avec.anonymous = cleaned_data['avec_anonymous']
+                avec.preferences = _merged_preferences(avec, questions, cleaned_data, prefix='avec_')
+                avec.save(update_fields=['user', 'anonymous', 'preferences'])
     return attendee
 
 

@@ -30,7 +30,7 @@
           </p>
           <form method="post" class="form">
             {% csrf_token %}
-            <input type="hidden" name="action" value="save">
+            <input type="hidden" name="signup_action" value="save">
             {% for field in form %}
               {% for error in field.errors %}
                 <div class="alert alert-danger">
@@ -77,7 +77,7 @@
           <form method="post"
                 onsubmit="return confirm('{{ cancel_confirm|escapejs }}');">
             {% csrf_token %}
-            <input type="hidden" name="action" value="cancel">
+            <input type="hidden" name="signup_action" value="cancel">
             <button class="button" type="submit">{% trans "Avanmäl mig" %}</button>
           </form>
         {% else %}

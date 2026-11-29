@@ -192,7 +192,18 @@ def manage_request_is_rate_limited(request, event, email):
 
 
 def get_avec_for(attendee):
-    """The partner signup that belongs to ``attendee``, if it signed one up."""
+    """The partner signup that belongs to ``attendee``, if it signed one up.
+
+    Every signup of a child event is stored on the parent, so the storage event
+    cannot tell two children apart: a partner written for a sibling event on the
+    same parent would look like this signup's partner. Asking for the same
+    ``original_event`` keeps the page on the questions that this signup answered
+    and keeps a cancellation from removing a signup of another event.
+    """
     if attendee.avec_for_id:
         return None
-    return EventAttendees.objects.filter(avec_for=attendee).order_by('attendee_nr').first()
+    return (
+        EventAttendees.objects.filter(avec_for=attendee, original_event=attendee.original_event)
+        .order_by('attendee_nr')
+        .first()
+    )

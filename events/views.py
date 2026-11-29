@@ -317,6 +317,23 @@ class EventSignupManageRequestView(FormView):
         return self.render_page(form, status=429 if getattr(self, 'rate_limited', False) else 400)
 
 
+def _signup_invoices(attendee):
+    """The billing rows that deleting this signup takes with it.
+
+    Cancellation cascades into the invoice, so the log entry is the only record
+    left of a bill the participant may already have paid: the numbers it names
+    are what the board looks an invoice up by afterwards. Billing is not
+    installed for every association, hence the attribute check.
+    """
+    related = getattr(attendee, 'eventinvoice_set', None)
+    if related is None:
+        return []
+    return [
+        f'{invoice.invoice_number} ({invoice.reference_number}, {invoice.amount:g} {invoice.currency})'
+        for invoice in related.all()
+    ]
+
+
 @method_decorator(never_cache, name='dispatch')
 class EventSignupManageView(View):
     """Show, change or cancel one signup, using the signed link from the mail."""
@@ -357,7 +374,7 @@ class EventSignupManageView(View):
         return self.render_form(EventAttendeeChangeForm(self.event, self.attendee, self.avec))
 
     def post(self, request, *args, **kwargs):
-        if request.POST.get('action') == 'cancel':
+        if request.POST.get('signup_action') == 'cancel':
             return self.cancel(request)
         return self.save(request)
 
@@ -366,15 +383,18 @@ class EventSignupManageView(View):
             messages.error(request, _('Avanmälningen är stängd.'))
             return self.redirect_to_form()
         signup_pk, signup_name = self.attendee.pk, self.attendee.user
+        invoices = _signup_invoices(self.attendee)
         if cancel_event_registration(self.attendee):
             # Nothing else records a cancellation the participant made
             # themselves, and the board needs it when a place moves up the
-            # waiting list or a bill has to be corrected.
+            # waiting list or a bill has to be corrected. The invoice numbers
+            # are the only trace left of a bill the delete cascades away.
             logger.info(
-                'Signup %s (%s) for event %s was cancelled by its owner',
+                'Signup %s (%s) for event %s was cancelled by its owner; invoices: %s',
                 signup_pk,
                 signup_name,
                 self.event.slug,
+                ', '.join(invoices) or 'none',
             )
         messages.success(request, _('Din anmälan har tagits bort.'))
         return redirect(self.event.get_absolute_url())
@@ -386,11 +406,7 @@ class EventSignupManageView(View):
         form = EventAttendeeChangeForm(self.event, self.attendee, self.avec, data=request.POST)
         if not form.is_valid():
             return self.render_form(form, status=400)
-        try:
-            updated = update_event_registration(self.event, self.attendee, form.cleaned_data, avec=self.avec)
-        except EventSignupError as exc:
-            form.add_error(exc.field, exc.message)
-            return self.render_form(form, status=400)
+        updated = update_event_registration(self.event, self.attendee, form.cleaned_data, avec=self.avec)
         if updated is None:
             return self.render_invalid()
         messages.success(request, _('Din anmälan har uppdaterats.'))

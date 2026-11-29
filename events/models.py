@@ -87,7 +87,11 @@ class Event(models.Model):  # type: ignore[django-manager-missing]
     sign_up_others = models.DateTimeField(_('Anmälan öppnas (övriga)'), null=True, blank=True, default=now)
     sign_up_deadline = models.DateTimeField(_('Anmälningen stängs'), null=True, blank=True, default=now)
     sign_up_cancelling = models.BooleanField(_('Avanmälning'), default=False)
-    sign_up_cancelling_deadline = models.DateTimeField(_('Avanmälningen stängs'), null=True, blank=True, default=now)
+    # Null means no window of its own, so cancelling follows the entry that
+    # closes signup. A timestamp default would put the server's start time in
+    # every new event, and a field left alone in the admin would then close
+    # cancellation the moment the switch is ticked.
+    sign_up_cancelling_deadline = models.DateTimeField(_('Avanmälningen stängs'), null=True, blank=True, default=None)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     created_time = models.DateTimeField(_('Skapad'), default=now)
     published_time = models.DateTimeField(
@@ -598,6 +602,7 @@ class EventRegistrationForm(models.Model):  # type: ignore[django-manager-missin
         'avec_email',
         'avec_user',
         'email',
+        'signup_action',
         'terms_accepted',
         'user',
     }
@@ -736,6 +741,12 @@ class EventAttendees(models.Model):  # type: ignore[django-manager-missing]
         if self.pk and self.avec_for_id == self.pk:
             raise ValidationError({'avec_for': _('En deltagare kan inte vara sin egen avec.')})
         if self.event_id and self.avec_for.event_id != self.event_id:
+            raise ValidationError({'avec_for': _('Avec-deltagaren måste höra till samma evenemang.')})
+        if self.avec_for.original_event_id != self.original_event_id:
+            # Child events share the parent's attendee rows, so the storage
+            # event cannot tell two children apart. A partner from a sibling
+            # event would be edited with the wrong questions and cancelled
+            # along with a signup of another event.
             raise ValidationError({'avec_for': _('Avec-deltagaren måste höra till samma evenemang.')})
 
     def save(self, *args, **kwargs):  # noqa: DJ012
