@@ -16,7 +16,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone, translation
 from django.utils.datastructures import MultiValueDict
 from PIL import Image
@@ -35,7 +35,17 @@ from .admin import (
 )
 from .forms import MAX_RECEIPTS, ExpenseClaimForm
 from .models import MAX_RECEIPT_BYTES, ExpenseClaim, ExpenseReceipt, ExpenseSignature
-from .tasks import generate_expense_pdf
+from .tasks import (
+    BODY_SIZE,
+    MARGIN,
+    VALUE_WIDTH,
+    _build_document,
+    _receipt_image,
+    _render_state,
+    _store_pdf,
+    _wrap,
+    generate_expense_pdf,
+)
 from .views import _enqueue_pdf_generation
 
 IMAGE_FORMATS = {
@@ -160,6 +170,28 @@ def page_images_of_size(pdf, size, page=0):
     return [image for image in images if image.image.size == size]
 
 
+def exif_jpeg_bytes(size=(80, 40), orientation=6):
+    """A JPEG carrying an EXIF orientation tag, the way a phone stores a photo."""
+    buffer = io.BytesIO()
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    Image.new('RGB', size, 'white').save(buffer, 'JPEG', exif=exif.tobytes())
+    return buffer.getvalue()
+
+
+def text_positions(pdf):
+    """The (text, x, y) of every text run drawn in the PDF."""
+    positions = []
+    for page in PdfReader(io.BytesIO(pdf)).pages:
+
+        def visitor(text, cm, tm, font_dict, font_size):
+            if text.strip():
+                positions.append((text.strip(), tm[4], tm[5]))
+
+        page.extract_text(visitor_text=visitor)
+    return positions
+
+
 class TemporaryMediaMixin:
     """Give every test class its own MEDIA_ROOT so uploads never touch media/."""
 
@@ -168,7 +200,14 @@ class TemporaryMediaMixin:
         cls._media_root = tempfile.mkdtemp()
         cls._media_override = override_settings(MEDIA_ROOT=cls._media_root)
         cls._media_override.enable()
-        super().setUpClass()
+        try:
+            super().setUpClass()
+        except Exception:
+            # setUpClass failing means tearDownClass never runs, so the override
+            # and the temporary directory have to be undone here.
+            cls._media_override.disable()
+            shutil.rmtree(cls._media_root, ignore_errors=True)
+            raise
 
     @classmethod
     def tearDownClass(cls):
@@ -177,6 +216,25 @@ class TemporaryMediaMixin:
         finally:
             cls._media_override.disable()
             shutil.rmtree(cls._media_root, ignore_errors=True)
+
+
+class TemporaryMediaMixinTests(SimpleTestCase):
+    def test_a_failing_setup_does_not_leak_the_media_root_override(self):
+        original = settings.MEDIA_ROOT
+
+        class BrokenSetup:
+            @classmethod
+            def setUpClass(cls):
+                raise RuntimeError('setup failed')
+
+        class FailingTest(TemporaryMediaMixin, BrokenSetup, SimpleTestCase):
+            pass
+
+        with self.assertRaises(RuntimeError):
+            FailingTest.setUpClass()
+
+        self.assertEqual(settings.MEDIA_ROOT, original)
+        self.assertFalse(Path(FailingTest._media_root).exists())
 
 
 class ExpenseUrlTests(SimpleTestCase):
@@ -473,6 +531,19 @@ class ExpenseClaimFormTests(TestCase):
 
         self.assertIn('aria-invalid="true"', html)
 
+    def test_a_model_validation_error_marks_its_control_invalid_too(self):
+        # The IBAN is checked by ExpenseClaim.clean(), so the error reaches the
+        # form as one model error carrying a field dict, not as a field error.
+        form = claim_form(
+            [png_upload()],
+            payment_method=ExpenseClaim.PAYMENT_BANK,
+            bank_account='FI00 0000',
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('bank_account', form.errors)
+        self.assertIn('aria-invalid="true"', str(form['bank_account']))
+
     def test_each_control_describes_itself_with_the_help_and_error_block(self):
         html = str(ExpenseClaimForm()['recipient_name'])
 
@@ -511,7 +582,17 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         cls.owner = make_member('owner-member', first_name='Eva', last_name='Testare')
         cls.other = make_member('other-member', first_name='Olle', last_name='Annan')
         cls.poster = make_member('poster-member', first_name='Poster', last_name='Testare')
-        cls.staff = make_staff_member('expenses-treasurer', permissions=('view_expenseclaim', 'change_expenseclaim'))
+        cls.staff = make_staff_member(
+            'expenses-treasurer',
+            permissions=('view_expenseclaim', 'change_expenseclaim', 'view_expensesignature'),
+        )
+        # On DaTe the staff groups also cover the photographer and the vote
+        # counters; being staff must not by itself read a claim.
+        cls.photographer = make_staff_member('expenses-photographer')
+        cls.reader = make_member('expenses-claim-reader')
+        cls.reader.user_permissions.add(
+            Permission.objects.get(content_type__app_label='expenses', codename='view_expenseclaim')
+        )
         cls.claim = make_claim(cls.owner)
         cls.receipt = make_receipt(cls.claim)
         cls.other_claim = make_claim(cls.other, recipient_name='Olle Annan')
@@ -584,6 +665,82 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         response = self.client.get(reverse('expenses:detail', args=[self.claim.pk]))
 
         self.assertEqual(response.status_code, 404)
+
+    def test_a_staff_group_without_the_claim_permission_sees_only_their_own_claims(self):
+        self.login(self.photographer)
+        make_claim(self.photographer, recipient_name='Fotografens eget')
+
+        response = self.client.get(reverse('expenses:list'))
+
+        self.assertContains(response, 'Fotografens eget')
+        self.assertNotContains(response, 'Eva Testare')
+        self.assertNotContains(response, 'Inskickad av')
+
+    def test_a_staff_group_without_the_claim_permission_gets_a_404_for_an_other_claim(self):
+        self.login(self.photographer)
+
+        response = self.client.get(reverse('expenses:detail', args=[self.claim.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_staff_group_without_the_claim_permission_cannot_read_a_receipt(self):
+        self.login(self.photographer)
+
+        response = self.client.get(reverse('expenses:receipt', args=[self.receipt.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_staff_group_without_the_claim_permission_cannot_download_the_pdf(self):
+        self.login(self.photographer)
+
+        response = self.client.get(reverse('expenses:pdf', args=[self.pdf_claim.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_staff_group_without_the_signature_permission_cannot_read_the_signature(self):
+        self.login(self.photographer)
+
+        response = self.client.get(reverse('expenses:signature-image', args=[self.signature.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_reader_with_the_claim_permission_reads_every_claim(self):
+        self.login(self.reader)
+
+        response = self.client.get(reverse('expenses:list'))
+
+        self.assertContains(response, 'Eva Testare')
+        self.assertContains(response, 'Olle Annan')
+        self.assertContains(response, 'Inskickad av')
+
+    def test_the_signature_needs_its_own_permission(self):
+        self.login(self.reader)
+
+        response = self.client.get(reverse('expenses:signature-image', args=[self.signature.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_reviewer_sees_the_pdf_action_on_the_detail_page(self):
+        self.login(self.staff)
+
+        response = self.client.get(reverse('expenses:detail', args=[self.pdf_claim.pk]))
+
+        self.assertContains(response, reverse('expenses:pdf', args=[self.pdf_claim.pk]))
+
+    def test_a_member_does_not_see_the_pdf_action(self):
+        self.login(self.owner)
+
+        response = self.client.get(reverse('expenses:detail', args=[self.pdf_claim.pk]))
+
+        self.assertNotContains(response, reverse('expenses:pdf', args=[self.pdf_claim.pk]))
+
+    def test_the_detail_page_says_the_pdf_is_not_generated_yet(self):
+        self.login(self.staff)
+
+        response = self.client.get(reverse('expenses:detail', args=[self.no_pdf_claim.pk]))
+
+        self.assertContains(response, 'PDF:en har inte genererats än.')
+        self.assertNotContains(response, 'PDF:en genereras')
 
     def test_owner_can_stream_their_receipt_file(self):
         self.login(self.owner)
@@ -1044,6 +1201,59 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
 
         self.assertTrue(any('10000000' in line for line in logs.output))
 
+    def test_a_build_that_finished_after_the_claim_changed_is_not_stored(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='bild.png')
+        state = _render_state(claim)
+        document = _build_document(claim)
+        claim.description = 'Ändrad medan PDF:en byggdes'
+        claim.save(update_fields=['description'])
+
+        with self.assertLogs('date', level='WARNING') as logs:
+            stored = _store_pdf(claim, state, document)
+
+        self.assertFalse(stored)
+        claim.refresh_from_db()
+        self.assertFalse(claim.pdf)
+        self.assertTrue(any(str(claim.pk) in line for line in logs.output))
+
+    def test_a_long_description_does_not_push_the_payment_row_off_the_page(self):
+        claim = make_claim(
+            self.member,
+            description='Ord ' * 260,
+            payment_method=ExpenseClaim.PAYMENT_BANK,
+            bank_account='FI21 1234 5600 0007 85',
+        )
+        make_receipt(claim, name='bild.png')
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        bank_lines = [(text, y) for text, _x, y in text_positions(self.read_pdf(claim)) if 'FI21' in text]
+        self.assertEqual(len(bank_lines), 1)
+        self.assertGreaterEqual(bank_lines[0][1], MARGIN)
+
+    def test_a_description_keeps_its_line_breaks(self):
+        claim = make_claim(self.member, description='Första raden\nAndra raden')
+        make_receipt(claim, name='bild.png')
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        text = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0].extract_text()
+        self.assertIn('Första raden', text)
+        self.assertIn('Andra raden', text)
+        self.assertNotIn('Första raden Andra raden', text)
+
+    def test_a_rotated_phone_photo_still_produces_a_pdf(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='telefon.jpg', content=exif_jpeg_bytes())
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        self.assertTrue(self.read_pdf(claim).startswith(b'%PDF-'))
+
 
 class SignedExpensePdfTests(TemporaryMediaMixin, TestCase):
     """The stamp itself: the image on the form's signature rule, and the date."""
@@ -1132,6 +1342,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
             permissions=(
                 'view_expenseclaim',
                 'change_expenseclaim',
+                'view_expensereceipt',
                 'view_expensesignature',
                 'add_expensesignature',
                 'change_expensesignature',
@@ -1176,7 +1387,8 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.assertContains(response, 'Eva Testare')
         self.assertContains(response, 'Andra utlägget')
 
-    def test_mark_approved_updates_only_the_selected_rows(self):
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_mark_approved_updates_only_the_selected_rows(self, delay):
         response = self.post_action('mark_approved', [self.claim])
 
         self.assertEqual(response.status_code, 302)
@@ -1188,7 +1400,14 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.assertEqual(self.other_claim.status, ExpenseClaim.STATUS_PENDING)
         self.assertIsNone(self.other_claim.reviewed_by)
 
-    def test_mark_rejected_updates_only_the_selected_rows(self):
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_a_decision_rebuilds_the_pdf_that_carries_the_decision_date(self, delay):
+        self.post_action('mark_approved', [self.claim])
+
+        delay.assert_called_once_with(self.claim.pk)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_mark_rejected_updates_only_the_selected_rows(self, delay):
         response = self.post_action('mark_rejected', [self.other_claim])
 
         self.assertEqual(response.status_code, 302)
@@ -1198,6 +1417,16 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.assertEqual(self.other_claim.reviewed_by, self.staff)
         self.assertEqual(self.other_claim.reviewed_at, timezone.localdate())
         self.assertEqual(self.claim.status, ExpenseClaim.STATUS_PENDING)
+
+    @patch('expenses.admin.generate_expense_pdf.delay', side_effect=RuntimeError('broker down'))
+    def test_a_decision_that_cannot_queue_the_pdf_still_records_the_decision(self, delay):
+        with self.assertLogs('date', level='ERROR'):
+            response = self.post_action('mark_approved', [self.claim])
+
+        self.assertEqual(response.status_code, 302)
+        self.claim.refresh_from_db()
+        self.assertEqual(self.claim.status, ExpenseClaim.STATUS_APPROVED)
+        delay.assert_called_once_with(self.claim.pk)
 
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_regenerate_pdf_queues_one_task_per_selected_claim(self, delay):
@@ -1222,7 +1451,8 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.assertFalse(inline.has_add_permission(request))
         self.assertFalse(inline.has_delete_permission(request))
 
-    def test_actions_do_not_overwrite_an_existing_decision(self):
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_actions_do_not_overwrite_an_existing_decision(self, delay):
         self.claim.status = ExpenseClaim.STATUS_REJECTED
         self.claim.save(update_fields=['status'])
 
@@ -1230,6 +1460,75 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
         self.claim.refresh_from_db()
         self.assertEqual(self.claim.status, ExpenseClaim.STATUS_REJECTED)
+        delay.assert_not_called()
+
+    def test_a_signed_claim_shows_read_only_fields_in_the_change_form(self):
+        claim = self.approve(self.claim)
+        claim.signature = make_signature()
+        claim.save(update_fields=['signature'])
+        request = RequestFactory().get('/')
+        request.user = self.staff
+        model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)
+
+        readonly = model_admin.get_readonly_fields(request, claim)
+
+        for field in ExpenseClaimAdmin.SIGNED_CLAIM_LOCKED_FIELDS:
+            with self.subTest(field=field):
+                self.assertIn(field, readonly)
+        self.assertNotIn('amount', model_admin.get_readonly_fields(request, self.other_claim))
+
+    def test_a_signed_claim_change_page_has_no_editable_value_fields(self):
+        signature = make_signature()
+        claim = self.approve(self.claim)
+        claim.signature = signature
+        claim.save(update_fields=['signature'])
+
+        response = self.client.get(reverse('admin:expenses_expenseclaim_change', args=[claim.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Signerad av')
+        self.assertNotContains(response, 'name="amount"')
+        self.assertNotContains(response, 'name="bank_account"')
+        self.assertNotContains(response, 'name="status"')
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_editing_a_claim_in_the_admin_rebuilds_its_pdf(self, delay):
+        # The admin saves in a transaction and the rebuild is queued on commit.
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse('admin:expenses_expenseclaim_change', args=[self.other_claim.pk]),
+                {
+                    'recipient_name': self.other_claim.recipient_name,
+                    'description': 'Ny beskrivning',
+                    'amount': '25.50',
+                    'payment_method': ExpenseClaim.PAYMENT_CASH,
+                    'bank_account': '',
+                    'status': ExpenseClaim.STATUS_PENDING,
+                    'receipts-TOTAL_FORMS': '0',
+                    'receipts-INITIAL_FORMS': '0',
+                    'receipts-MIN_NUM_FORMS': '0',
+                    'receipts-MAX_NUM_FORMS': '1000',
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.other_claim.refresh_from_db()
+        self.assertEqual(self.other_claim.description, 'Ny beskrivning')
+        delay.assert_called_once_with(self.other_claim.pk)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_saving_a_claim_without_a_change_does_not_rebuild_its_pdf(self, delay):
+        class UnchangedForm:
+            changed_data = []
+
+        request = RequestFactory().get('/')
+        request.user = self.staff
+        model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            model_admin.save_model(request, self.other_claim, UnchangedForm(), change=True)
+
+        delay.assert_not_called()
 
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_stamp_signature_signs_an_approved_claim(self, delay):
@@ -1419,6 +1718,17 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse('expenses:signature-image', args=[signature.pk]))
 
+    def test_the_signature_field_does_not_expose_the_storage_url(self):
+        signature = make_signature(name='Eva Skattmästare')
+
+        response = self.client.get(reverse('admin:expenses_expensesignature_change', args=[signature.pk]))
+
+        # The image lives in private storage, so its URL is either unsigned or a
+        # presigned S3 link; the field must not hand it out next to the
+        # permission-checked preview.
+        self.assertNotContains(response, signature.image.url)
+        self.assertNotContains(response, signature.image.name)
+
     def test_the_claim_change_page_shows_the_signature_it_was_signed_with(self):
         signature = make_signature(name='Eva Skattmästare')
         claim = self.approve(self.claim)
@@ -1432,6 +1742,56 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Eva Skattmästare')
         self.assertContains(response, 'Signerad av')
+
+
+class ExpensesCapabilityOffTests(TemporaryMediaMixin, TestCase):
+    """The admin keeps rendering when `EXPENSES_ENABLED=False` removes the site routes."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = make_staff_member(
+            'expenses-off-admin',
+            permissions=(
+                'view_expenseclaim',
+                'change_expenseclaim',
+                'view_expensereceipt',
+                'view_expensesignature',
+                'change_expensesignature',
+            ),
+        )
+        cls.claim = make_claim(make_member('off-claim-owner'))
+        cls.claim.pdf.save(f'kostnadsersattning-{cls.claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
+        cls.receipt = make_receipt(cls.claim)
+        cls.signature = make_signature(name='Avstängd')
+
+    def setUp(self):
+        self.client.force_login(self.staff, backend='members.backends.AuthBackend')
+
+    def get_without_site_routes(self, url):
+        # core/urls/date.py mounts the expenses routes only when the capability is
+        # on, so reversing one then raises NoReverseMatch. The URLconf is built at
+        # import time, so the missing route is simulated on the admin's own lookup.
+        def failing_reverse(name, *args, **kwargs):
+            if name.startswith('expenses:'):
+                raise NoReverseMatch(name)
+            return reverse(name, *args, **kwargs)
+
+        with patch('expenses.admin.reverse', side_effect=failing_reverse):
+            return self.client.get(url)
+
+    def test_the_claim_change_page_renders_without_the_site_routes(self):
+        response = self.get_without_site_routes(reverse('admin:expenses_expenseclaim_change', args=[self.claim.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Ladda ned PDF')
+        self.assertContains(response, f'Kvitto #{self.receipt.pk}')
+
+    def test_the_signature_change_page_renders_without_the_site_routes(self):
+        response = self.get_without_site_routes(
+            reverse('admin:expenses_expensesignature_change', args=[self.signature.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
 
 
 class ReceiptSafetyLimitTests(TemporaryMediaMixin, TestCase):
@@ -1537,3 +1897,38 @@ class PdfRobustnessTests(TemporaryMediaMixin, TestCase):
 
         claim.refresh_from_db()
         self.assertTrue(self.read_pdf(claim).startswith(b'%PDF-'))
+
+
+class PdfTextWrappingTests(SimpleTestCase):
+    def canvas(self):
+        return canvas.Canvas(io.BytesIO(), pagesize=A4)
+
+    def test_a_word_wider_than_the_column_is_broken_into_pieces(self):
+        canvas_ = self.canvas()
+        word = 'https://example.com/' + 'a' * 200
+
+        lines = _wrap(canvas_, word, 'Times-Roman', BODY_SIZE, VALUE_WIDTH)
+
+        self.assertGreater(len(lines), 1)
+        for line in lines:
+            with self.subTest(line=line[:20]):
+                self.assertLessEqual(canvas_.stringWidth(line, 'Times-Roman', BODY_SIZE), VALUE_WIDTH)
+
+    def test_line_breaks_in_a_value_are_kept(self):
+        lines = _wrap(self.canvas(), 'Första\n\nAndra', 'Times-Roman', BODY_SIZE, VALUE_WIDTH)
+
+        self.assertEqual(lines, ['Första', '', 'Andra'])
+
+
+class ReceiptImageTests(SimpleTestCase):
+    def test_a_receipt_with_an_exif_orientation_is_turned_upright(self):
+        # Orientation 6 means "rotate 90 degrees clockwise to display": the stored
+        # 80x40 landscape pixels are really a 40x80 portrait photo.
+        picture = _receipt_image(exif_jpeg_bytes(size=(80, 40), orientation=6))
+
+        self.assertEqual(picture.size, (40, 80))
+
+    def test_a_receipt_without_an_orientation_is_left_as_stored(self):
+        picture = _receipt_image(image_bytes('PNG', size=(30, 20)))
+
+        self.assertEqual(picture.size, (30, 20))

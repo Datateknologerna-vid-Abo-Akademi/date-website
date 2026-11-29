@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
 from django.utils import timezone
+from PIL import Image, ImageOps
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
@@ -93,6 +94,31 @@ def _pdf_text() -> dict:
     return {**PDF_TEXT, **getattr(settings, "EXPENSES_PDF_TEXT", {})}
 
 
+# The values the document is drawn from. A build that finishes after the claim
+# changed (stamping a signature right after removing one) is stale, so the state
+# is compared again before its document replaces the stored one.
+RENDERED_FIELDS = (
+    "recipient_name",
+    "description",
+    "amount",
+    "payment_method",
+    "bank_account",
+    "status",
+    "reviewed_at",
+    "signature_id",
+    "signed_by_id",
+    "treasurer_signature_date",
+)
+
+# Phones store a photo sideways plus the EXIF tag that says which way is up.
+# reportlab draws the pixels as stored, so the tag has to be applied first.
+EXIF_ORIENTATION_TAG = 0x0112
+
+
+def _render_state(expense) -> dict:
+    return {field: getattr(expense, field) for field in RENDERED_FIELDS}
+
+
 @shared_task
 def generate_expense_pdf(expense_id: int) -> None:
     """Render the claim and its receipts into the form the treasurer signs."""
@@ -104,23 +130,46 @@ def generate_expense_pdf(expense_id: int) -> None:
         logger.warning("Expense claim %s disappeared before its PDF was generated", expense_id)
         return
 
+    state = _render_state(expense)
     document = _build_document(expense)
+    _store_pdf(expense, state, document)
+
+
+def _store_pdf(expense, state: dict, document: bytes) -> bool:
+    """Store the built document, but only while the claim still holds its values.
+
+    Two builds for one claim can overlap, and the one that finishes last is not
+    necessarily the one that rendered the current record. Writing the stale
+    document would leave a signed claim with the unsigned PDF, so the row is
+    updated only when its values still match the ones the build read. A build
+    that loses that race discards its file and leaves the stored PDF to the build
+    queued for the newer state.
+    """
+    from .models import ExpenseClaim, pdf_upload_to
+
+    storage = expense.pdf.storage
     previous_name = expense.pdf.name if expense.pdf else ""
-    previous_storage = expense.pdf.storage if expense.pdf else None
-    expense.pdf.save(f"kostnadsersattning-{expense.pk}.pdf", ContentFile(document), save=False)
-    expense.pdf_generated_at = timezone.now()
-    try:
-        expense.save(update_fields=["pdf", "pdf_generated_at"])
-    except Exception:
-        # Keep the model pointing at the old object. The replacement may be an
-        # orphan in storage, but the previous working PDF is still there.
-        expense.pdf.name = previous_name
-        raise
-    if previous_name and previous_storage is not None:
+    name = storage.save(pdf_upload_to(expense, f"kostnadsersattning-{expense.pk}.pdf"), ContentFile(document))
+    updated = ExpenseClaim.objects.filter(pk=expense.pk, **state).update(
+        pdf=name,
+        pdf_generated_at=timezone.now(),
+    )
+    if not updated:
+        logger.warning(
+            "Expense claim %s changed while its PDF was built; the build for the newer state keeps the file",
+            expense.pk,
+        )
         try:
-            previous_storage.delete(previous_name)
+            storage.delete(name)
+        except Exception:
+            logger.exception("Could not delete the stale PDF for expense claim %s", expense.pk)
+        return False
+    if previous_name and previous_name != name:
+        try:
+            storage.delete(previous_name)
         except Exception:
             logger.exception("Could not delete the previous PDF for expense claim %s", expense.pk)
+    return True
 
 
 def _sanitize(text) -> str:
@@ -128,20 +177,58 @@ def _sanitize(text) -> str:
     return str(text).encode("cp1252", "replace").decode("cp1252")
 
 
-def _wrap(canvas_, text, font: str, size: int, max_width: float) -> list[str]:
-    """Wrap on words using reportlab's own string widths, not character counts."""
-    lines: list[str] = []
+def _break_word(canvas_, word: str, font: str, size: int, max_width: float) -> list[str]:
+    """Split a word that is wider than the column, character by character.
+
+    A value can be one long token, such as a URL, and wrapping on spaces alone
+    would draw it past the right edge of the page.
+    """
+    pieces: list[str] = []
     current = ""
-    for word in _sanitize(text).split():
-        candidate = f"{current} {word}".strip()
-        if not current or canvas_.stringWidth(candidate, font, size) <= max_width:
-            current = candidate
+    for character in word:
+        candidate = current + character
+        if current and canvas_.stringWidth(candidate, font, size) > max_width:
+            pieces.append(current)
+            current = character
         else:
-            lines.append(current)
-            current = word
-    if current:
+            current = candidate
+    pieces.append(current)
+    return pieces
+
+
+def _wrap(canvas_, text, font: str, size: int, max_width: float) -> list[str]:
+    """Wrap on words, keeping the line breaks the author wrote.
+
+    A line break in the description is part of the text: without this, a value
+    written as two lines arrives as one run-on line in the PDF.
+    """
+    lines: list[str] = []
+    for paragraph in _sanitize(text).splitlines() or [""]:
+        words = paragraph.split()
+        if not words:
+            lines.append("")
+            continue
+        current = ""
+        for word in words:
+            candidate = f"{current} {word}".strip()
+            if canvas_.stringWidth(candidate, font, size) <= max_width:
+                current = candidate
+                continue
+            if current:
+                lines.append(current)
+            pieces = _break_word(canvas_, word, font, size, max_width)
+            lines.extend(pieces[:-1])
+            current = pieces[-1]
         lines.append(current)
     return lines or [""]
+
+
+def _ensure_space(canvas_, y: float, needed: float) -> float:
+    """Start a new page when a row would otherwise fall into the bottom margin."""
+    if y - needed < MARGIN:
+        canvas_.showPage()
+        return PAGE_HEIGHT - MARGIN
+    return y
 
 
 def _fit_size(canvas_, text, font: str, start: int, minimum: int, max_width: float) -> int:
@@ -241,7 +328,9 @@ def _draw_claim_details(canvas_, expense) -> float:
     text = _pdf_text()
     y = _draw_field(canvas_, FIRST_ROW_BASELINE, text["recipient"], expense.recipient_name)
     y = _draw_field(canvas_, y, text["description"], expense.description)
-    y = _draw_sum_field(canvas_, y, expense.amount, text["amount"])
+    # A long description can reach the bottom margin, so the summary rows move to
+    # a new page rather than being drawn where the page would cut them off.
+    y = _draw_sum_field(canvas_, _ensure_space(canvas_, y, 0), expense.amount, text["amount"])
     return _draw_payment_field(canvas_, y, expense, text)
 
 
@@ -251,11 +340,10 @@ def _draw_field(canvas_, y: float, label: str, text) -> float:
     lines = _wrap(canvas_, text, BODY_FONT, BODY_SIZE, VALUE_WIDTH)
     canvas_.setFont(BODY_FONT, BODY_SIZE)
     for index, line in enumerate(lines):
-        if index and y < MARGIN:
+        if index:
             # A long value continues on the next page without repeating the
             # label; the form's other rows follow when the value ends.
-            canvas_.showPage()
-            y = PAGE_HEIGHT - MARGIN
+            y = _ensure_space(canvas_, y, 0)
         canvas_.drawString(VALUE_X, y, line)
         y -= LINE_GAP
     return y - (ROW_PITCH - LINE_GAP)
@@ -276,6 +364,12 @@ def _draw_sum_field(canvas_, y: float, amount, label: str) -> float:
 
 
 def _draw_payment_field(canvas_, y: float, expense, text: dict) -> float:
+    bank = f"{text['bank']} {expense.bank_account}".strip()
+    # A long account number wraps under itself instead of running past the right
+    # edge of the page.
+    bank_lines = _wrap(canvas_, bank, BODY_FONT, BODY_SIZE, PAGE_WIDTH - MARGIN - CHECKBOX_TEXT_X)
+    # The two payment rows belong together, so both move to a new page at once.
+    y = _ensure_space(canvas_, y, CHECKBOX_GAP + (len(bank_lines) - 1) * LINE_GAP)
     canvas_.setFont(BOLD_FONT, BODY_SIZE)
     canvas_.drawString(LABEL_X, y, _sanitize(text["payment"]))
     is_bank = expense.payment_method == expense.PAYMENT_BANK
@@ -283,9 +377,9 @@ def _draw_payment_field(canvas_, y: float, expense, text: dict) -> float:
     _draw_checkbox(canvas_, y - CHECKBOX_DROP - CHECKBOX_GAP, checked=is_bank)
     canvas_.setFont(BODY_FONT, BODY_SIZE)
     canvas_.drawString(CHECKBOX_TEXT_X, y, _sanitize(text["cash"]))
-    bank = f"{text['bank']} {expense.bank_account}".strip()
-    canvas_.drawString(CHECKBOX_TEXT_X, y - CHECKBOX_GAP, _sanitize(bank))
-    return y - ROW_PITCH - LINE_GAP
+    for index, line in enumerate(bank_lines):
+        canvas_.drawString(CHECKBOX_TEXT_X, y - CHECKBOX_GAP - index * LINE_GAP, line)
+    return y - ROW_PITCH - LINE_GAP - (len(bank_lines) - 1) * LINE_GAP
 
 
 def _draw_checkbox(canvas_, y: float, *, checked: bool) -> None:
@@ -355,6 +449,16 @@ def _draw_claim_signature(canvas_, expense, x: float, y: float) -> None:
         logger.exception("Could not embed signature %s on expense claim %s", signature.pk, expense.pk)
 
 
+def _receipt_image(data: bytes) -> Image.Image:
+    """Open a receipt picture and turn it upright as its EXIF orientation says."""
+    picture: Image.Image = Image.open(io.BytesIO(data))
+    if picture.getexif().get(EXIF_ORIENTATION_TAG, 1) != 1:
+        # Without this a portrait phone photo is drawn on its side, because the
+        # orientation lives in the tag and the PDF viewer does not apply it.
+        picture = ImageOps.exif_transpose(picture)
+    return picture
+
+
 def _draw_receipts(canvas_, receipts, expense) -> None:
     """Flow the image receipts onto as many pages as they need.
 
@@ -371,10 +475,11 @@ def _draw_receipts(canvas_, receipts, expense) -> None:
         width = height = 0.0
         try:
             with receipt.file.open("rb") as file_handle:
-                image = ImageReader(io.BytesIO(file_handle.read()))
-            pixel_width, pixel_height = image.getSize()
+                picture = _receipt_image(file_handle.read())
+            pixel_width, pixel_height = picture.size
             scale = min(1.0, CONTENT_WIDTH / pixel_width, page_height / pixel_height)
             width, height = pixel_width * scale, pixel_height * scale
+            image = ImageReader(picture)
         except Exception:
             logger.exception("Could not embed image receipt %s on claim %s", receipt.pk, expense.pk)
             height = BODY_SIZE + 6

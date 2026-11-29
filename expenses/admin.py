@@ -2,7 +2,8 @@ import logging
 
 from django import forms
 from django.contrib import admin, messages
-from django.urls import reverse
+from django.db import transaction
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.text import format_lazy
@@ -16,6 +17,19 @@ from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .tasks import generate_expense_pdf
 
 logger = logging.getLogger("date")
+
+
+def _reverse_or_none(name, *args):
+    """Resolve a site route for an admin link, or None when it is not mounted.
+
+    `EXPENSES_ENABLED=False` removes the site routes while the admin still holds
+    the claims. A link then has no destination, so the page says what it is
+    instead of raising NoReverseMatch and turning the change page into a 500.
+    """
+    try:
+        return reverse(name, args=args)
+    except NoReverseMatch:
+        return None
 
 
 class ExpenseReceiptInline(CompactTabularInline):
@@ -39,11 +53,27 @@ class ExpenseReceiptInline(CompactTabularInline):
     def receipt_link(self, obj):
         if not obj.pk:
             return ""
+        url = _reverse_or_none("expenses:receipt", obj.pk)
+        if url is None:
+            return _("Kvitto #%(pk)s") % {"pk": obj.pk}
         return format_html(
             '<a href="{}" target="_blank" rel="noopener">{}</a>',
-            reverse("expenses:receipt", args=[obj.pk]),
+            url,
             _("Öppna kvitto"),
         )
+
+
+class PrivateSignatureWidget(SafeAdminFileWidget):
+    """Signature upload field that never renders the stored file's URL.
+
+    The image lives in private storage, so ``value.url`` is a presigned S3 link
+    that anyone holding it can replay for as long as it lasts. The preview beside
+    the field streams through ``expenses:signature-image`` instead, which checks
+    the permission on every request, so this widget shows only the upload control.
+    """
+
+    def is_initial(self, value):
+        return False
 
 
 class ExpenseSignatureForm(forms.ModelForm):
@@ -62,10 +92,12 @@ class ExpenseSignatureForm(forms.ModelForm):
         fields = ("name", "image", "is_active")
         widgets = {
             # The same upload widget the other admin file fields use, so the
-            # field has Unfold's border, file name row and buttons instead of
-            # the browser's bare file input. The picker also offers the formats
-            # the model accepts, so a wrong file is caught before the upload.
-            "image": SafeAdminFileWidget(attrs={"accept": "image/png,image/jpeg,image/webp"}),
+            # field has Unfold's border and upload control instead of the
+            # browser's bare file input. The picker also offers the formats the
+            # model accepts, so a wrong file is caught before the upload. The
+            # signature is private, so the stored file's URL is not rendered; the
+            # authenticated preview beside the field shows the image.
+            "image": PrivateSignatureWidget(attrs={"accept": "image/png,image/jpeg,image/webp"}),
         }
 
     def validate_constraints(self):
@@ -92,9 +124,12 @@ class ExpenseSignatureAdmin(ModelAdmin):
     def image_preview(self, obj):
         if not obj.pk or not obj.image:
             return "-"
+        url = _reverse_or_none("expenses:signature-image", obj.pk)
+        if url is None:
+            return "-"
         return format_html(
             '<img src="{}" alt="{}" style="max-width: 100%; max-height: 12rem;">',
-            reverse("expenses:signature-image", args=[obj.pk]),
+            url,
             _("Skattmästarens signatur"),
         )
 
@@ -209,6 +244,52 @@ class ExpenseClaimAdmin(ModelAdmin):
     inlines = (ExpenseReceiptInline,)
     actions = ("mark_approved", "mark_rejected", "stamp_signature", "clear_signature", "regenerate_pdf")
 
+    # The values the signed PDF is drawn from. Once a claim carries a signature
+    # the change form shows them read-only: a regenerated PDF would otherwise put
+    # the treasurer's signature under values the treasurer never saw. Removing the
+    # signing first is what lets the values be corrected.
+    SIGNED_CLAIM_LOCKED_FIELDS = (
+        "recipient_name",
+        "description",
+        "amount",
+        "payment_method",
+        "bank_account",
+        "status",
+        "reviewed_by",
+        "reviewed_at",
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = super().get_readonly_fields(request, obj)
+        if obj is not None and obj.signature_id is not None:
+            return (*readonly, *self.SIGNED_CLAIM_LOCKED_FIELDS)
+        return readonly
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # A signed claim's fields are read-only in the form, so this only fires for
+        # an editable claim; the stored PDF has to be redrawn from the new values.
+        # The admin saves inside a transaction, so the task is queued after the
+        # commit and cannot read the row before the new values are visible.
+        if change and form.changed_data:
+            transaction.on_commit(lambda: self._rebuild_pdf(request, obj))
+
+    def _queue_pdf(self, claim) -> bool:
+        try:
+            generate_expense_pdf.delay(claim.pk)
+        except Exception:
+            logger.exception("Could not queue PDF generation for expense claim %s", claim.pk)
+            return False
+        return True
+
+    def _rebuild_pdf(self, request, claim) -> None:
+        if not self._queue_pdf(claim):
+            self.message_user(
+                request,
+                format_lazy(_("PDF-generering kunde inte startas för {count} utlägg."), count=1),
+                level=messages.WARNING,
+            )
+
     def has_add_permission(self, request):
         # A claim is submitted by a member from the site; the add form could not
         # set the read-only submitted_by, so an admin-created row would fail.
@@ -226,9 +307,12 @@ class ExpenseClaimAdmin(ModelAdmin):
     def pdf_download_link(self, obj):
         if not obj.pk or not obj.pdf:
             return _("Inte genererad")
+        url = _reverse_or_none("expenses:pdf", obj.pk)
+        if url is None:
+            return _("Ladda ned PDF")
         return format_html(
             '<a href="{}">{}</a>',
-            reverse("expenses:pdf", args=[obj.pk]),
+            url,
             _("Ladda ned PDF"),
         )
 
@@ -377,16 +461,26 @@ class ExpenseClaimAdmin(ModelAdmin):
 
     def _mark_reviewed(self, request, queryset, status: str, label) -> None:
         """Decide the pending claims only; a decision is not overwritten silently."""
+        pending = list(queryset.filter(status=ExpenseClaim.STATUS_PENDING))
         updated = queryset.filter(status=ExpenseClaim.STATUS_PENDING).update(
             status=status,
             reviewed_by_id=request.user.pk,
             reviewed_at=timezone.localdate(),
         )
+        # The printed form carries the decision date, so the PDF is redrawn after
+        # the decision instead of waiting for the signing run.
+        failed = sum(1 for claim in pending if not self._queue_pdf(claim))
         skipped = queryset.count() - updated
         self.message_user(request, format_lazy(_("{count} utlägg markerade som {label}."), count=updated, label=label))
         if skipped:
             self.message_user(
                 request,
                 format_lazy(_("{count} utlägg hoppades över eftersom de redan hade behandlats."), count=skipped),
+                level=messages.WARNING,
+            )
+        if failed:
+            self.message_user(
+                request,
+                format_lazy(_("PDF-generering kunde inte startas för {count} utlägg."), count=failed),
                 level=messages.WARNING,
             )

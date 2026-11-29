@@ -17,20 +17,31 @@ logger = logging.getLogger("date")
 
 CLAIMS_PER_PAGE = 50
 
+# The permission that reads every claim, the same one the admin and the sidebar
+# group require. `is_staff` is deliberately not used: on DaTe the staff groups
+# include the photographer and the vote counters, who should not be able to read
+# a member's bank account, receipts or the treasurer's signature.
+VIEW_CLAIM_PERMISSION = "expenses.view_expenseclaim"
+VIEW_SIGNATURE_PERMISSION = "expenses.view_expensesignature"
+
 
 def _claim_queryset():
     return ExpenseClaim.objects.select_related("submitted_by", "reviewed_by")
 
 
+def _can_review(user):
+    return user.has_perm(VIEW_CLAIM_PERMISSION)
+
+
 def _get_visible_claim(user, pk):
     """Return the claim, or 404 for a member who does not own it.
 
-    Staff read every claim; a signed-in member reads only their own. The 404
-    rather than a 403 is deliberate: it does not confirm that somebody else's
-    claim exists.
+    A reader holding `expenses.view_expenseclaim` reads every claim; a signed-in
+    member reads only their own. The 404 rather than a 403 is deliberate: it does
+    not confirm that somebody else's claim exists.
     """
     claim = get_object_or_404(_claim_queryset(), pk=pk)
-    if claim.submitted_by_id != user.pk and not user.is_staff:
+    if claim.submitted_by_id != user.pk and not _can_review(user):
         raise Http404
     return claim
 
@@ -49,10 +60,11 @@ def _enqueue_pdf_generation(claim_id):
 @login_required
 def expense_list(request):
     claims = _claim_queryset()
-    if not request.user.is_staff:
+    can_review = _can_review(request.user)
+    if not can_review:
         claims = claims.filter(submitted_by=request.user)
     page = Paginator(claims, CLAIMS_PER_PAGE).get_page(request.GET.get("page"))
-    return render(request, "expenses/list.html", {"claims": page, "is_staff": request.user.is_staff})
+    return render(request, "expenses/list.html", {"claims": page, "can_review": can_review})
 
 
 @login_required
@@ -81,14 +93,14 @@ def expense_create(request):
 @login_required
 def expense_detail(request, pk):
     claim = _get_visible_claim(request.user, pk)
-    return render(request, "expenses/detail.html", {"claim": claim, "is_staff": request.user.is_staff})
+    return render(request, "expenses/detail.html", {"claim": claim, "can_review": _can_review(request.user)})
 
 
 @login_required
 def receipt_file(request, pk):
     receipt = get_object_or_404(ExpenseReceipt.objects.select_related("claim"), pk=pk)
     claim = receipt.claim
-    if claim.submitted_by_id != request.user.pk and not request.user.is_staff:
+    if claim.submitted_by_id != request.user.pk and not _can_review(request.user):
         raise Http404
     content_type = guess_type(receipt.file.name)[0] or "application/octet-stream"
     try:
@@ -102,7 +114,7 @@ def receipt_file(request, pk):
 
 @login_required
 def download_pdf(request, pk):
-    if not request.user.is_staff:
+    if not _can_review(request.user):
         raise Http404
     claim = _get_visible_claim(request.user, pk)
     if not claim.pdf:
@@ -123,12 +135,13 @@ def download_pdf(request, pk):
 
 @login_required
 def signature_image(request, pk):
-    """Stream one signature image to staff, so the admin can preview it.
+    """Stream one signature image to a reader who may see signatures.
 
     The image lives in private storage, so it is previewed through Django like a
-    receipt and never through a storage URL.
+    receipt and never through a storage URL. The signature is the treasurer's,
+    so it needs its own permission rather than the claim one.
     """
-    if not request.user.is_staff:
+    if not request.user.has_perm(VIEW_SIGNATURE_PERMISSION):
         raise Http404
     signature = get_object_or_404(ExpenseSignature, pk=pk)
     content_type = guess_type(signature.image.name)[0] or "image/png"

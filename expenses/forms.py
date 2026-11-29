@@ -183,6 +183,19 @@ class ExpenseClaimForm(forms.ModelForm):
         super().add_error(field, error)
         # Mark the control itself, not only the message under it: the red border
         # is what tells the member which box to fix, and a screen reader announces
-        # the field as invalid.
-        if field in self.fields:
-            self.fields[field].widget.attrs["aria-invalid"] = "true"
+        # the field as invalid. A model validation error arrives as one error
+        # carrying an error dict, so the field argument alone names nothing; the
+        # dict keys are the controls to mark.
+        for name in self._invalid_field_names(field, error):
+            if name in self.fields:
+                self.fields[name].widget.attrs["aria-invalid"] = "true"
+
+    @staticmethod
+    def _invalid_field_names(field, error):
+        if field:
+            return (field,)
+        if isinstance(error, ValidationError) and hasattr(error, "error_dict"):
+            return tuple(error.error_dict)
+        if isinstance(error, dict):
+            return tuple(error)
+        return ()

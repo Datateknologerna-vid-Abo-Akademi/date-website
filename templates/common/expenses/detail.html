@@ -44,7 +44,7 @@
           <dd class="col-sm-8">
             {{ claim.submitted_at|date:"d.m.Y H:i" }}
           </dd>
-          {% if is_staff %}
+          {% if can_review %}
             <dt class="col-sm-4">{% translate "Inskickad av" %}</dt>
             <dd class="col-sm-8">
               {{ claim.submitted_by }}
@@ -83,12 +83,12 @@
             {% endif %}
           {% endwith %}
         </dl>
-        {% if is_staff %}
+        {% if can_review %}
           <div class="mt-3">
             {% if claim.pdf %}
               <a href="{% url 'expenses:pdf' claim.pk %}" class="btn btn-primary">{% translate "Ladda ned PDF" %}</a>
             {% else %}
-              <span class="text-muted fst-italic">{% translate "PDF:en genereras. Ladda om sidan om en stund." %}</span>
+              <span class="text-muted fst-italic">{% translate "PDF:en har inte genererats än." %}</span>
             {% endif %}
           </div>
         {% endif %}

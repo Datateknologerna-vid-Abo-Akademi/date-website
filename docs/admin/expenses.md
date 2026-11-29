@@ -5,7 +5,7 @@ Members can ask the association to reimburse a purchase through **Kostnadsersät
 ## What the member does
 
 1. Opens **Kostnadsersättningar** and chooses **Skicka in ny kostnadsersättning**.
-2. Fills in the recipient (usually their own name, the person who should receive the payment), what the purchase was for, the amount in euros (with a comma for the cents, 25,50) and how they want to be paid. The account number field appears when **Banköverföring** is chosen; the form checks the IBAN and stores it formatted.
+2. Fills in the recipient (usually their own name, the person who should receive the payment), what the purchase was for, the amount in euros (25,50 with a decimal comma on the Swedish and Finnish pages, 25.50 with a dot on the English page) and how they want to be paid. The account number field appears when **Banköverföring** is chosen; the form checks the IBAN and stores it formatted.
 3. Attaches the receipts. Up to ten files, at most 10 MB each and 30 MB in total; JPEG, PNG, GIF, WebP and PDF are accepted. The form rejects a file that is not a real image or PDF, so a mistyped extension is caught immediately.
 4. Submits. The claim gets the status **Väntar** and the PDF is generated in the background.
 
@@ -35,7 +35,7 @@ The two decision actions work on the checkboxes in the list. They only touch cla
 - **Godkänn valda utlägg** marks the selected claims **Godkänd** and records you as the reviewer with today's date.
 - **Neka valda utlägg** does the same with **Nekad**.
 
-Both only write the decision; they send nothing to the member and do not pay anything. Tell the member yourself if the claim is rejected, and pay approved claims the way the member asked (cash or bank transfer to the stored IBAN).
+Both only write the decision; they send nothing to the member and do not pay anything. The PDF is rebuilt after the decision, so its **Beslutsdatum** is filled in before the signing. Tell the member yourself if the claim is rejected, and pay approved claims the way the member asked (cash or bank transfer to the stored IBAN).
 
 Signing is the treasurer's own confirmation on top of the board's decision, so it is a separate step and it only works on a claim that is **Godkänd**:
 
@@ -53,9 +53,9 @@ The generated PDF is a filled copy of the association's printed reimbursement fo
 
 No PDF tool is involved, and the claim can be downloaded as soon as the rebuild has run. The **Signerad** column shows which claims are signed; the claim page shows the exact signature, the signer and the date.
 
-A claim that already has a signature is skipped, so running the action twice cannot restamp it. **Ta bort signaturen** removes a signing and rebuilds the PDF without it, for example when the wrong signature image was active; the claim can then be signed again. A signed claim also cannot be moved to **Väntar** or **Nekad** until its signing is removed, so a stamped claim never reads as rejected.
+A claim that already has a signature is skipped, so running the action twice cannot restamp it. **Ta bort signaturen** removes a signing and rebuilds the PDF without it, for example when the wrong signature image was active; the claim can then be edited and signed again. A signed claim is read-only: the recipient, description, amount, payment method, account number and decision are locked while the signature is there, so a rebuilt PDF cannot put the treasurer's signature under values the treasurer never saw.
 
-**Generera PDF på nytt** queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and the page says so if a task could not be queued.
+**Generera PDF på nytt** queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and a build that finishes after the claim changed leaves the file to the build for the newer values, so the stored PDF always matches the claim. The page says so if a task could not be queued.
 
 Download the PDF and keep it with the accounting material. **Skattmästarens signeringsdatum** is written by the signing action; it is not edited by hand.
 
@@ -64,5 +64,5 @@ Download the PDF and keep it with the accounting material. **Skattmästarens sig
 - A claim can only be created from the website, not from the admin. There is no add button, because a claim belongs to the member who submitted it.
 - Receipts are read-only in the admin. A wrong or missing receipt means asking the member to submit a new claim.
 - Deleting a member also deletes their claims and the stored receipt and PDF files. Export a signed PDF first if the financial record has to survive.
-- The signature image and the generated PDF are staff only: a member never sees either one.
+- The signature image needs `expenses.view_expensesignature` and the generated PDF needs `expenses.view_expenseclaim`; a member never sees either one. On DaTe the staff groups also cover the photographer and the vote counters, so being in one of them is not enough by itself: grant the permissions to the group that handles the claims.
 - The PDF is Swedish and fixed in layout, a filled copy of the association's own form; the rest of the site can be viewed in English while the paper form stays the one the treasurer files.

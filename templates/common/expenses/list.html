@@ -29,7 +29,7 @@
               <th scope="col">{% translate "Betalningsmetod" %}</th>
               <th scope="col">{% translate "Status" %}</th>
               <th scope="col">{% translate "Inskickad" %}</th>
-              {% if is_staff %}
+              {% if can_review %}
                 <th scope="col">{% translate "Inskickad av" %}</th>
               {% endif %}
               <th scope="col"><span class="visually-hidden">{% translate "Åtgärder" %}</span></th>
@@ -45,7 +45,7 @@
                 <td>{{ claim.get_payment_method_display }}</td>
                 <td>{% include 'expenses/partials/status_badge.html' with claim=claim %}</td>
                 <td>{{ claim.submitted_at|date:"d.m.Y" }}</td>
-                {% if is_staff %}<td>{{ claim.submitted_by }}</td>{% endif %}
+                {% if can_review %}<td>{{ claim.submitted_by }}</td>{% endif %}
                 <td>
                   <a href="{% url 'expenses:detail' claim.pk %}"
                      class="btn btn-outline-primary btn-sm">{% translate "Visa" %}</a>
