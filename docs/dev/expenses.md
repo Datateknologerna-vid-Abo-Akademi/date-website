@@ -8,10 +8,39 @@ There is no payment integration, no accounting export and no email notification.
 
 ## Wiring
 
-- `core/settings/date.py` lists `expenses` in its `get_installed_apps([...])` call. No other variant does.
-- `core/urls/common.py` has the `expenses` route key, mounted at `expenses/`; `core/urls/date.py` passes that key to `build_urlpatterns(...)` unconditionally, next to `attendance`.
-- There is no capability flag. Removing the app from a release is a code change, not an environment variable. If an off switch is ever needed, add `EXPENSES_ENABLED` beside `BOOKING_ENABLED` in `core/settings/common.py`, default it to `False`, turn it on in `core/settings/date.py`, and make `core/urls/date.py` conditional the way the booking key is.
+- `core/settings/date.py` lists `expenses` in its `get_installed_apps([...])` call, and sets `EXPENSES_ENABLED = env('EXPENSES_ENABLED', bool, True)`. No other variant does either.
+- `EXPENSES_ENABLED` defaults to `False` in `core/settings/common.py`, beside `BOOKING_ENABLED`. `core/urls/date.py` mounts the `expenses` route key only when the flag is on, so a release can hide the public pages without changing the installed app list.
+- `core/urls/common.py` has the `expenses` route key, mounted at `expenses/`.
 - `core/tests/test_url_route_parity.py` pins the `expenses/` prefix and the `expenses:list` URL name for `date`, and lists `expenses:list` as forbidden for every other variant. Extend those lists when another variant adopts the app.
+
+## Enabling the app for another association
+
+The app is not tied to DaTe in its code. Another association turns it on with settings and one static file, then the same views, admin and PDF work for it:
+
+1. Add `EXPENSES_ENABLED = True` to the variant's settings module, and add `'expenses'` to its `get_installed_apps([...])` list.
+2. Add the `'expenses'` key to that variant's `build_urlpatterns(...)` list (or mount it conditionally like `core/urls/date.py` does with the flag).
+3. Add the form mark at `static/<variant>/core/images/expense-form-logo.png`, or set `EXPENSES_FORM_LOGO` to another static path. Without either, the PDF falls back to the association's `CONTENT_VARIABLES["EVENT_TEMPLATE_LOGO"]`, so a new association gets its own mark before anyone draws the form asset.
+4. Override `EXPENSES_PDF_TEXT` if the association's form uses other words. It is a dict merged over the DaTe defaults in `expenses/tasks.py`; `title`, `recipient`, `description`, `amount`, `payment`, `cash`, `bank`, `decision_date`, `signature` and `date` can each be replaced. A Finnish form, for example:
+
+   ```python
+   EXPENSES_PDF_TEXT = {
+       "title": "KULUKORVAUS",
+       "recipient": "Saaja",
+       "description": "Mitä",
+       "amount": "Summa",
+       "payment": "Korvaus",
+       "cash": "Käteinen",
+       "bank": "Pankki, tilinumero:",
+       "decision_date": "Päätöspäivä:",
+       "signature": "Rahastonhoitajan allekirjoitus:",
+       "date": "Päivä:",
+   }
+   ```
+
+5. Move `expenses:list` from the forbidden list to the expected list for that variant in `core/tests/test_url_route_parity.py`.
+6. Run `manage.py migrate` with that `PROJECT_NAME`, grant the staff group the `expenses` permissions, and add the navigation entry to `/expenses/`.
+
+The app's own UI strings are already translated in `sv`, `en` and `fi`; a different role title in the admin wording needs a catalog override. The PDF layout is DaTe's form: the wording is configurable, but a form with different rows or column positions would need the geometry constants in `expenses/tasks.py` changed, not just the text.
 
 ## Data model
 
@@ -74,7 +103,7 @@ A missing file in storage produces a 404 on the three file views and a log line 
 
 The document is a filled copy of the association's printed reimbursement form, built with ReportLab on A4:
 
-1. The mark the form carries, `static/date/core/images/expense-form-logo.png`, resolved through the static file finders and drawn behind the title block at the form's own place, with `ASSOCIATION_NAME_FULL` and the title `KOSTNADSERSÄTTNING` beside it. A name too long for the page shrinks with `_fit_size`, and a mark that cannot be read is logged and skipped.
+1. The mark the form carries: `settings.EXPENSES_FORM_LOGO`, which defaults to `core/images/expense-form-logo.png` and resolves through the static file finders to the variant's own file, with the association's `EVENT_TEMPLATE_LOGO` as the fallback. It is drawn behind the title block at the form's own place, with `ASSOCIATION_NAME_FULL` and the title beside it. A name or title too long for the page shrinks with `_fit_size`, and a mark that cannot be read is logged and skipped.
 2. The form's four fields: `Mottagare`, `Vad`, `Summa` with the euro sign and a decimal comma, and `Ersättning` with a ticked box for cash or for the bank account.
 3. `Beslutsdatum`, from `reviewed_at`.
 4. `Skattmästarens underskrift`, with the claim's signature image on the rule, and `Datum` from `treasurer_signature_date`.
@@ -84,7 +113,7 @@ The layout is pinned by the constants at the top of the module, which are the po
 
 The form's note asking the filler to insert the receipt picture is not printed: the system attaches the receipts itself. A long `description` wraps in the value column and continues on a new page without repeating its label, and the decision block moves to a fresh page rather than splitting when it would not fit. An image receipt that cannot be read is marked on the page with its receipt number, and a PDF receipt that cannot be appended gets a readable stand-in page instead of a blank one; both failures are logged. A new PDF is stored and its database reference committed before the previous object is deleted, so a failed regeneration leaves the working copy in place. Text is sanitised to cp1252, the encoding behind reportlab's built-in fonts, so the euro sign and the Swedish letters print and anything outside it becomes `?` instead of raising.
 
-The PDF text is deliberately fixed Swedish, not translated: it is the paper form the treasurer signs, and it is generated by a worker with no request language. The web UI around it is fully translated.
+The PDF text is deliberately fixed, not translated: it is the paper form the treasurer signs, and it is generated by a worker with no request language. The DaTe wording lives in `PDF_TEXT` in `expenses/tasks.py`, and `settings.EXPENSES_PDF_TEXT` replaces any label for an association whose form reads differently; the web UI around it is fully translated.
 
 ## Admin
 

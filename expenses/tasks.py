@@ -72,6 +72,26 @@ SIGNATURE_HEIGHT = 34.0
 # Space between two receipts on the same page.
 RECEIPT_GAP = 0.6 * cm
 
+# The wording of the association's printed form. The layout is DaTe's form, but
+# another association whose form uses other words can replace any label through
+# `settings.EXPENSES_PDF_TEXT`; the defaults below are the DaTe form.
+PDF_TEXT = {
+    "title": "KOSTNADSERSÄTTNING",
+    "recipient": "Mottagare",
+    "description": "Vad",
+    "amount": "Summa",
+    "payment": "Ersättning",
+    "cash": "Kontant",
+    "bank": "Bank, kontonummer:",
+    "decision_date": "Beslutsdatum:",
+    "signature": "Skattmästarens underskrift:",
+    "date": "Datum:",
+}
+
+
+def _pdf_text() -> dict:
+    return {**PDF_TEXT, **getattr(settings, "EXPENSES_PDF_TEXT", {})}
+
 
 @shared_task
 def generate_expense_pdf(expense_id: int) -> None:
@@ -133,8 +153,18 @@ def _fit_size(canvas_, text, font: str, start: int, minimum: int, max_width: flo
 
 
 def _logo_path() -> str | None:
-    """Resolve the mark the association's form carries."""
-    return finders.find(FORM_LOGO)
+    """Resolve the mark the association's form carries.
+
+    `settings.EXPENSES_FORM_LOGO` points at another static path, and the
+    association's header mark is the fallback, so a newly enabled association
+    gets a mark before anyone has drawn its form asset.
+    """
+    name = str(getattr(settings, "EXPENSES_FORM_LOGO", FORM_LOGO) or "")
+    path = finders.find(name) if name else None
+    if path:
+        return path
+    fallback = str(settings.CONTENT_VARIABLES.get("EVENT_TEMPLATE_LOGO", "") or "")
+    return finders.find(fallback) if fallback else None
 
 
 def _build_document(expense) -> bytes:
@@ -181,8 +211,9 @@ def _draw_form_header(canvas_) -> None:
         size = _fit_size(canvas_, association_name, BOLD_FONT, NAME_SIZE, 14, CONTENT_WIDTH)
         canvas_.setFont(BOLD_FONT, size)
         canvas_.drawString(MARGIN, NAME_BASELINE, _sanitize(association_name))
-    canvas_.setFont(BOLD_FONT, TITLE_SIZE)
-    canvas_.drawString(MARGIN, TITLE_BASELINE, "KOSTNADSERSÄTTNING")
+    title = _pdf_text()["title"]
+    canvas_.setFont(BOLD_FONT, _fit_size(canvas_, title, BOLD_FONT, TITLE_SIZE, 12, CONTENT_WIDTH))
+    canvas_.drawString(MARGIN, TITLE_BASELINE, _sanitize(title))
 
 
 def _draw_logo(canvas_) -> None:
@@ -207,15 +238,16 @@ def _draw_logo(canvas_) -> None:
 
 def _draw_claim_details(canvas_, expense) -> float:
     """The form's four fields, filled in from the claim."""
-    y = _draw_field(canvas_, FIRST_ROW_BASELINE, "Mottagare", expense.recipient_name)
-    y = _draw_field(canvas_, y, "Vad", expense.description)
-    y = _draw_sum_field(canvas_, y, expense.amount)
-    return _draw_payment_field(canvas_, y, expense)
+    text = _pdf_text()
+    y = _draw_field(canvas_, FIRST_ROW_BASELINE, text["recipient"], expense.recipient_name)
+    y = _draw_field(canvas_, y, text["description"], expense.description)
+    y = _draw_sum_field(canvas_, y, expense.amount, text["amount"])
+    return _draw_payment_field(canvas_, y, expense, text)
 
 
 def _draw_field(canvas_, y: float, label: str, text) -> float:
     canvas_.setFont(BOLD_FONT, BODY_SIZE)
-    canvas_.drawString(LABEL_X, y, label)
+    canvas_.drawString(LABEL_X, y, _sanitize(label))
     lines = _wrap(canvas_, text, BODY_FONT, BODY_SIZE, VALUE_WIDTH)
     canvas_.setFont(BODY_FONT, BODY_SIZE)
     for index, line in enumerate(lines):
@@ -229,9 +261,9 @@ def _draw_field(canvas_, y: float, label: str, text) -> float:
     return y - (ROW_PITCH - LINE_GAP)
 
 
-def _draw_sum_field(canvas_, y: float, amount) -> float:
+def _draw_sum_field(canvas_, y: float, amount, label: str) -> float:
     canvas_.setFont(BOLD_FONT, BODY_SIZE)
-    canvas_.drawString(LABEL_X, y, "Summa")
+    canvas_.drawString(LABEL_X, y, _sanitize(label))
     # The form is Finnish and Swedish, where the decimal separator is a comma,
     # not the dot a Decimal prints by default.
     amount_text = _sanitize(f"{amount:.2f}".replace(".", ","))
@@ -243,15 +275,15 @@ def _draw_sum_field(canvas_, y: float, amount) -> float:
     return y - ROW_PITCH
 
 
-def _draw_payment_field(canvas_, y: float, expense) -> float:
+def _draw_payment_field(canvas_, y: float, expense, text: dict) -> float:
     canvas_.setFont(BOLD_FONT, BODY_SIZE)
-    canvas_.drawString(LABEL_X, y, "Ersättning")
+    canvas_.drawString(LABEL_X, y, _sanitize(text["payment"]))
     is_bank = expense.payment_method == expense.PAYMENT_BANK
     _draw_checkbox(canvas_, y - CHECKBOX_DROP, checked=not is_bank)
     _draw_checkbox(canvas_, y - CHECKBOX_DROP - CHECKBOX_GAP, checked=is_bank)
     canvas_.setFont(BODY_FONT, BODY_SIZE)
-    canvas_.drawString(CHECKBOX_TEXT_X, y, "Kontant")
-    bank = f"Bank, kontonummer: {expense.bank_account}".strip()
+    canvas_.drawString(CHECKBOX_TEXT_X, y, _sanitize(text["cash"]))
+    bank = f"{text['bank']} {expense.bank_account}".strip()
     canvas_.drawString(CHECKBOX_TEXT_X, y - CHECKBOX_GAP, _sanitize(bank))
     return y - ROW_PITCH - LINE_GAP
 
@@ -268,11 +300,12 @@ def _draw_checkbox(canvas_, y: float, *, checked: bool) -> None:
 
 def _draw_decision_and_signature(canvas_, y: float, expense) -> float:
     """The decision date, the signature itself and the date it was signed."""
+    text = _pdf_text()
     y -= DECISION_GAP
-    _draw_dated_rule(canvas_, y, "Beslutsdatum:", expense.reviewed_at)
+    _draw_dated_rule(canvas_, y, text["decision_date"], expense.reviewed_at)
 
     y -= SIGNATURE_GAP
-    label = "Skattmästarens underskrift:"
+    label = _sanitize(text["signature"])
     canvas_.setFont(BOLD_FONT, BODY_SIZE)
     canvas_.drawString(MARGIN, y, label)
     rule_x = MARGIN + stringWidth(label, BOLD_FONT, BODY_SIZE) + RULE_GAP
@@ -280,12 +313,13 @@ def _draw_decision_and_signature(canvas_, y: float, expense) -> float:
     _draw_claim_signature(canvas_, expense, rule_x, y)
 
     y -= DATE_GAP
-    _draw_dated_rule(canvas_, y, "Datum:", expense.treasurer_signature_date)
+    _draw_dated_rule(canvas_, y, text["date"], expense.treasurer_signature_date)
     return y
 
 
 def _draw_dated_rule(canvas_, y: float, label: str, value) -> None:
     """A bold label, the rule after it and the date written on the rule."""
+    label = _sanitize(label)
     canvas_.setFont(BOLD_FONT, BODY_SIZE)
     canvas_.drawString(MARGIN, y, label)
     rule_x = MARGIN + stringWidth(label, BOLD_FONT, BODY_SIZE) + RULE_GAP

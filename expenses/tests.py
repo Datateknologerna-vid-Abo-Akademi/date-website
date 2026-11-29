@@ -962,6 +962,27 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         # system attaches the receipts, so it is not printed.
         self.assertNotIn('Infoga bild', text)
 
+    @override_settings(
+        EXPENSES_PDF_TEXT={
+            'title': 'KULUKORVAUS',
+            'recipient': 'Saaja',
+            'signature': 'Rahastonhoitajan allekirjoitus:',
+        }
+    )
+    def test_the_form_text_can_be_replaced_for_another_association(self):
+        claim = make_claim(self.member, recipient_name='Eva Testare')
+        make_receipt(claim, name='bild.png')
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        text = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0].extract_text()
+        self.assertIn('KULUKORVAUS', text)
+        self.assertIn('Saaja', text)
+        self.assertIn('Rahastonhoitajan allekirjoitus:', text)
+        self.assertNotIn('KOSTNADSERSÄTTNING', text)
+        self.assertNotIn('Mottagare', text)
+
     def test_an_approved_claim_carries_the_decision_date(self):
         claim = make_claim(
             self.member,
