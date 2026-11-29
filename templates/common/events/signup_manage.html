@@ -68,7 +68,7 @@
         {% else %}
           <p>{% trans "Det går inte längre att ändra uppgifterna." %}</p>
         {% endif %}
-        <h2>{% trans "Avanmäl" %}</h2>
+        <h2 class="mt-4">{% trans "Avanmäl" %}</h2>
         {% if can_cancel %}
           <p>
             {% blocktrans with deadline=cancel_deadline|date:"j.n.Y H:i" %}Du kan avanmäla dig till {{ deadline }}.{% endblocktrans %}
