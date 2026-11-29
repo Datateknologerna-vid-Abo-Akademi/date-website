@@ -3956,6 +3956,9 @@ msgstr "Nekad"
 msgid "Mottagare"
 msgstr "Mottagare"
 
+msgid "Vanligtvis ditt eget namn, den som ska få betalningen."
+msgstr "Vanligtvis ditt eget namn, den som ska få betalningen."
+
 msgid "Belopp (EUR)"
 msgstr "Belopp (EUR)"
 

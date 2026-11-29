@@ -4024,6 +4024,9 @@ msgstr "Hylätty"
 msgid "Mottagare"
 msgstr "Vastaanottaja"
 
+msgid "Vanligtvis ditt eget namn, den som ska få betalningen."
+msgstr "Yleensä oma nimesi, henkilö joka vastaanottaa maksun."
+
 msgid "Belopp (EUR)"
 msgstr "Summa (EUR)"
 

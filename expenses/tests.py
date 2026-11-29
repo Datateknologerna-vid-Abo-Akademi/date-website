@@ -688,6 +688,22 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'value="Poster Testare"')
 
+    def test_create_page_explains_the_recipient_in_every_ui_language(self):
+        self.login(self.poster)
+        expectations = {
+            'sv': ('Mottagare', 'Vanligtvis ditt eget namn, den som ska få betalningen.'),
+            'en': ('Recipient', 'Usually your own name, the person who should receive the payment.'),
+            'fi': ('Vastaanottaja', 'Yleensä oma nimesi, henkilö joka vastaanottaa maksun.'),
+        }
+        for language, (label, help_text) in expectations.items():
+            with self.subTest(language=language):
+                # The language cookie is what date.middleware.LangMiddleware reads.
+                self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
+                with translation.override(language):
+                    response = self.client.get(reverse('expenses:create'))
+                self.assertContains(response, label)
+                self.assertContains(response, help_text)
+
     def test_valid_submission_creates_claim_and_receipts_and_queues_the_pdf(self):
         self.login(self.poster)
         files = [png_upload('bild.png'), pdf_upload('bilaga.pdf')]

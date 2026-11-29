@@ -3984,6 +3984,9 @@ msgstr "Rejected"
 msgid "Mottagare"
 msgstr "Recipient"
 
+msgid "Vanligtvis ditt eget namn, den som ska få betalningen."
+msgstr "Usually your own name, the person who should receive the payment."
+
 msgid "Belopp (EUR)"
 msgstr "Amount (EUR)"
 

@@ -46,7 +46,7 @@ The app's own UI strings are already translated in `sv`, `en` and `fi`; a differ
 
 `ExpenseClaim` is one submitted claim:
 
-- `recipient_name`, `description`, `amount` (EUR, two decimals, `MinValueValidator(0.01)`), `payment_method` (`cash`/`bank`) and `bank_account` (IBAN).
+- `recipient_name` (prefilled with the member's name, with a help text saying it is usually their own name and that it is the person who receives the payment), `description`, `amount` (EUR, two decimals, `MinValueValidator(0.01)`), `payment_method` (`cash`/`bank`) and `bank_account` (IBAN).
 - `submitted_by` (`members.Member`, `on_delete=CASCADE`) and `submitted_at`. The cascade matches `members.SubscriptionPayment`: the app holds operational claims, while the signed PDF is what survives outside the database.
 - `status` (`pending`/`approved`/`rejected`), `reviewed_by` (`SET_NULL`, so deleting the reviewer keeps the decision) and `reviewed_at`.
 - `signature` (`ExpenseSignature`, `PROTECT`), `signed_by` (`SET_NULL`) and `treasurer_signature_date`. Only the signing admin action writes these three, and they are read-only in the change form: a claim is signed by stamping it, not by editing a field.
@@ -81,6 +81,8 @@ The view prefills `recipient_name` with the member's name on a GET. On a POST, c
 The submit page hides the account number row until **Banköverföring** is chosen, with a few lines of script in the template. It only hides the field: it stays in the form, the model still requires it for a bank claim, and a browser without the script shows it exactly as before.
 
 The amount is the exception to the plain widgets: `localize_money_field` gives it a localised `DecimalField` and a `MoneyInput`, a text input with `inputmode="decimal"`. A member can type **25,50** or **25.50** and the field shows a stored amount back as **25,50**; the admin change form uses the same helper. The model's minimum message names its limit as **0,01**, so the rejected value and the message use one separator.
+
+Every label, help text and message on the page is a `gettext` string, so the form follows the active site language. The catalogs carry all three UI languages (`sv`, `en`, `fi`), and the English and Finnish renderings are covered by a test. The printed PDF is separate: it stays Swedish unless the association sets `EXPENSES_PDF_TEXT`.
 
 The signature is uploaded through the admin, so its checks live on the model as validators rather than in a site form.
 

@@ -105,7 +105,11 @@ class ExpenseClaim(models.Model):
         (STATUS_REJECTED, _("Nekad")),
     ]
 
-    recipient_name = models.CharField(_("Mottagare"), max_length=255)
+    recipient_name = models.CharField(
+        _("Mottagare"),
+        max_length=255,
+        help_text=_("Vanligtvis ditt eget namn, den som ska få betalningen."),
+    )
     description = models.TextField(_("Beskrivning"))
     amount = models.DecimalField(
         _("Belopp (EUR)"),
