@@ -297,6 +297,14 @@ class SignupManagementRequestForm(forms.Form):
     )
 
 
+_KNOWN_QUESTION_TYPES = {'text', 'select', 'checkbox'}
+
+
+def _stored_preferences(attendee):
+    """The answers as a mapping, whatever legacy or hand-written rows hold."""
+    return attendee.preferences if isinstance(attendee.preferences, dict) else {}
+
+
 def _registration_question_field(question, initial):
     if question.type == 'select':
         choices = question.get_choices()
@@ -326,24 +334,30 @@ class EventAttendeeChangeForm(forms.Form):
         self.avec = avec
         self.fields['user'] = forms.CharField(label=_('Namn'), max_length=255, initial=attendee.user)
         self.fields['anonymous'] = forms.BooleanField(label=_('Anonymt'), required=False, initial=attendee.anonymous)
+        attendee_preferences = _stored_preferences(attendee)
         for question in event.get_registration_form():
+            if question.type not in _KNOWN_QUESTION_TYPES:
+                # The signup form skips a question without a known type, so the
+                # change page must not invent an answer for one either.
+                continue
             if attendee.avec_for_id and question.hide_for_avec:
                 # The partner was never asked this at signup, so the page must
                 # not ask for it now and overwrite the stored answer with None.
                 continue
             self.fields[question.name] = _registration_question_field(
-                question, attendee.preferences.get(str(question), '')
+                question, attendee_preferences.get(str(question), '')
             )
         if avec is None:
             return
         self.fields['avec_user'] = forms.CharField(label=_('Namn'), max_length=255, initial=avec.user)
         self.fields['avec_email'] = forms.EmailField(label=_('E-postadress'), max_length=320, initial=avec.email)
         self.fields['avec_anonymous'] = forms.BooleanField(label=_('Anonymt'), required=False, initial=avec.anonymous)
+        avec_preferences = _stored_preferences(avec)
         for question in event.get_registration_form():
-            if question.hide_for_avec:
+            if question.type not in _KNOWN_QUESTION_TYPES or question.hide_for_avec:
                 continue
             self.fields['avec_' + question.name] = _registration_question_field(
-                question, avec.preferences.get(str(question), '')
+                question, avec_preferences.get(str(question), '')
             )
 
     @property

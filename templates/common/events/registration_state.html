@@ -12,7 +12,7 @@
   </p>
 {% endif %}
 {% if event.registration_management_is_open %}
-  <p class="signup-manage-link">
+  <p>
     <a href="{% url 'events:signup_manage_request' event.slug %}">{% trans "Redan anmäld? Ändra eller avanmäl din anmälan" %}</a>
   </p>
 {% endif %}

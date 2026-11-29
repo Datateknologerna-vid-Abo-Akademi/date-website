@@ -8,7 +8,9 @@ from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
 from django.views.generic import DetailView, FormView, ListView, View
 
 from core.utils import validate_captcha
@@ -25,6 +27,7 @@ from .registration import (
 from .signup_management import (
     find_registration,
     get_avec_for,
+    manage_request_global_rate_limited,
     manage_request_is_rate_limited,
     read_manage_token,
     send_manage_email,
@@ -289,13 +292,17 @@ class EventSignupManageRequestView(FormView):
     def form_valid(self, form):
         if not self.event.registration_management_is_open():
             return self.render_page(form, status=410)
-        if manage_request_is_rate_limited(self.request, self.event, form.cleaned_data['email']):
+        if manage_request_global_rate_limited():
             self.rate_limited = True
             form.add_error(None, _('För många förfrågningar just nu. Försök igen om en stund.'))
             return self.form_invalid(form)
         captcha_response = self.request.POST.get('cf-turnstile-response', '')
         if not validate_captcha(captcha_response):
             form.add_error(None, _('Verifieringen misslyckades. Försök igen.'))
+            return self.form_invalid(form)
+        if manage_request_is_rate_limited(self.request, self.event, form.cleaned_data['email']):
+            self.rate_limited = True
+            form.add_error(None, _('För många förfrågningar just nu. Försök igen om en stund.'))
             return self.form_invalid(form)
         attendee = find_registration(self.event, form.cleaned_data['email'])
         if attendee is not None:
@@ -306,6 +313,7 @@ class EventSignupManageRequestView(FormView):
         return self.render_page(form, status=429 if getattr(self, 'rate_limited', False) else 400)
 
 
+@method_decorator(never_cache, name='dispatch')
 class EventSignupManageView(View):
     """Show, change or cancel one signup, using the signed link from the mail."""
 

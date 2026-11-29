@@ -154,23 +154,31 @@ def _hit_rate_limit(scope, value, limit):
     return count > limit
 
 
-def _session_key(request):
-    if not request.session.session_key:
-        request.session.create()
-    return request.session.session_key or ''
+def manage_request_global_rate_limited():
+    """Count one submission and report whether the site-wide ceiling is hit.
+
+    This runs before Turnstile so junk submissions are still bounded and pay
+    for a siteverify call, but it is the only counter a failed verification
+    consumes. The per-address and per-session budgets are only spent by a
+    verified submission, so failed captchas cannot lock a real participant out
+    of their own link.
+    """
+    return _hit_rate_limit('global', 'site', MANAGE_REQUEST_GLOBAL_LIMIT)
 
 
 def manage_request_is_rate_limited(request, event, email):
-    """Whether this request form submission should be dropped.
-
-    Every counter is incremented even when an earlier one is already over the
-    limit, so a run of requests cannot exhaust the per-address budget while
-    leaving the per-session one untouched.
-    """
+    """Count a verified submission against its address and session."""
     email_limited = _hit_rate_limit('email', f'{event.pk}:{normalised_email(email)}', MANAGE_REQUEST_EMAIL_LIMIT)
-    session_limited = _hit_rate_limit('session', _session_key(request), MANAGE_REQUEST_SESSION_LIMIT)
-    global_limited = _hit_rate_limit('global', 'site', MANAGE_REQUEST_GLOBAL_LIMIT)
-    return email_limited or session_limited or global_limited
+    session_key = request.session.session_key
+    if session_key:
+        session_limited = _hit_rate_limit('session', session_key, MANAGE_REQUEST_SESSION_LIMIT)
+    else:
+        # Mark the session so the response sets a cookie and later verified
+        # submissions can be counted against it. Only a verified submission
+        # reaches this, so a junk request cannot create a session row.
+        request.session['event_signup_manage'] = True
+        session_limited = False
+    return email_limited or session_limited
 
 
 def get_avec_for(attendee):

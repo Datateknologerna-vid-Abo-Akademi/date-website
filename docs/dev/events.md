@@ -110,7 +110,9 @@
   time after it was issued. The link is `/events/<slug>/change/<token>/`
   (`events:signup_manage`). Opening it changes nothing: the page only shows the
   stored signup, and the owner has to submit the form. A tampered, expired or
-  foreign token gets a 410 page.
+  foreign token gets a 410 page. The expiry is fixed when the mail is sent, so
+  extending a deadline afterwards does not extend an already mailed link; the
+  participant can request a new one.
 - The window rules live on the model so the template, both views and the token
   agree. `registration_change_deadline()` is the earlier of
   `sign_up_deadline` and `event_date_end`, and a missing signup deadline uses
@@ -138,7 +140,9 @@
   behind a proxy, so `REMOTE_ADDR` is the proxy and a tight shared cap would
   throttle the whole association. Turnstile is validated on every submission
   when `TURNSTILE_SECRET_KEY` is set, independent of the event's `captcha` flag,
-  because this form sits outside the signup form.
+  because this form sits outside the signup form. A failed verification spends
+  only the site-wide counter, so junk submissions cannot use up a real
+  participant's address or session budget.
 - The live attendee list is not told about changes or cancellations, only about
   new signups, so other viewers see the edited name or the removed row after a
   reload.

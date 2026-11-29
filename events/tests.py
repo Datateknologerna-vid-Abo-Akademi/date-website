@@ -1,5 +1,6 @@
 import importlib
 import logging
+import re
 import tempfile
 import threading
 import time
@@ -14,6 +15,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.models import Group, Permission
+from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -4211,8 +4213,12 @@ class EventSignupManagementTests(TestCase):
         mock_delay.assert_called_once()
         subject, body, _from, recipients = mock_delay.call_args.args
         self.assertEqual(recipients, [attendee.email])
-        self.assertIn(self._manage_url(attendee), body)
-        self.assertIn(self._manage_url(attendee), mock_delay.call_args.kwargs['html_message'])
+        token_pattern = rf'/events/{re.escape(self.event.slug)}/change/([^/\s"]+)/'
+        body_tokens = re.findall(token_pattern, body)
+        html_tokens = re.findall(token_pattern, mock_delay.call_args.kwargs['html_message'])
+        self.assertTrue(body_tokens)
+        self.assertEqual(set(body_tokens), set(html_tokens))
+        self.assertEqual(read_manage_token(body_tokens[0]), (self.event.pk, attendee.pk))
 
     @patch('events.signup_management.send_email_task.delay')
     def test_unknown_address_gets_the_same_answer_and_no_mail(self, mock_delay):
@@ -4254,6 +4260,53 @@ class EventSignupManagementTests(TestCase):
         self.assertEqual(response.status_code, 302)
         mock_delay.assert_called_once()
 
+    @override_settings(TURNSTILE_SECRET_KEY='secret')
+    @patch('events.views.validate_captcha')
+    @patch('events.signup_management.send_email_task.delay')
+    def test_failed_captcha_does_not_spend_the_address_limit(self, mock_delay, mock_validate_captcha):
+        attendee = self._register()
+        mock_validate_captcha.return_value = False
+        for _ in range(MANAGE_REQUEST_EMAIL_LIMIT + 1):
+            self._post_request(attendee.email)
+        self.assertEqual(mock_delay.call_count, 0)
+
+        mock_validate_captcha.return_value = True
+        response = self._post_request(attendee.email)
+        self.assertEqual(response.status_code, 302)
+        mock_delay.assert_called_once()
+
+    @override_settings(TURNSTILE_SECRET_KEY='secret')
+    @patch('events.views.validate_captcha', return_value=False)
+    def test_failed_captcha_does_not_create_a_session(self, _mock_captcha):
+        attendee = self._register()
+        self.client.cookies.clear()
+        before = Session.objects.count()
+        for _ in range(3):
+            self._post_request(attendee.email)
+        self.assertEqual(Session.objects.count(), before)
+
+    def test_legacy_list_preferences_do_not_break_the_page(self):
+        EventRegistrationForm.objects.create(event=self.event, name='meal', type='text')
+        attendee = self._register()
+        EventAttendees.objects.filter(pk=attendee.pk).update(preferences=[])
+        response = self.client.get(self._manage_url(attendee))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="meal"')
+
+    def test_question_without_a_type_is_not_offered(self):
+        EventRegistrationForm.objects.create(event=self.event, name='broken', type=None)
+        attendee = self._register()
+        response = self.client.get(self._manage_url(attendee))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'name="broken"')
+        response = self.client.post(self._manage_url(attendee), {'action': 'save', 'user': 'Person'})
+        self.assertRedirects(response, reverse('events:detail', args=[self.event.slug]))
+
+    def test_manage_page_is_not_cached(self):
+        attendee = self._register()
+        response = self.client.get(self._manage_url(attendee))
+        self.assertIn('no-store', response.headers.get('Cache-Control', ''))
+
     @patch('events.signup_management.send_email_task.delay')
     def test_address_rate_limit_stops_repeated_mails(self, mock_delay):
         attendee = self._register()
@@ -4262,10 +4315,13 @@ class EventSignupManagementTests(TestCase):
         self.assertEqual(mock_delay.call_count, MANAGE_REQUEST_EMAIL_LIMIT)
 
     def test_session_rate_limit_stops_repeated_requests(self):
+        # The first verified request has no session yet and only creates the
+        # cookie; the cap counts the requests after it.
         statuses = [
             self._post_request(f'nobody{index}@test.com').status_code
-            for index in range(MANAGE_REQUEST_SESSION_LIMIT + 1)
+            for index in range(MANAGE_REQUEST_SESSION_LIMIT + 2)
         ]
+        self.assertEqual(statuses[-2], 302)
         self.assertEqual(statuses[-1], 429)
 
     @patch('events.signup_management.send_email_task.delay')
