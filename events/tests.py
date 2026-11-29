@@ -4425,10 +4425,11 @@ class EventSignupManagementTests(TestCase):
         self.event.sign_up_cancelling = False
         self.event.save()
         attendee = self._register()
-        response = self.client.post(self._manage_url(attendee), {'action': 'cancel'}, follow=True)
-        self.assertEqual(response.status_code, 200)
+        url = self._manage_url(attendee)
+        response = self.client.post(url, {'action': 'cancel'})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
         self.assertTrue(EventAttendees.objects.filter(pk=attendee.pk).exists())
-        self.assertContains(response, 'Avanmälningen är stängd')
+        self.assertContains(self.client.get(url), 'Avanmälningen är stängd')
 
     def test_change_closed_but_cancel_open(self):
         self.event.sign_up_deadline = timezone.now() - timezone.timedelta(minutes=1)
@@ -4442,7 +4443,7 @@ class EventSignupManagementTests(TestCase):
         self.assertContains(page, 'value="cancel"')
 
         response = self.client.post(url, {'action': 'save', 'user': 'Changed'})
-        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, url, fetch_redirect_response=False)
         attendee.refresh_from_db()
         self.assertEqual(attendee.user, 'Person')
 

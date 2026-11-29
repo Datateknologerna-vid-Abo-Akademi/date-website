@@ -271,6 +271,7 @@ class EventSignupManageRequestView(FormView):
 
     def dispatch(self, request, *args, **kwargs):
         self.event = _get_manageable_event(kwargs['slug'])
+        self.token = kwargs['token']
         if self.event.members_only and not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         return super().dispatch(request, *args, **kwargs)
@@ -328,6 +329,11 @@ class EventSignupManageView(View):
     def render_invalid(self):
         return render(self.request, 'events/signup_manage_invalid.html', {'event': self.event}, status=410)
 
+    def redirect_to_form(self):
+        # Built from the route, not from request.get_full_path(): the request
+        # path is user supplied, and a redirect to it is an open redirect.
+        return redirect(reverse('events:signup_manage', args=[self.event.slug, self.token]))
+
     def get(self, request, *args, **kwargs):
         return self.render_form(EventAttendeeChangeForm(self.event, self.attendee, self.avec))
 
@@ -339,7 +345,7 @@ class EventSignupManageView(View):
     def cancel(self, request):
         if not self.event.registration_cancel_is_open():
             messages.error(request, _('Avanmälningen är stängd.'))
-            return redirect(request.get_full_path())
+            return self.redirect_to_form()
         cancel_event_registration(self.attendee)
         messages.success(request, _('Din anmälan har tagits bort.'))
         return redirect(self.event.get_absolute_url())
@@ -347,7 +353,7 @@ class EventSignupManageView(View):
     def save(self, request):
         if not self.event.registration_change_is_open():
             messages.error(request, _('Det går inte längre att ändra anmälan.'))
-            return redirect(request.get_full_path())
+            return self.redirect_to_form()
         form = EventAttendeeChangeForm(self.event, self.attendee, self.avec, data=request.POST)
         if not form.is_valid():
             return self.render_form(form, status=400)
