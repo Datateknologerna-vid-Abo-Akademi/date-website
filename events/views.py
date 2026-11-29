@@ -271,7 +271,6 @@ class EventSignupManageRequestView(FormView):
 
     def dispatch(self, request, *args, **kwargs):
         self.event = _get_manageable_event(kwargs['slug'])
-        self.token = kwargs['token']
         if self.event.members_only and not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         return super().dispatch(request, *args, **kwargs)
@@ -314,6 +313,7 @@ class EventSignupManageView(View):
 
     def dispatch(self, request, *args, **kwargs):
         self.event = _get_manageable_event(kwargs['slug'])
+        self.token = kwargs['token']
         if self.event.members_only and not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         payload = read_manage_token(kwargs['token'])
