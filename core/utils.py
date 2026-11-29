@@ -35,6 +35,21 @@ def validate_captcha(response: str) -> bool:
     return res.json().get('success', False)
 
 
+def site_base(request) -> str:
+    """The association's public address, without a trailing slash.
+
+    Not the host this request arrived on: behind the ingress the request carries
+    an internal name, and a mail that tells a visitor to open it is worse than no
+    link at all. The content variable is what the rest of the project's mail
+    uses, and the request is only the fallback so a development instance still
+    links to itself.
+    """
+    base = str(getattr(settings, 'CONTENT_VARIABLES', {}).get('SITE_URL', '') or '').rstrip('/')
+    if base:
+        return base
+    return request.build_absolute_uri('/').rstrip('/')
+
+
 def enqueue_task_on_commit(task, *args, **kwargs) -> None:
     transaction.on_commit(lambda: task.delay(*args, **kwargs))
 

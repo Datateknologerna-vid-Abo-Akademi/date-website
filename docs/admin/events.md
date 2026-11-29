@@ -57,6 +57,15 @@ Each event can have dynamic questions managed inline:
 
 **Large events:** the Deltagare table shows 50 attendees per page in the Unfold admin. Use the page links below the table to move between pages; saving only changes the rows on the current page. **Avec till** and answers remain editable per row. Drag reordering only exchanges the existing order numbers on the current page, leaving attendees on other pages unchanged. Save newly added attendees before dragging rows. Save before changing pages; unsaved edits on the previous page are not retained. If someone signs up while you are reordering, saving asks you to reload instead of applying the drag; edit without dragging, or reload and drag again.
 
+## Change and Cancel Links
+Participants can change or cancel their own signup from the link in the signup area of the event page (`/events/<slug>/change/`). They enter the address they signed up with and receive a mail with a personal link. The page answers the same way whether or not the address is registered, so it cannot be used to check who is coming.
+- Changes follow **Anmälningen stängs** and stop at the event's end date.
+- Cancelling needs **Avanmälning** ticked and follows **Avanmälningen stängs**. A cancellation deadline earlier than the signup deadline is treated as the signup deadline, so leaving the pre-filled value never closes cancellation early; a later value extends the window.
+- The change page is protected with Turnstile when the site has it configured, and repeated requests are throttled per address, per browser session and site-wide. Only people who ask for a link get mail, but this still adds mail volume, so check the mail provider before promoting the link on a large event.
+- A participant can change their name, anonymous flag and answers, but not the address. To change the address they have to cancel and sign up again while the window is open.
+- A signup that brought an avec edits the avec's details too. Cancelling the primary signup also removes the avec; an avec can cancel only themselves. If billing is enabled for the event, deleting a signup also deletes its invoice, and changing an answer does not update an existing invoice. Correct invoices in admin when a change affects the price.
+- Once neither changing nor cancelling is possible, the link disappears from the event page and previously mailed links stop working.
+
 ## Handling Waiting Lists / Child Events
 - The **Parent** dropdown lets you chain events together. Registrations for child events roll up to the parent so attendee numbers stay consistent.
 
@@ -65,5 +74,6 @@ Each event can have dynamic questions managed inline:
 
 ## Tips for Successful Signups
 - Always set `Anmälan öppnas` and deadline times; leaving the defaults (current timestamp) might close the form immediately.
+- Set `Avanmälningen stängs` to the last moment participants may cancel. It is never earlier than the signup deadline, but a value in the past still stops cancellations at the signup deadline.
 - Use the **Captcha** checkbox for high-demand events to reduce spam.
 - Before promoting the signup link, view the event page in an incognito window to confirm visibility, passcodes, and registration form behavior.

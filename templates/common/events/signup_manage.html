@@ -1,0 +1,92 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% load static %}
+{% block title %}
+  {% trans "Din anmälan" %} - {{ event.title }}
+{% endblock %}
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'events/css/form.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="container-md min-vh-100 container-margin-top">
+    <div class="container-size break-words">
+      <div class="content">
+        <h1>{% trans "Din anmälan" %}</h1>
+        <h4>
+          <a href="{{ event.get_absolute_url }}">{{ event.title }}</a>
+        </h4>
+        <p>{{ event.event_date_start|date:"l j.n.Y H:i" }}</p>
+        <p>
+          {% blocktrans with name=attendee.user email=attendee.email %}Du är anmäld som {{ name }} ({{ email }}).{% endblocktrans %}
+        </p>
+        {% if attendee.avec_for %}
+          <p>{% blocktrans with name=attendee.avec_for.user %}Du är anmäld som avec till {{ name }}.{% endblocktrans %}</p>
+        {% endif %}
+        <h2>{% trans "Ändra uppgifterna" %}</h2>
+        {% if can_change %}
+          <p>
+            {% blocktrans with deadline=change_deadline|date:"j.n.Y H:i" %}Du kan ändra uppgifterna till {{ deadline }}.{% endblocktrans %}
+          </p>
+          <form method="post" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save">
+            {% for field in form %}
+              {% for error in field.errors %}
+                <div class="alert alert-danger">
+                  <strong>{{ error|escape }}</strong>
+                </div>
+              {% endfor %}
+            {% endfor %}
+            {% for error in form.non_field_errors %}
+              <div class="alert alert-danger">
+                <strong>{{ error|escape }}</strong>
+              </div>
+            {% endfor %}
+            {% for field in form %}
+              {% if field.name|slice:":5" != "avec_" %}
+                <p>
+                  {{ field.label_tag }}
+                  {{ field }}
+                </p>
+              {% endif %}
+            {% endfor %}
+            {% if form.has_avec %}
+              <h4>{% trans "Avec" %}</h4>
+              <div class="signup-manage-note">{% trans "Avecen anmäldes tillsammans med dig och ändras här." %}</div>
+              {% for field in form %}
+                {% if field.name|slice:":5" == "avec_" %}
+                  <p>
+                    {{ field.label_tag }}
+                    {{ field }}
+                  </p>
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+            <button class="button" type="submit">{% trans "Spara ändringarna" %}</button>
+          </form>
+        {% else %}
+          <p>{% trans "Det går inte längre att ändra uppgifterna." %}</p>
+        {% endif %}
+        <h2>{% trans "Avanmäl" %}</h2>
+        {% if can_cancel %}
+          <p>
+            {% blocktrans with deadline=cancel_deadline|date:"j.n.Y H:i" %}Du kan avanmäla dig till {{ deadline }}.{% endblocktrans %}
+          </p>
+          {% trans "Vill du ta bort din anmälan? Det går inte att ångra." as cancel_confirm %}
+          <form method="post"
+                onsubmit="return confirm('{{ cancel_confirm|escapejs }}');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="cancel">
+            <button class="button" type="submit">{% trans "Avanmäl mig" %}</button>
+          </form>
+        {% else %}
+          <p>{% trans "Avanmälningen är stängd." %}</p>
+        {% endif %}
+        <p class="signup-manage-back">
+          <a href="{{ event.get_absolute_url }}">{% trans "Tillbaka till evenemanget" %}</a>
+        </p>
+      </div>
+    </div>
+  </div>
+{% endblock %}

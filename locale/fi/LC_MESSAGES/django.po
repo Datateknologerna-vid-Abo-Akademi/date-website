@@ -4327,3 +4327,126 @@ msgstr "Allekirjoitetut"
 
 msgid "Osignerade"
 msgstr "Allekirjoittamattomat"
+
+msgid "Ange e-postadressen som du anmälde dig med. Vi skickar en länk som du kan använda för att ändra uppgifterna eller avanmäla dig."
+msgstr "Anna sähköpostiosoite, jolla ilmoittauduit. Lähetämme linkin, jolla voit muuttaa tietoja tai peruuttaa ilmoittautumisesi."
+
+msgid "Avanmäl"
+msgstr "Peruuta ilmoittautuminen"
+
+msgid "Avanmäl mig"
+msgstr "Peruuta ilmoittautumiseni"
+
+msgid "Avanmälningen är stängd."
+msgstr "Peruuttaminen on suljettu."
+
+msgid "Avecen anmäldes tillsammans med dig och ändras här."
+msgstr "Avec ilmoitettiin kanssasi samalla kertaa, ja sen tietoja muutetaan täällä."
+
+msgid "Begär en ny länk"
+msgstr "Pyydä uusi linkki"
+
+msgid "Det går inte längre att ändra anmälan."
+msgstr "Ilmoittautumisen muuttaminen ei ole enää mahdollista."
+
+msgid "Det går inte längre att ändra eller avanmäla anmälan för det här evenemanget."
+msgstr "Tämän tapahtuman ilmoittautumista ei voi enää muuttaa tai peruuttaa."
+
+msgid "Det går inte längre att ändra uppgifterna."
+msgstr "Tietojen muuttaminen ei ole enää mahdollista."
+
+msgid "Din anmälan"
+msgstr "Ilmoittautumisesi"
+
+msgid "Din anmälan har tagits bort."
+msgstr "Ilmoittautumisesi on poistettu."
+
+msgid "Din anmälan har uppdaterats."
+msgstr "Ilmoittautumisesi on päivitetty."
+
+msgid "Du bad om en länk för att ändra eller avanmäla din anmälan."
+msgstr "Pyysit linkin ilmoittautumisesi muuttamista tai peruuttamista varten."
+
+msgid "Du kan avanmäla dig till %(deadline)s."
+msgstr "Voit peruuttaa ilmoittautumisesi %(deadline)s asti."
+
+msgid "Du kan ändra uppgifterna till %(deadline)s."
+msgstr "Voit muuttaa tietoja %(deadline)s asti."
+
+msgid "Du är anmäld som %(name)s (%(email)s)."
+msgstr "Olet ilmoittautunut nimellä %(name)s (%(email)s)."
+
+msgid "Du är anmäld som avec till %(name)s."
+msgstr "Olet ilmoittautunut henkilön %(name)s aveciksi."
+
+msgid "Evenemang:"
+msgstr "Tapahtuma:"
+
+msgid "För många förfrågningar just nu. Försök igen om en stund."
+msgstr "Liian monta pyyntöä juuri nyt. Yritä hetken kuluttua uudelleen."
+
+msgid "Hantera din anmälan"
+msgstr "Hallinnoi ilmoittautumistasi"
+
+msgid "Har du frågor, kontakta styrelsen via %(association_email)s."
+msgstr "Jos sinulla on kysyttävää, ota yhteyttä hallitukseen osoitteessa %(association_email)s."
+
+msgid "Hej!"
+msgstr "Hei!"
+
+msgid "Hälsningar,"
+msgstr "Terveisin,"
+
+msgid "Kolla din inkorg och skräpposten."
+msgstr "Tarkista postilaatikkosi ja roskapostikansio."
+
+msgid "Kontakta styrelsen om du behöver hjälp med din anmälan."
+msgstr "Ota yhteyttä hallitukseen, jos tarvitset apua ilmoittautumisesi kanssa."
+
+msgid "Länken fungerar inte"
+msgstr "Linkki ei toimi"
+
+msgid "Länken fungerar inte längre"
+msgstr "Linkki ei enää toimi"
+
+msgid "Länken fungerar till %(deadline)s."
+msgstr "Linkki toimii %(deadline)s asti."
+
+msgid "Länken har gått ut eller hör inte till det här evenemanget. Då går det inte längre att ändra eller avanmäla anmälan."
+msgstr "Linkki on vanhentunut tai se ei kuulu tähän tapahtumaan. Ilmoittautumista ei voi enää muuttaa tai peruuttaa."
+
+msgid "Om adressen hör till en anmälan har vi skickat ett mejl med en länk."
+msgstr "Jos osoite kuuluu ilmoittautumiselle, olemme lähettäneet sähköpostin, jossa on linkki."
+
+msgid "Om du inte bad om det här kan du bortse från mejlet."
+msgstr "Jos et pyytänyt tätä, voit jättää sähköpostin huomiotta."
+
+msgid "Redan anmäld? Ändra eller avanmäl din anmälan"
+msgstr "Oletko jo ilmoittautunut? Muuta tai peruuta ilmoittautumisesi"
+
+msgid "Skicka länken"
+msgstr "Lähetä linkki"
+
+msgid "Spara ändringarna"
+msgstr "Tallenna muutokset"
+
+msgid "Tillbaka till evenemanget"
+msgstr "Takaisin tapahtumaan"
+
+msgid "Verifieringen misslyckades. Försök igen."
+msgstr "Vahvistus epäonnistui. Yritä uudelleen."
+
+msgid "Vill du ta bort din anmälan? Det går inte att ångra."
+msgstr "Haluatko poistaa ilmoittautumisesi? Sitä ei voi peruuttaa."
+
+msgid "Ändra eller avanmäl din anmälan: %(event)s"
+msgstr "Muuta tai peruuta ilmoittautumisesi: %(event)s"
+
+msgid "Ändra uppgifterna"
+msgstr "Muuta tietoja"
+
+msgid "Öppna din anmälan"
+msgstr "Avaa ilmoittautumisesi"
+
+msgid "Öppna länken nedan:"
+msgstr "Avaa alla oleva linkki:"

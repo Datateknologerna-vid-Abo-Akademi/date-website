@@ -1,0 +1,28 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block title %}
+  {% trans "Länken fungerar inte" %} - {{ event.title }}
+{% endblock %}
+{% block content %}
+  <div class="container-md min-vh-100 container-margin-top">
+    <div class="container-size break-words">
+      <div class="content">
+        <h1>{% trans "Länken fungerar inte längre" %}</h1>
+        <h4>
+          <a href="{{ event.get_absolute_url }}">{{ event.title }}</a>
+        </h4>
+        <p>
+          {% trans "Länken har gått ut eller hör inte till det här evenemanget. Då går det inte längre att ändra eller avanmäla anmälan." %}
+        </p>
+        {% if event.registration_management_is_open %}
+          <p>
+            <a href="{% url 'events:signup_manage_request' event.slug %}">{% trans "Begär en ny länk" %}</a>
+          </p>
+        {% endif %}
+        <p>
+          <a href="{{ event.get_absolute_url }}">{% trans "Tillbaka till evenemanget" %}</a>
+        </p>
+      </div>
+    </div>
+  </div>
+{% endblock %}

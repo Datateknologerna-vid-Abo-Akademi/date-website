@@ -116,6 +116,68 @@ def _register_event_signup_once(event, cleaned_data, required_places, questions)
     return EventSignupResult(attendee=attendee, avec_attendee=avec_attendee)
 
 
+def update_event_registration(event, attendee, cleaned_data, avec=None):
+    """Save the fields the owner changed from the management page.
+
+    Answers to questions that no longer exist stay on the row: the form only
+    shows current questions, and dropping the rest would quietly lose data an
+    admin may still be reading.
+
+    Returns None when the signup was removed between opening the page and
+    submitting it, so a cancel in another tab does not turn the submission into
+    an error page. A partner that is gone by then is simply not updated.
+    """
+    questions = get_registration_questions(event)
+    try:
+        with transaction.atomic():
+            attendee = EventAttendees.objects.select_for_update().filter(pk=attendee.pk).first()
+            if attendee is None:
+                return None
+            attendee.user = cleaned_data['user']
+            attendee.anonymous = cleaned_data['anonymous']
+            attendee.preferences = _merged_preferences(attendee, questions, cleaned_data)
+            attendee.save(update_fields=['user', 'anonymous', 'preferences'])
+            if avec is not None:
+                avec = EventAttendees.objects.select_for_update().filter(pk=avec.pk).first()
+                if avec is not None:
+                    avec.user = cleaned_data['avec_user']
+                    avec.email = cleaned_data['avec_email']
+                    avec.anonymous = cleaned_data['avec_anonymous']
+                    avec.preferences = _merged_preferences(avec, questions, cleaned_data, prefix='avec_')
+                    avec.save(update_fields=['user', 'email', 'anonymous', 'preferences'])
+    except IntegrityError as exc:
+        raise EventSignupError(
+            _("Det finns redan någon anmäld med denna email"),
+            field='avec_email',
+        ) from exc
+    return attendee
+
+
+def _merged_preferences(attendee, questions, cleaned_data, prefix=""):
+    stored = attendee.preferences if isinstance(attendee.preferences, dict) else {}
+    preferences = dict(stored)
+    for question in questions:
+        field_name = f'{prefix}{question.name}'
+        if field_name in cleaned_data:
+            preferences[str(question)] = cleaned_data[field_name]
+    return preferences
+
+
+def cancel_event_registration(attendee):
+    """Remove a signup and the partner it registered.
+
+    Returns False when the row is already gone, so a double submission or a
+    stale page does not fail the request.
+    """
+    with transaction.atomic():
+        attendee = EventAttendees.objects.select_for_update().filter(pk=attendee.pk).first()
+        if attendee is None:
+            return False
+        EventAttendees.objects.filter(avec_for=attendee).delete()
+        attendee.delete()
+    return True
+
+
 def _ensure_capacity(event, required_places):
     # Only child events enforce a hard capacity limit. A full parent/standalone
     # event keeps accepting signups as an overflow/reserve list (see

@@ -285,3 +285,79 @@ class EventEditForm(UnfoldFormMixin, forms.ModelForm):
 
 class PasscodeForm(forms.Form):
     passcode = forms.CharField()
+
+
+class SignupManagementRequestForm(forms.Form):
+    """Ask where to send the change and cancel link."""
+
+    email = forms.EmailField(
+        label=_('E-postadress'),
+        max_length=320,
+        widget=forms.EmailInput(attrs={'autocomplete': 'email'}),
+    )
+
+
+def _registration_question_field(question, initial):
+    if question.type == 'select':
+        choices = question.get_choices()
+        return forms.ChoiceField(
+            label=question.name,
+            choices=list(map(list, zip(choices, choices, strict=False))),
+            required=question.required,
+            initial=initial,
+        )
+    if question.type == 'checkbox':
+        return forms.BooleanField(label=question.name, required=question.required, initial=bool(initial))
+    return forms.CharField(label=question.name, required=question.required, max_length=255, initial=initial or '')
+
+
+class EventAttendeeChangeForm(forms.Form):
+    """The parts of a signup its owner can change after registering.
+
+    The address is the identity the link was sent to, and the registration terms
+    were accepted at signup, so neither is asked again. A signup that brought a
+    partner edits that partner here too: the two were registered together.
+    """
+
+    def __init__(self, event, attendee, avec=None, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.event = event
+        self.attendee = attendee
+        self.avec = avec
+        self.fields['user'] = forms.CharField(label=_('Namn'), max_length=255, initial=attendee.user)
+        self.fields['anonymous'] = forms.BooleanField(label=_('Anonymt'), required=False, initial=attendee.anonymous)
+        for question in event.get_registration_form():
+            if attendee.avec_for_id and question.hide_for_avec:
+                # The partner was never asked this at signup, so the page must
+                # not ask for it now and overwrite the stored answer with None.
+                continue
+            self.fields[question.name] = _registration_question_field(
+                question, attendee.preferences.get(str(question), '')
+            )
+        if avec is None:
+            return
+        self.fields['avec_user'] = forms.CharField(label=_('Namn'), max_length=255, initial=avec.user)
+        self.fields['avec_email'] = forms.EmailField(label=_('E-postadress'), max_length=320, initial=avec.email)
+        self.fields['avec_anonymous'] = forms.BooleanField(label=_('Anonymt'), required=False, initial=avec.anonymous)
+        for question in event.get_registration_form():
+            if question.hide_for_avec:
+                continue
+            self.fields['avec_' + question.name] = _registration_question_field(
+                question, avec.preferences.get(str(question), '')
+            )
+
+    @property
+    def has_avec(self):
+        return 'avec_user' in self.fields
+
+    def clean_avec_email(self):
+        email = self.cleaned_data['avec_email']
+        if self.avec is None:
+            return email
+        # Addresses are unique per storage event, which is the parent for a
+        # child event, not per page.
+        storage_event = self.event.parent or self.event
+        duplicates = models.EventAttendees.objects.filter(event=storage_event, email__iexact=email)
+        if duplicates.exclude(pk=self.avec.pk).exists():
+            raise ValidationError(_('Det finns redan någon anmäld med denna email'))
+        return email

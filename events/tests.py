@@ -36,8 +36,14 @@ from events.admin import EventAttendeesFormInline, EventRegistrationFormSet
 from events.forms import ChoiceListField, EventCreationForm, EventEditForm
 from events.images import dominant_color, process_background_image
 from events.models import BackgroundImageLayout, Event, EventAttendees, EventRegistrationForm
-from events.registration import EventSignupError, register_event_signup
+from events.registration import EventSignupError, register_event_signup, update_event_registration
 from events.routing import websocket_urlpatterns
+from events.signup_management import (
+    MANAGE_REQUEST_EMAIL_LIMIT,
+    MANAGE_REQUEST_SESSION_LIMIT,
+    make_manage_token,
+    read_manage_token,
+)
 from events.websocket_utils import ws_data, ws_send
 from events.widgets import ChoiceListWidget, EventAnswersWidget
 from members.models import ORDINARY_MEMBER, Member, MembershipType, Subscription, SubscriptionPayment
@@ -4057,3 +4063,516 @@ class EventWebsocketUtilsTests(TestCase):
             anonymous_label = gettext("Anonymt")
         self.assertEqual(payload["data"]["fields"][0], ("user", anonymous_label))
         self.assertEqual(payload["data"]["fields"][1], ("allergies", "nuts"))
+
+
+class EventRegistrationManagementDeadlineTests(TestCase):
+    """When the change and cancel page still has something to do."""
+
+    def setUp(self):
+        self.author = Member.objects.create_user(
+            username="manage-deadline-author",
+            password="pwd",
+            membership_type=MembershipType.objects.get(pk=ORDINARY_MEMBER),
+        )
+
+    def _event(self, **overrides):
+        values = {
+            'title': 'Deadline event',
+            'slug': f'deadline-event-{Event.objects.count()}',
+            'author': self.author,
+            'sign_up_deadline': timezone.now() + timezone.timedelta(days=2),
+            'sign_up_cancelling_deadline': timezone.now() + timezone.timedelta(days=3),
+            'event_date_end': timezone.now() + timezone.timedelta(days=10),
+        }
+        values.update(overrides)
+        return Event.objects.create(**values)
+
+    def test_change_ends_at_the_registration_deadline(self):
+        deadline = timezone.now() + timezone.timedelta(days=2)
+        event = self._event(sign_up_deadline=deadline)
+        self.assertEqual(event.registration_change_deadline(), deadline)
+        self.assertTrue(event.registration_change_is_open())
+        self.assertFalse(event.registration_change_is_open(deadline + timezone.timedelta(seconds=1)))
+
+    def test_cancel_deadline_extends_past_the_registration_deadline(self):
+        deadline = timezone.now() + timezone.timedelta(days=3)
+        event = self._event(sign_up_cancelling_deadline=deadline)
+        self.assertEqual(event.registration_cancel_deadline(), deadline)
+        self.assertTrue(event.registration_cancel_is_open())
+
+    def test_earlier_cancel_deadline_does_not_close_before_registration(self):
+        event = self._event(sign_up_cancelling_deadline=timezone.now() - timezone.timedelta(days=1))
+        self.assertEqual(event.registration_cancel_deadline(), event.registration_change_deadline())
+        self.assertTrue(event.registration_cancel_is_open())
+
+    def test_cancel_switch_turns_cancelling_off(self):
+        event = self._event(sign_up_cancelling=False)
+        self.assertIsNone(event.registration_cancel_deadline())
+        self.assertFalse(event.registration_cancel_is_open())
+        self.assertTrue(event.registration_change_is_open())
+
+    def test_event_end_bounds_both_windows(self):
+        end = timezone.now() + timezone.timedelta(days=1)
+        event = self._event(
+            event_date_end=end,
+            sign_up_deadline=end + timezone.timedelta(days=5),
+            sign_up_cancelling_deadline=end + timezone.timedelta(days=5),
+        )
+        self.assertEqual(event.registration_change_deadline(), end)
+        self.assertEqual(event.registration_cancel_deadline(), end)
+        self.assertFalse(event.registration_change_is_open(end + timezone.timedelta(seconds=1)))
+
+    def test_management_deadline_is_the_later_window(self):
+        cancelling_deadline = timezone.now() + timezone.timedelta(days=3)
+        event = self._event(sign_up_cancelling_deadline=cancelling_deadline)
+        self.assertEqual(event.registration_management_deadline(), cancelling_deadline)
+
+    def test_management_stays_open_while_cancelling_is(self):
+        event = self._event(
+            sign_up_deadline=timezone.now() - timezone.timedelta(hours=1),
+            sign_up_cancelling_deadline=timezone.now() + timezone.timedelta(hours=1),
+        )
+        self.assertFalse(event.registration_change_is_open())
+        self.assertTrue(event.registration_cancel_is_open())
+        self.assertTrue(event.registration_management_is_open())
+
+
+class EventSignupManagementTests(TestCase):
+    """The change and cancel flow linked from the event page."""
+
+    def setUp(self):
+        cache.clear()
+        self.author = Member.objects.create_user(
+            username="manage-author",
+            password="pwd",
+            membership_type=MembershipType.objects.get(pk=ORDINARY_MEMBER),
+        )
+        self.event = self._create_event()
+
+    def _create_event(self, **overrides):
+        values = {
+            'title': 'Manage event',
+            'slug': 'manage-event',
+            'author': self.author,
+            'sign_up_members': timezone.now() - timezone.timedelta(minutes=5),
+            'sign_up_others': timezone.now() - timezone.timedelta(minutes=5),
+            'sign_up_deadline': timezone.now() + timezone.timedelta(days=7),
+            'sign_up_cancelling': True,
+            'sign_up_cancelling_deadline': timezone.now() + timezone.timedelta(days=7),
+            'event_date_start': timezone.now() + timezone.timedelta(days=10),
+            'event_date_end': timezone.now() + timezone.timedelta(days=11),
+        }
+        values.update(overrides)
+        return Event.objects.create(**values)
+
+    def _register(self, email='person@test.com', user='Person', event=None, preferences=None, **kwargs):
+        return EventAttendees.objects.create(
+            event=event or self.event,
+            user=user,
+            email=email,
+            time_registered=timezone.now(),
+            preferences=preferences or {},
+            **kwargs,
+        )
+
+    def _request_url(self, event=None):
+        return reverse('events:signup_manage_request', args=[(event or self.event).slug])
+
+    def _manage_url(self, attendee, event=None):
+        event = event or self.event
+        return reverse('events:signup_manage', args=[event.slug, make_manage_token(event, attendee)])
+
+    def _post_request(self, email, event=None):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self._request_url(event), {'email': email})
+
+    def test_event_page_links_to_the_management_page(self):
+        response = self.client.get(reverse('events:detail', args=[self.event.slug]))
+        self.assertContains(response, self._request_url())
+
+    def test_management_link_disappears_when_nothing_is_left_to_do(self):
+        self.event.sign_up_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        self.event.sign_up_cancelling_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        self.event.save()
+        response = self.client.get(reverse('events:detail', args=[self.event.slug]))
+        self.assertNotContains(response, self._request_url())
+
+    def test_request_page_renders_the_email_form(self):
+        response = self.client.get(self._request_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="email"')
+        self.assertContains(response, self.event.title)
+
+    @patch('events.signup_management.send_email_task.delay')
+    def test_registered_address_receives_the_link(self, mock_delay):
+        attendee = self._register()
+        response = self._post_request(attendee.email)
+        self.assertRedirects(response, self._request_url() + '?sent=1', fetch_redirect_response=False)
+        mock_delay.assert_called_once()
+        subject, body, _from, recipients = mock_delay.call_args.args
+        self.assertEqual(recipients, [attendee.email])
+        self.assertIn(self._manage_url(attendee), body)
+        self.assertIn(self._manage_url(attendee), mock_delay.call_args.kwargs['html_message'])
+
+    @patch('events.signup_management.send_email_task.delay')
+    def test_unknown_address_gets_the_same_answer_and_no_mail(self, mock_delay):
+        response = self._post_request('nobody@test.com')
+        self.assertRedirects(response, self._request_url() + '?sent=1', fetch_redirect_response=False)
+        mock_delay.assert_not_called()
+        sent_page = self.client.get(self._request_url(), {'sent': '1'})
+        self.assertNotContains(sent_page, 'name="email"')
+        self.assertContains(sent_page, self.event.title)
+
+    @patch('events.signup_management.send_email_task.delay')
+    def test_known_and_unknown_addresses_get_identical_answers(self, mock_delay):
+        self._register(email='known@test.com')
+        known = self._post_request('known@test.com')
+        unknown = self._post_request('unknown@test.com')
+        self.assertEqual(known.status_code, unknown.status_code)
+        self.assertEqual(known['Location'], unknown['Location'])
+        self.assertEqual(mock_delay.call_count, 1)
+
+    @patch('events.signup_management.send_email_task.delay')
+    def test_invalid_address_is_a_form_error(self, mock_delay):
+        response = self._post_request('not-an-address')
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'name="email"', status_code=400)
+        mock_delay.assert_not_called()
+
+    @override_settings(TURNSTILE_SECRET_KEY='secret')
+    @patch('events.views.validate_captcha')
+    @patch('events.signup_management.send_email_task.delay')
+    def test_request_requires_captcha(self, mock_delay, mock_validate_captcha):
+        mock_validate_captcha.return_value = False
+        attendee = self._register()
+        response = self._post_request(attendee.email)
+        self.assertEqual(response.status_code, 400)
+        mock_delay.assert_not_called()
+
+        mock_validate_captcha.return_value = True
+        response = self._post_request(attendee.email)
+        self.assertEqual(response.status_code, 302)
+        mock_delay.assert_called_once()
+
+    @patch('events.signup_management.send_email_task.delay')
+    def test_address_rate_limit_stops_repeated_mails(self, mock_delay):
+        attendee = self._register()
+        statuses = [self._post_request(attendee.email).status_code for _ in range(MANAGE_REQUEST_EMAIL_LIMIT + 1)]
+        self.assertEqual(statuses[-1], 429)
+        self.assertEqual(mock_delay.call_count, MANAGE_REQUEST_EMAIL_LIMIT)
+
+    def test_session_rate_limit_stops_repeated_requests(self):
+        statuses = [
+            self._post_request(f'nobody{index}@test.com').status_code
+            for index in range(MANAGE_REQUEST_SESSION_LIMIT + 1)
+        ]
+        self.assertEqual(statuses[-1], 429)
+
+    @patch('events.signup_management.send_email_task.delay')
+    def test_closed_management_hides_the_form_and_sends_nothing(self, mock_delay):
+        attendee = self._register()
+        self.event.sign_up_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        self.event.sign_up_cancelling = False
+        self.event.sign_up_cancelling_deadline = None
+        self.event.save()
+        page = self.client.get(self._request_url())
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'name="email"')
+        response = self.client.post(self._request_url(), {'email': attendee.email})
+        self.assertEqual(response.status_code, 410)
+        mock_delay.assert_not_called()
+
+    def test_management_pages_need_a_published_event(self):
+        attendee = self._register()
+        url = self._manage_url(attendee)
+        self.event.unpublish()
+        self.assertEqual(self.client.get(self._request_url()).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_management_pages_need_sign_up_enabled(self):
+        attendee = self._register()
+        url = self._manage_url(attendee)
+        self.event.sign_up = False
+        self.event.save()
+        self.assertEqual(self.client.get(self._request_url()).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_redirecting_event_has_no_management_pages(self):
+        attendee = self._register()
+        self.event.redirect_link = 'https://example.com/'
+        self.event.save()
+        self.assertEqual(self.client.get(self._request_url()).status_code, 404)
+        self.assertEqual(self.client.get(self._manage_url(attendee)).status_code, 404)
+
+    def test_management_pages_require_login_for_members_only_events(self):
+        attendee = self._register()
+        self.event.members_only = True
+        self.event.save()
+        response = self.client.get(self._request_url())
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('members:login'), response['Location'])
+        response = self.client.get(self._manage_url(attendee))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('members:login'), response['Location'])
+
+    def test_manage_page_shows_the_signup(self):
+        attendee = self._register()
+        response = self.client.get(self._manage_url(attendee))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, attendee.user)
+        self.assertContains(response, attendee.email)
+        self.assertContains(response, 'value="cancel"')
+
+    def test_opening_the_link_changes_nothing(self):
+        attendee = self._register()
+        self.client.get(self._manage_url(attendee))
+        self.assertTrue(EventAttendees.objects.filter(pk=attendee.pk).exists())
+
+    def test_tampered_link_is_gone(self):
+        attendee = self._register()
+        token = make_manage_token(self.event, attendee)
+        tampered = token[:-1] + ('A' if token[-1] != 'A' else 'B')
+        url = reverse('events:signup_manage', args=[self.event.slug, tampered])
+        self.assertEqual(self.client.get(url).status_code, 410)
+
+    def test_removed_signup_has_no_manage_page(self):
+        attendee = self._register()
+        url = self._manage_url(attendee)
+        attendee.delete()
+        self.assertEqual(self.client.get(url).status_code, 410)
+
+    def test_link_from_another_event_is_rejected(self):
+        self._register()
+        other = self._create_event(title='Other manage event', slug='other-manage-event')
+        other_attendee = self._register(email='other@test.com', event=other)
+        url = reverse('events:signup_manage', args=[self.event.slug, make_manage_token(other, other_attendee)])
+        self.assertEqual(self.client.get(url).status_code, 410)
+
+    def test_management_token_expires_at_the_deadline(self):
+        attendee = self._register()
+        self.event.sign_up_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        self.event.sign_up_cancelling_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        self.event.save()
+        self.assertIsNone(read_manage_token(make_manage_token(self.event, attendee)))
+
+    def test_expired_link_is_gone(self):
+        attendee = self._register()
+        url = self._manage_url(attendee)
+        self.event.sign_up_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        self.event.sign_up_cancelling_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        self.event.save()
+        self.assertEqual(self.client.get(url).status_code, 410)
+
+    @patch('events.views.update_event_registration', return_value=None)
+    def test_save_after_a_cancel_elsewhere_is_gone(self, _mock_update):
+        attendee = self._register()
+        response = self.client.post(self._manage_url(attendee), {'action': 'save', 'user': 'Person'})
+        self.assertEqual(response.status_code, 410)
+
+    def test_update_reports_a_signup_removed_meanwhile(self):
+        attendee = self._register()
+        attendee.delete()
+        self.assertIsNone(update_event_registration(self.event, attendee, {'user': 'Person', 'anonymous': False}))
+
+    def test_owner_can_change_details_and_answers(self):
+        EventRegistrationForm.objects.create(
+            event=self.event, name='meal', type='select', choice_list='fish,veg', required=False
+        )
+        attendee = self._register(preferences={'meal': 'fish'})
+        response = self.client.post(
+            self._manage_url(attendee),
+            {'action': 'save', 'user': 'New name', 'anonymous': 'on', 'meal': 'veg'},
+            follow=True,
+        )
+        self.assertRedirects(response, reverse('events:detail', args=[self.event.slug]))
+        attendee.refresh_from_db()
+        self.assertEqual(attendee.user, 'New name')
+        self.assertTrue(attendee.anonymous)
+        self.assertEqual(attendee.preferences['meal'], 'veg')
+        self.assertContains(response, 'uppdaterats')
+
+    def test_required_answer_blocks_the_save(self):
+        EventRegistrationForm.objects.create(event=self.event, name='allergy', type='text', required=True)
+        attendee = self._register(preferences={'allergy': 'nuts'})
+        response = self.client.post(self._manage_url(attendee), {'action': 'save', 'user': 'Person'})
+        self.assertEqual(response.status_code, 400)
+        attendee.refresh_from_db()
+        self.assertEqual(attendee.preferences['allergy'], 'nuts')
+
+    def test_answers_to_removed_questions_survive_a_change(self):
+        EventRegistrationForm.objects.create(event=self.event, name='meal', type='text')
+        attendee = self._register(preferences={'deleted': 'keep me', 'meal': 'fish'})
+        self.client.post(self._manage_url(attendee), {'action': 'save', 'user': 'Person', 'meal': 'veg'})
+        attendee.refresh_from_db()
+        self.assertEqual(attendee.preferences, {'deleted': 'keep me', 'meal': 'veg'})
+
+    def test_cancelling_removes_the_signup_and_its_partner(self):
+        primary = self._register(email='primary@test.com')
+        partner = self._register(email='partner@test.com', user='Partner', avec_for=primary)
+        response = self.client.post(self._manage_url(primary), {'action': 'cancel'}, follow=True)
+        self.assertRedirects(response, reverse('events:detail', args=[self.event.slug]))
+        self.assertFalse(EventAttendees.objects.filter(pk=primary.pk).exists())
+        self.assertFalse(EventAttendees.objects.filter(pk=partner.pk).exists())
+
+    def test_partner_can_cancel_only_themselves(self):
+        primary = self._register(email='primary@test.com')
+        partner = self._register(email='partner@test.com', user='Partner', avec_for=primary)
+        self.client.post(self._manage_url(partner), {'action': 'cancel'})
+        self.assertTrue(EventAttendees.objects.filter(pk=primary.pk).exists())
+        self.assertFalse(EventAttendees.objects.filter(pk=partner.pk).exists())
+
+    def test_cancel_closed_keeps_the_signup(self):
+        self.event.sign_up_cancelling = False
+        self.event.save()
+        attendee = self._register()
+        response = self.client.post(self._manage_url(attendee), {'action': 'cancel'}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(EventAttendees.objects.filter(pk=attendee.pk).exists())
+        self.assertContains(response, 'Avanmälningen är stängd')
+
+    def test_change_closed_but_cancel_open(self):
+        self.event.sign_up_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        self.event.sign_up_cancelling_deadline = timezone.now() + timezone.timedelta(days=1)
+        self.event.save()
+        attendee = self._register()
+        url = self._manage_url(attendee)
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'value="save"')
+        self.assertContains(page, 'value="cancel"')
+
+        response = self.client.post(url, {'action': 'save', 'user': 'Changed'})
+        self.assertEqual(response.status_code, 302)
+        attendee.refresh_from_db()
+        self.assertEqual(attendee.user, 'Person')
+
+        self.client.post(url, {'action': 'cancel'})
+        self.assertFalse(EventAttendees.objects.filter(pk=attendee.pk).exists())
+
+    def test_primary_can_edit_the_partner_signup(self):
+        EventRegistrationForm.objects.create(event=self.event, name='meal', type='text')
+        primary = self._register(email='primary@test.com', preferences={'meal': 'fish'})
+        partner = self._register(
+            email='partner@test.com', user='Partner', avec_for=primary, preferences={'meal': 'veg'}
+        )
+        response = self.client.post(
+            self._manage_url(primary),
+            {
+                'action': 'save',
+                'user': 'Person',
+                'avec_user': 'Partner Two',
+                'avec_email': 'partner2@test.com',
+                'avec_meal': 'meat',
+            },
+        )
+        self.assertRedirects(response, reverse('events:detail', args=[self.event.slug]))
+        partner.refresh_from_db()
+        self.assertEqual(partner.user, 'Partner Two')
+        self.assertEqual(partner.email, 'partner2@test.com')
+        self.assertEqual(partner.preferences['meal'], 'meat')
+
+    def test_partner_email_must_stay_unique(self):
+        primary = self._register(email='primary@test.com')
+        partner = self._register(email='partner@test.com', user='Partner', avec_for=primary)
+        self._register(email='taken@test.com', user='Taken')
+        response = self.client.post(
+            self._manage_url(primary),
+            {'action': 'save', 'user': 'Person', 'avec_user': 'Partner', 'avec_email': 'taken@test.com'},
+        )
+        self.assertEqual(response.status_code, 400)
+        partner.refresh_from_db()
+        self.assertEqual(partner.email, 'partner@test.com')
+
+    def test_partner_page_does_not_edit_the_primary(self):
+        primary = self._register(email='primary@test.com')
+        partner = self._register(email='partner@test.com', user='Partner', avec_for=primary)
+        page = self.client.get(self._manage_url(partner))
+        self.assertNotContains(page, 'name="avec_user"')
+        self.assertContains(page, primary.user)
+
+    @patch('events.signup_management.send_email_task.delay')
+    def test_another_events_signup_gets_no_link(self, mock_delay):
+        other = self._create_event(title='Other manage event', slug='other-manage-event')
+        self._register(email='other@test.com', event=other)
+        self._post_request('other@test.com')
+        mock_delay.assert_not_called()
+
+    def test_child_event_signup_is_managed_under_the_child_slug(self):
+        parent = self._create_event(title='Parent manage event', slug='parent-manage-event')
+        child = self._create_event(title='Child manage event', slug='child-manage-event', parent=parent)
+        attendee = EventAttendees.objects.create(
+            event=parent,
+            original_event=child,
+            user='Child signup',
+            email='child@test.com',
+            time_registered=timezone.now(),
+            preferences={},
+        )
+        url = reverse('events:signup_manage', args=[child.slug, make_manage_token(child, attendee)])
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    @patch('events.signup_management.send_email_task.delay')
+    def test_parent_slug_does_not_manage_a_child_signup(self, mock_delay):
+        parent = self._create_event(title='Parent manage event', slug='parent-manage-event')
+        child = self._create_event(title='Child manage event', slug='child-manage-event', parent=parent)
+        attendee = EventAttendees.objects.create(
+            event=parent,
+            original_event=child,
+            user='Child signup',
+            email='child@test.com',
+            time_registered=timezone.now(),
+            preferences={},
+        )
+        self._post_request('child@test.com', event=parent)
+        mock_delay.assert_not_called()
+        parent_url = reverse('events:signup_manage', args=[parent.slug, make_manage_token(child, attendee)])
+        self.assertEqual(self.client.get(parent_url).status_code, 410)
+
+    def test_parent_still_manages_its_own_signup(self):
+        parent = self._create_event(title='Parent manage event', slug='parent-manage-event')
+        attendee = EventAttendees.objects.create(
+            event=parent,
+            original_event=None,
+            user='Parent signup',
+            email='parent@test.com',
+            time_registered=timezone.now(),
+            preferences={},
+        )
+        url = reverse('events:signup_manage', args=[parent.slug, make_manage_token(parent, attendee)])
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_partner_page_hides_questions_hidden_from_avec(self):
+        EventRegistrationForm.objects.create(event=self.event, name='open', type='text')
+        EventRegistrationForm.objects.create(event=self.event, name='secret', type='text', hide_for_avec=True)
+        primary = self._register(email='primary@test.com')
+        partner = self._register(email='partner@test.com', user='Partner', avec_for=primary)
+        page = self.client.get(self._manage_url(partner))
+        self.assertContains(page, 'name="open"')
+        self.assertNotContains(page, 'name="secret"')
+
+    def test_parent_save_keeps_answers_hidden_from_avec(self):
+        EventRegistrationForm.objects.create(event=self.event, name='open', type='text')
+        EventRegistrationForm.objects.create(event=self.event, name='secret', type='text', hide_for_avec=True)
+        primary = self._register(email='primary@test.com', preferences={'secret': 'keep'})
+        partner = self._register(
+            email='partner@test.com', user='Partner', avec_for=primary, preferences={'secret': 'keep'}
+        )
+        self.client.post(
+            self._manage_url(primary),
+            {
+                'action': 'save',
+                'user': 'Person',
+                'avec_user': 'Partner',
+                'avec_email': 'partner@test.com',
+            },
+        )
+        partner.refresh_from_db()
+        self.assertEqual(partner.preferences['secret'], 'keep')
+
+    @patch('events.signup_management.MANAGE_REQUEST_GLOBAL_LIMIT', 2)
+    def test_global_rate_limit_backstops_cookie_less_requests(self):
+        statuses = []
+        for index in range(3):
+            self.client.cookies.clear()
+            statuses.append(self._post_request(f'nobody{index}@test.com').status_code)
+        self.assertEqual(statuses[-1], 429)

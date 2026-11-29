@@ -1,19 +1,34 @@
 import logging
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
-from django.http import HttpResponseForbidden
-from django.shortcuts import redirect, render
+from django.http import Http404, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.generic import DetailView, ListView
+from django.utils.translation import gettext as _
+from django.views.generic import DetailView, FormView, ListView, View
 
 from core.utils import validate_captcha
 
-from .forms import PasscodeForm
+from .forms import EventAttendeeChangeForm, PasscodeForm, SignupManagementRequestForm
 from .models import Event
-from .registration import EventSignupError, get_public_registration_questions, register_event_signup
+from .registration import (
+    EventSignupError,
+    cancel_event_registration,
+    get_public_registration_questions,
+    register_event_signup,
+    update_event_registration,
+)
+from .signup_management import (
+    find_registration,
+    get_avec_for,
+    manage_request_is_rate_limited,
+    read_manage_token,
+    send_manage_email,
+)
 from .websocket_utils import ws_send
 
 logger = logging.getLogger('date')
@@ -228,3 +243,133 @@ class EventDetailView(DetailView):
         if self._get_resolved_template(event) == 'events/arsfest.html':
             return redirect(f"{reverse('events:detail', args=[event.slug])}#/attendee-list")
         return redirect(reverse('events:detail', args=[event.slug]))
+
+
+def _get_manageable_event(slug):
+    """The event a change or cancel page belongs to, with the signup page's gates.
+
+    Signup has to be on, a redirecting event has no page of its own, and an
+    event that required login to sign up still requires it here. A passcode is
+    not asked for again: the link in the mail is the credential, and it is
+    stronger than one shared word.
+    """
+    event = get_object_or_404(Event.objects.published(), slug=slug)
+    if not event.sign_up or event.redirect_link:
+        raise Http404
+    return event
+
+
+class EventSignupManageRequestView(FormView):
+    """Ask where to send the link that opens a signup.
+
+    The page never says whether the address is registered. A mail goes out only
+    for a real signup, and everybody else sees the same "check your inbox".
+    """
+
+    template_name = 'events/signup_manage_request.html'
+    form_class = SignupManagementRequestForm
+
+    def dispatch(self, request, *args, **kwargs):
+        self.event = _get_manageable_event(kwargs['slug'])
+        if self.event.members_only and not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['event'] = self.event
+        context['management_open'] = self.event.registration_management_is_open()
+        context['sent'] = self.request.GET.get('sent') == '1'
+        context['deadline'] = self.event.registration_management_deadline()
+        return context
+
+    def render_page(self, form, status=200):
+        return self.render_to_response(self.get_context_data(form=form), status=status)
+
+    def form_valid(self, form):
+        if not self.event.registration_management_is_open():
+            return self.render_page(form, status=410)
+        if manage_request_is_rate_limited(self.request, self.event, form.cleaned_data['email']):
+            self.rate_limited = True
+            form.add_error(None, _('För många förfrågningar just nu. Försök igen om en stund.'))
+            return self.form_invalid(form)
+        captcha_response = self.request.POST.get('cf-turnstile-response', '')
+        if not validate_captcha(captcha_response):
+            form.add_error(None, _('Verifieringen misslyckades. Försök igen.'))
+            return self.form_invalid(form)
+        attendee = find_registration(self.event, form.cleaned_data['email'])
+        if attendee is not None:
+            send_manage_email(self.request, self.event, attendee)
+        return redirect(f"{reverse('events:signup_manage_request', args=[self.event.slug])}?sent=1")
+
+    def form_invalid(self, form):
+        return self.render_page(form, status=429 if getattr(self, 'rate_limited', False) else 400)
+
+
+class EventSignupManageView(View):
+    """Show, change or cancel one signup, using the signed link from the mail."""
+
+    template_name = 'events/signup_manage.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        self.event = _get_manageable_event(kwargs['slug'])
+        if self.event.members_only and not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        payload = read_manage_token(kwargs['token'])
+        if payload is None or payload[0] != self.event.pk:
+            return self.render_invalid()
+        attendee = self.event.get_manageable_registrations().filter(pk=payload[1]).first()
+        if attendee is None or not self.event.registration_management_is_open():
+            return self.render_invalid()
+        self.attendee = attendee
+        self.avec = get_avec_for(attendee)
+        return super().dispatch(request, *args, **kwargs)
+
+    def render_invalid(self):
+        return render(self.request, 'events/signup_manage_invalid.html', {'event': self.event}, status=410)
+
+    def get(self, request, *args, **kwargs):
+        return self.render_form(EventAttendeeChangeForm(self.event, self.attendee, self.avec))
+
+    def post(self, request, *args, **kwargs):
+        if request.POST.get('action') == 'cancel':
+            return self.cancel(request)
+        return self.save(request)
+
+    def cancel(self, request):
+        if not self.event.registration_cancel_is_open():
+            messages.error(request, _('Avanmälningen är stängd.'))
+            return redirect(request.get_full_path())
+        cancel_event_registration(self.attendee)
+        messages.success(request, _('Din anmälan har tagits bort.'))
+        return redirect(self.event.get_absolute_url())
+
+    def save(self, request):
+        if not self.event.registration_change_is_open():
+            messages.error(request, _('Det går inte längre att ändra anmälan.'))
+            return redirect(request.get_full_path())
+        form = EventAttendeeChangeForm(self.event, self.attendee, self.avec, data=request.POST)
+        if not form.is_valid():
+            return self.render_form(form, status=400)
+        try:
+            updated = update_event_registration(self.event, self.attendee, form.cleaned_data, avec=self.avec)
+        except EventSignupError as exc:
+            form.add_error(exc.field, exc.message)
+            return self.render_form(form, status=400)
+        if updated is None:
+            return self.render_invalid()
+        messages.success(request, _('Din anmälan har uppdaterats.'))
+        return redirect(self.event.get_absolute_url())
+
+    def render_form(self, form, status=200):
+        context = {
+            'event': self.event,
+            'attendee': self.attendee,
+            'avec': self.avec,
+            'form': form,
+            'can_change': self.event.registration_change_is_open(),
+            'can_cancel': self.event.registration_cancel_is_open(),
+            'change_deadline': self.event.registration_change_deadline(),
+            'cancel_deadline': self.event.registration_cancel_deadline(),
+        }
+        return render(self.request, self.template_name, context, status=status)
