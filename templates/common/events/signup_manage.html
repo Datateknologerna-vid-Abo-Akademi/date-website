@@ -70,16 +70,27 @@
         {% endif %}
         <h2 class="mt-4">{% trans "Avanmäl" %}</h2>
         {% if can_cancel %}
-          <p>
-            {% blocktrans with deadline=cancel_deadline|date:"j.n.Y H:i" %}Du kan avanmäla dig till {{ deadline }}.{% endblocktrans %}
-          </p>
-          {% trans "Vill du ta bort din anmälan? Det går inte att ångra." as cancel_confirm %}
-          <form method="post"
-                onsubmit="return confirm('{{ cancel_confirm|escapejs }}');">
-            {% csrf_token %}
-            <input type="hidden" name="signup_action" value="cancel">
-            <button class="button" type="submit">{% trans "Avanmäl mig" %}</button>
-          </form>
+          {% if has_invoice %}
+            <p>{% trans "Din anmälan har fakturerats och kan därför inte tas bort här." %}</p>
+            {% if association_email %}
+              <p>
+                {% blocktrans with email=association_email %}Kontakta styrelsen via {{ email }} om du vill avanmäla dig.{% endblocktrans %}
+              </p>
+            {% else %}
+              <p>{% trans "Kontakta styrelsen om du vill avanmäla dig." %}</p>
+            {% endif %}
+          {% else %}
+            <p>
+              {% blocktrans with deadline=cancel_deadline|date:"j.n.Y H:i" %}Du kan avanmäla dig till {{ deadline }}.{% endblocktrans %}
+            </p>
+            {% trans "Vill du ta bort din anmälan? Det går inte att ångra." as cancel_confirm %}
+            <form method="post"
+                  onsubmit="return confirm('{{ cancel_confirm|escapejs }}');">
+              {% csrf_token %}
+              <input type="hidden" name="signup_action" value="cancel">
+              <button class="button" type="submit">{% trans "Avanmäl mig" %}</button>
+            </form>
+          {% endif %}
         {% else %}
           <p>{% trans "Avanmälningen är stängd." %}</p>
         {% endif %}

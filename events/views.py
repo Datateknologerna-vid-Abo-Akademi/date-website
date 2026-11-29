@@ -318,20 +318,17 @@ class EventSignupManageRequestView(FormView):
 
 
 def _signup_invoices(attendee):
-    """The billing rows that deleting this signup takes with it.
+    """The billing rows attached to this signup, if billing is installed.
 
-    Cancellation cascades into the invoice, so the log entry is the only record
-    left of a bill the participant may already have paid: the numbers it names
-    are what the board looks an invoice up by afterwards. Billing is not
+    An issued invoice is a financial record, so a signup that has one cannot be
+    cancelled from the manage page: the participant is sent to the board, which
+    cancels in admin after deciding what happens to the bill. Billing is not
     installed for every association, hence the attribute check.
     """
     related = getattr(attendee, 'eventinvoice_set', None)
     if related is None:
         return []
-    return [
-        f'{invoice.invoice_number} ({invoice.reference_number}, {invoice.amount:g} {invoice.currency})'
-        for invoice in related.all()
-    ]
+    return list(related.all())
 
 
 @method_decorator(never_cache, name='dispatch')
@@ -382,19 +379,22 @@ class EventSignupManageView(View):
         if not self.event.registration_cancel_is_open():
             messages.error(request, _('Avanmälningen är stängd.'))
             return self.redirect_to_form()
+        if _signup_invoices(self.attendee):
+            # An invoice is a financial record, so a signup that has one is not
+            # the participant's to delete: the board cancels it in admin after
+            # deciding what happens to the bill.
+            messages.error(request, _('Din anmälan har fakturerats och kan därför inte tas bort här.'))
+            return self.redirect_to_form()
         signup_pk, signup_name = self.attendee.pk, self.attendee.user
-        invoices = _signup_invoices(self.attendee)
         if cancel_event_registration(self.attendee):
             # Nothing else records a cancellation the participant made
             # themselves, and the board needs it when a place moves up the
-            # waiting list or a bill has to be corrected. The invoice numbers
-            # are the only trace left of a bill the delete cascades away.
+            # waiting list or a bill has to be corrected.
             logger.info(
-                'Signup %s (%s) for event %s was cancelled by its owner; invoices: %s',
+                'Signup %s (%s) for event %s was cancelled by its owner',
                 signup_pk,
                 signup_name,
                 self.event.slug,
-                ', '.join(invoices) or 'none',
             )
         messages.success(request, _('Din anmälan har tagits bort.'))
         return redirect(self.event.get_absolute_url())
@@ -420,6 +420,8 @@ class EventSignupManageView(View):
             'form': form,
             'can_change': self.event.registration_change_is_open(),
             'can_cancel': self.event.registration_cancel_is_open(),
+            'has_invoice': bool(_signup_invoices(self.attendee)),
+            'association_email': getattr(settings, 'CONTENT_VARIABLES', {}).get('ASSOCIATION_EMAIL', ''),
             'change_deadline': self.event.registration_change_deadline(),
             'cancel_deadline': self.event.registration_cancel_deadline(),
         }

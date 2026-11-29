@@ -132,6 +132,14 @@ new pods can overlap during rollouts.
 - **The site Ingress lives outside the chart**, in the operator repository,
   so blue-green cutover can flip the backend service names without a chart
   change (see below).
+- **The site is served through the Cloudflare proxy.** The chart sets
+  `django.trustCloudflareClientIp` (on by default), which becomes
+  `TRUST_CLOUDFLARE_CLIENT_IP` and lets app code read the visitor's address
+  from `CF-Connecting-IP` instead of the proxy in `REMOTE_ADDR`; the signup
+  link's per-address rate limit is what needs it. It is only correct while the
+  origin cannot be reached without passing through Cloudflare. Set it to
+  `false` for a deployment that is exposed directly, or a client can send the
+  header itself.
 - **TLS** is issued per site by cert-manager (Let's Encrypt, DNS-01) and
   terminated at the ingress.
 

@@ -19,6 +19,7 @@ is signed up.
 """
 
 import hashlib
+import ipaddress
 import logging
 
 from django.conf import settings
@@ -37,18 +38,39 @@ MANAGE_TOKEN_SALT = 'events.signup-management'  # noqa: S105 (signing salt, not 
 
 # The request page is the only public place that causes a mail, so it is the
 # only one a stranger can use to fill an inbox. The limits are per event, per
-# address and per session. There is no per-IP limit because the site sits behind
-# a proxy, where the request's address is the proxy's and a tight shared cap
-# would throttle the whole association.
+# visitor address (when the deployment trusts Cloudflare's header), per email
+# address and per session. REMOTE_ADDR is the proxy, so it is only usable as the
+# visitor's address when Cloudflare's header says so; see client_ip().
 MANAGE_REQUEST_WINDOW_SECONDS = 60 * 60
 MANAGE_REQUEST_EVENT_LIMIT = 150
+MANAGE_REQUEST_IP_LIMIT = 5
 MANAGE_REQUEST_EMAIL_LIMIT = 3
 MANAGE_REQUEST_SESSION_LIMIT = 5
 # A client that drops its cookies gets a fresh session counter every time, so
-# the event ceiling backs the per-session one up. It is per event rather than
-# site-wide so a run against one event cannot lock the page for every other
-# event, and it is high enough that ordinary use never reaches it.
+# the per-address and event ceilings back it up. The event ceiling is per event
+# rather than site-wide so a run against one event cannot lock the page for
+# every other event, and it is high enough that ordinary use never reaches it.
 MANAGE_RATE_LIMIT_PREFIX = 'event-signup-management'
+
+
+def client_ip(request):
+    """The visitor's own address, when this deployment vouches for it.
+
+    The sites sit behind the Cloudflare proxy, so `REMOTE_ADDR` is the proxy and
+    a cap keyed on it would throttle the whole association. Cloudflare
+    overwrites `CF-Connecting-IP` with the address it saw, which makes it the
+    visitor's address rather than the client's claim, but only while nothing can
+    reach the origin without passing through Cloudflare. The deployment states
+    that with `TRUST_CLOUDFLARE_CLIENT_IP`, and until it does there is no
+    address worth counting.
+    """
+    if not getattr(settings, 'TRUST_CLOUDFLARE_CLIENT_IP', False):
+        return None
+    value = request.headers.get('CF-Connecting-IP', '').strip()
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        return None
 
 
 def normalised_email(email):
@@ -168,16 +190,20 @@ def _hit_rate_limit(scope, value, limit):
 
 
 def manage_request_is_rate_limited(request, event, email):
-    """Count one verified submission against the event, its address and its session.
+    """Count one verified submission against the event, address and session.
 
     Every counter is spent only after Turnstile has accepted the submission, so
     a script cannot lock the page for everybody by sending junk: a failed
     verification costs a siteverify call and nothing else. The event ceiling is
     the backstop for clients that drop their cookies, and it is keyed per event
-    so one event's traffic cannot close another's page.
+    so one event's traffic cannot close another's page. The visitor's own
+    address is counted when the deployment trusts Cloudflare's header; without
+    that, only the address, the session and the event ceiling remain.
     """
     if _hit_rate_limit('event', str(event.pk), MANAGE_REQUEST_EVENT_LIMIT):
         return True
+    ip = client_ip(request)
+    ip_limited = bool(ip) and _hit_rate_limit('ip', ip, MANAGE_REQUEST_IP_LIMIT)
     email_limited = _hit_rate_limit('email', f'{event.pk}:{normalised_email(email)}', MANAGE_REQUEST_EMAIL_LIMIT)
     session_key = request.session.session_key
     if session_key:
@@ -188,7 +214,7 @@ def manage_request_is_rate_limited(request, event, email):
         # reaches this, so a junk request cannot create a session row.
         request.session['event_signup_manage'] = True
         session_limited = False
-    return email_limited or session_limited
+    return ip_limited or email_limited or session_limited
 
 
 def get_avec_for(attendee):

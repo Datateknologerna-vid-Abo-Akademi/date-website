@@ -4334,6 +4334,15 @@ msgstr "Anna sähköpostiosoite, jolla ilmoittauduit. Lähetämme linkin, jolla 
 msgid "Avanmäl"
 msgstr "Peruuta ilmoittautuminen"
 
+msgid "Din anmälan har fakturerats och kan därför inte tas bort här."
+msgstr "Ilmoittautumisesi on laskutettu, joten sitä ei voi poistaa täältä."
+
+msgid "Kontakta styrelsen via %(email)s om du vill avanmäla dig."
+msgstr "Ota yhteyttä hallitukseen osoitteessa %(email)s, jos haluat peruuttaa ilmoittautumisesi."
+
+msgid "Kontakta styrelsen om du vill avanmäla dig."
+msgstr "Ota yhteyttä hallitukseen, jos haluat peruuttaa ilmoittautumisesi."
+
 msgid "Avanmäl mig"
 msgstr "Peruuta ilmoittautumiseni"
 

@@ -19,6 +19,7 @@ data:
   {{- end }}
   USE_X_FORWARDED_HOST: {{ .Values.django.useXForwardedHost | quote }}
   TRUST_X_FORWARDED_PROTO: {{ .Values.django.trustXForwardedProto | quote }}
+  TRUST_CLOUDFLARE_CLIENT_IP: {{ .Values.django.trustCloudflareClientIp | quote }}
   EXTRA_STAFF_GROUPS: {{ .Values.django.extraStaffGroups | toJson | quote }}
   ALUMNI_SETTINGS: {{ .Values.django.alumniSettings | quote }}
   DB_DATABASE: {{ .Values.database.name | quote }}

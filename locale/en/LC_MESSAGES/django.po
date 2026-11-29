@@ -4294,6 +4294,15 @@ msgstr "Enter the email address you signed up with. We will send a link you can 
 msgid "Avanmäl"
 msgstr "Cancel signup"
 
+msgid "Din anmälan har fakturerats och kan därför inte tas bort här."
+msgstr "Your signup has been invoiced and can therefore not be removed here."
+
+msgid "Kontakta styrelsen via %(email)s om du vill avanmäla dig."
+msgstr "Contact the board at %(email)s if you want to cancel your signup."
+
+msgid "Kontakta styrelsen om du vill avanmäla dig."
+msgstr "Contact the board if you want to cancel your signup."
+
 msgid "Avanmäl mig"
 msgstr "Cancel my signup"
 

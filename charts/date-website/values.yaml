@@ -45,6 +45,11 @@ django:
   webauthnAllowedOrigins: []
   useXForwardedHost: true
   trustXForwardedProto: true
+  # Trust CF-Connecting-IP as the visitor's address, which is what lets a
+  # per-address rate limit see past the Cloudflare proxy. Only correct while
+  # the origin cannot be reached without passing through Cloudflare; set it
+  # to false for a deployment that is exposed directly.
+  trustCloudflareClientIp: true
   extraStaffGroups: []
   alumniSettings: '{}'
   alumniSettingsSecretName: ''

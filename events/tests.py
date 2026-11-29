@@ -4849,6 +4849,49 @@ class EventSignupManagementTests(TestCase):
         self.assertEqual(statuses[-1], 429)
         self.assertEqual(mock_task.call_count, 2)
 
+    @override_settings(TRUST_CLOUDFLARE_CLIENT_IP=True)
+    @patch('events.tasks.send_signup_management_email.delay')
+    def test_trusted_client_address_is_rate_limited(self, _mock_task):
+        # Behind Cloudflare, REMOTE_ADDR is the proxy, so the per-visitor cap
+        # only means anything once the deployment trusts CF-Connecting-IP.
+        with patch('events.signup_management.MANAGE_REQUEST_IP_LIMIT', 1):
+            first = self.client.post(
+                self._request_url(), {'email': 'one@test.com'}, headers={'cf-connecting-ip': '203.0.113.7'}
+            )
+            self.client.cookies.clear()
+            second = self.client.post(
+                self._request_url(), {'email': 'two@test.com'}, headers={'cf-connecting-ip': '203.0.113.7'}
+            )
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(second.status_code, 429)
+
+    @patch('events.tasks.send_signup_management_email.delay')
+    def test_client_address_is_ignored_when_the_deployment_does_not_trust_it(self, _mock_task):
+        with patch('events.signup_management.MANAGE_REQUEST_IP_LIMIT', 1):
+            statuses = [
+                self.client.post(
+                    self._request_url(),
+                    {'email': f'person{index}@test.com'},
+                    headers={'cf-connecting-ip': '203.0.113.7'},
+                ).status_code
+                for index in range(2)
+            ]
+        self.assertEqual(statuses, [302, 302])
+
+    @override_settings(TRUST_CLOUDFLARE_CLIENT_IP=True)
+    @patch('events.tasks.send_signup_management_email.delay')
+    def test_malformed_client_address_is_ignored(self, _mock_task):
+        with patch('events.signup_management.MANAGE_REQUEST_IP_LIMIT', 1):
+            statuses = [
+                self.client.post(
+                    self._request_url(),
+                    {'email': f'person{index}@test.com'},
+                    headers={'cf-connecting-ip': 'not-an-address'},
+                ).status_code
+                for index in range(2)
+            ]
+        self.assertEqual(statuses, [302, 302])
+
     def test_partner_may_leave_a_required_question_unanswered(self):
         # The signup form never required an answer from the partner, so a
         # required question the partner skipped must not block the primary from
@@ -4961,11 +5004,8 @@ class EventSignupManagementTests(TestCase):
             self.client.post(self._manage_url(attendee), {'signup_action': 'cancel'})
         self.assertTrue(any('cancelled by its owner' in line for line in logs.output))
 
-    def test_a_cancellation_logs_the_invoice_it_removes(self):
-        # The delete cascades into the invoice, so the log line is the only
-        # record left of the numbers the board looks a paid bill up by.
-        attendee = self._register()
-        EventInvoice.objects.create(
+    def _invoice(self, attendee):
+        return EventInvoice.objects.create(
             participant=attendee,
             invoice_number=4242,
             reference_number='1234567',
@@ -4975,9 +5015,41 @@ class EventSignupManagementTests(TestCase):
             currency='EUR',
         )
 
-        with self.assertLogs('date', 'INFO') as logs:
-            response = self.client.post(self._manage_url(attendee), {'signup_action': 'cancel'})
+    def test_cancel_is_refused_when_the_signup_has_an_invoice(self):
+        # An invoice is a financial record, so a signup that has one is the
+        # board's to cancel in admin, not something the participant deletes
+        # together with the bill.
+        attendee = self._register()
+        invoice = self._invoice(attendee)
+        url = self._manage_url(attendee)
 
-        self.assertRedirects(response, reverse('events:detail', args=[self.event.slug]))
-        self.assertTrue(any('1234567' in line and '25 EUR' in line for line in logs.output))
-        self.assertFalse(EventInvoice.objects.filter(participant_id=attendee.pk).exists())
+        response = self.client.post(url, {'signup_action': 'cancel'}, follow=True)
+
+        self.assertRedirects(response, url)
+        self.assertTrue(EventAttendees.objects.filter(pk=attendee.pk).exists())
+        self.assertTrue(EventInvoice.objects.filter(pk=invoice.pk).exists())
+        self.assertContains(response, gettext('Din anmälan har fakturerats och kan därför inte tas bort här.'))
+        association_email = settings.CONTENT_VARIABLES.get('ASSOCIATION_EMAIL', '')
+        self.assertContains(
+            response,
+            gettext('Kontakta styrelsen via %(email)s om du vill avanmäla dig.') % {'email': association_email},
+        )
+
+    def test_invoice_note_falls_back_to_no_board_address(self):
+        attendee = self._register()
+        self._invoice(attendee)
+
+        with self.settings(CONTENT_VARIABLES={**settings.CONTENT_VARIABLES, 'ASSOCIATION_EMAIL': ''}):
+            page = self.client.get(self._manage_url(attendee))
+
+        self.assertContains(page, gettext('Kontakta styrelsen om du vill avanmäla dig.'))
+
+    def test_manage_page_hides_the_cancel_form_when_the_signup_has_an_invoice(self):
+        attendee = self._register()
+        self._invoice(attendee)
+
+        page = self.client.get(self._manage_url(attendee))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, gettext('Din anmälan har fakturerats och kan därför inte tas bort här.'))
+        self.assertNotContains(page, 'value="cancel"')

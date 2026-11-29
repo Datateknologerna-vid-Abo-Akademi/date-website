@@ -4266,6 +4266,15 @@ msgstr "Ange e-postadressen som du anmälde dig med. Vi skickar en länk som du 
 msgid "Avanmäl"
 msgstr "Avanmäl"
 
+msgid "Din anmälan har fakturerats och kan därför inte tas bort här."
+msgstr "Din anmälan har fakturerats och kan därför inte tas bort här."
+
+msgid "Kontakta styrelsen via %(email)s om du vill avanmäla dig."
+msgstr "Kontakta styrelsen via %(email)s om du vill avanmäla dig."
+
+msgid "Kontakta styrelsen om du vill avanmäla dig."
+msgstr "Kontakta styrelsen om du vill avanmäla dig."
+
 msgid "Avanmäl mig"
 msgstr "Avanmäl mig"
 

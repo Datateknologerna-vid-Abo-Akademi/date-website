@@ -163,21 +163,27 @@
   primary cannot leave a partner row behind that would be treated as a primary
   everywhere else, and `EventAttendeesInlineFormSet._should_delete_form()` also
   marks the partner for deletion in the same submission so the cascade cannot
-  remove a row the formset is still about to save. Cancellation deletes the
-  `EventAttendees` row, so anything that cascades from it goes with it: the
-  `date` log line names the `EventInvoice` numbers, references and amounts,
-  because that is the only record left of a bill the participant may already
-  have paid. Nothing notifies the next reserve on the waiting list.
+  remove a row the formset is still about to save. Cancellation is refused when
+  the signup has an `EventInvoice`, because deleting the row cascades into the
+  bill: the page explains it and names the board's address, and the board
+  cancels in admin after deciding what happens to the invoice. A cancellation
+  that goes through deletes the `EventAttendees` row, so anything else that
+  cascades from it goes with it, and the `date` log records it because nothing
+  else does. Nothing notifies the next reserve on the waiting list.
 - The request form is the only public surface that causes mail. Every counter is
   spent only after Turnstile has accepted the submission, so a failed
   verification cannot use up a real participant's budget or close the page for
   everyone. It is rate limited in the cache by hashed event id (150 per hour, a
-  ceiling for clients that drop their cookies), by hashed event and address (3
-  per hour) and by session (5 per hour). The ceiling is per event so one event's
-  traffic cannot close another event's page. There is no per-IP limit: the site
-  sits behind a proxy, so `REMOTE_ADDR` is the proxy and a tight shared cap
-  would throttle the whole association. Turnstile is validated on every
-  submission when `TURNSTILE_SECRET_KEY` is set, independent of the event's
+  ceiling for clients that drop their cookies), by the visitor's own address
+  (5 per hour, only when the deployment trusts `CF-Connecting-IP`, because
+  `REMOTE_ADDR` behind Cloudflare is the proxy), by hashed event and address
+  (3 per hour) and by session (5 per hour). The ceiling is per event so one
+  event's traffic cannot close another event's page. `client_ip()` returns no
+  address unless `TRUST_CLOUDFLARE_CLIENT_IP` is on, which is the deployment
+  saying that nothing reaches the origin without passing through Cloudflare and
+  the chart sets by default; without it there is no visitor address to count.
+  Turnstile is validated on every submission when `TURNSTILE_SECRET_KEY` is
+  set, independent of the event's
   `captcha` flag, because this form sits outside the signup form. With no
   secret configured there is no verification to separate junk from a
   participant, so the event ceiling is the only thing bounding a script and one
