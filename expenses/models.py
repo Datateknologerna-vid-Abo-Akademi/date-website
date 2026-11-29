@@ -13,6 +13,8 @@ from django.utils.translation import gettext_lazy as _
 from PIL import Image
 from schwifty import IBAN
 
+from .pdf_state import render_state, state_digest
+
 # One receipt may be at most this large. The form caps the total below the
 # per-file limit too; the admin inline is read-only, so the form is the only
 # upload path.
@@ -166,6 +168,10 @@ class ExpenseClaim(models.Model):
 
     pdf = models.FileField(_("PDF"), upload_to=pdf_upload_to, blank=True)
     pdf_generated_at = models.DateTimeField(_("PDF genererad"), null=True, blank=True)
+    # The fingerprint of the claim values the stored PDF was drawn from. The file
+    # is offered for download only while it matches the claim, so a signing or an
+    # edit cannot leave an outdated document looking current.
+    pdf_source_state = models.CharField(_("PDF underlag"), max_length=64, blank=True, editable=False)
 
     class Meta:
         ordering = ["-submitted_at"]
@@ -216,6 +222,17 @@ class ExpenseClaim(models.Model):
     @property
     def is_reviewed(self):
         return self.status != self.STATUS_PENDING
+
+    @property
+    def pdf_is_current(self):
+        """Whether the stored PDF still matches the values it was drawn from.
+
+        A signing, a re-signing or an edit changes the claim after the document
+        was built. Until the worker stores a new one, the old file is not offered
+        for download: a signed claim must never hand out a PDF with a blank
+        signature line.
+        """
+        return bool(self.pdf) and self.pdf_source_state == state_digest(render_state(self))
 
     @property
     def pdf_filename(self):

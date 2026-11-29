@@ -4126,6 +4126,12 @@ msgstr "Kuittia ei ole olemassa."
 msgid "PDF:en har inte genererats än."
 msgstr "PDF:ää ei ole vielä luotu."
 
+msgid "PDF:en är inte uppdaterad än."
+msgstr "PDF ei ole vielä ajan tasalla."
+
+msgid "Ett beslut kräver beslutsdatum och beslutsfattare."
+msgstr "Päätös vaatii päätöspäivän ja päättäjän."
+
 msgid "Kvitto"
 msgstr "Kuitti"
 

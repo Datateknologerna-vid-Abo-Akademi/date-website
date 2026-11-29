@@ -4086,6 +4086,12 @@ msgstr "The receipt does not exist."
 msgid "PDF:en har inte genererats än."
 msgstr "The PDF has not been generated yet."
 
+msgid "PDF:en är inte uppdaterad än."
+msgstr "The PDF is not up to date yet."
+
+msgid "Ett beslut kräver beslutsdatum och beslutsfattare."
+msgstr "A decision needs a decision date and a decider."
+
 msgid "Kvitto"
 msgstr "Receipt"
 

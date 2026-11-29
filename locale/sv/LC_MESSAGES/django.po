@@ -4058,6 +4058,12 @@ msgstr "Kvittot finns inte."
 msgid "PDF:en har inte genererats än."
 msgstr "PDF:en har inte genererats än."
 
+msgid "PDF:en är inte uppdaterad än."
+msgstr "PDF:en är inte uppdaterad än."
+
+msgid "Ett beslut kräver beslutsdatum och beslutsfattare."
+msgstr "Ett beslut kräver beslutsdatum och beslutsfattare."
+
 msgid "Kvitto"
 msgstr "Kvitto"
 

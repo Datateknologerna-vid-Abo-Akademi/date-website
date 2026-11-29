@@ -26,7 +26,7 @@ The signature image is uploaded once, and again only when the money responsible 
 3. Attach **Signaturbild**: PNG, JPEG or WebP, at most 2 MB. The image is placed on the **Skattmästarens underskrift** line of the PDF, so a PNG with a transparent background looks best.
 4. Tick **Aktiv** and save.
 
-Only one signature can be active at a time, so ticking **Aktiv** on the new one deactivates the old one in the same save. The old rows stay: a claim that was signed with last year's signature still shows that signature if its PDF is rebuilt later. A signature that a claim was signed with cannot be deleted, only deactivated.
+Only one signature can be active at a time, so ticking **Aktiv** on the new one deactivates the old one in the same save. The old rows stay: a claim that was signed with last year's signature still shows that signature if its PDF is rebuilt later. A signature that a claim was signed with cannot be deleted or re-uploaded, only deactivated: its image is part of the claims it signed. When the picture itself has to change, add a new signature row, activate it, remove the signing from the affected claims and sign them again.
 
 ### Approve, then sign
 
@@ -35,13 +35,13 @@ The two decision actions work on the checkboxes in the list. They only touch cla
 - **Godkänn valda utlägg** marks the selected claims **Godkänd** and records you as the reviewer with today's date.
 - **Neka valda utlägg** does the same with **Nekad**.
 
-Both only write the decision; they send nothing to the member and do not pay anything. The PDF is rebuilt after the decision, so its **Beslutsdatum** is filled in before the signing. Tell the member yourself if the claim is rejected, and pay approved claims the way the member asked (cash or bank transfer to the stored IBAN).
+Both only write the decision; they send nothing to the member and do not pay anything. The PDF is rebuilt after the decision, so its **Beslutsdatum** is filled in before the signing. A decision can also be set in the change form, but then both **Behandlad** (the date) and **Behandlad av** (the decider) are required, for the same reason. Tell the member yourself if the claim is rejected, and pay approved claims the way the member asked (cash or bank transfer to the stored IBAN).
 
 Signing is the treasurer's own confirmation on top of the board's decision, so it is a separate step and it only works on a claim that is **Godkänd**:
 
 1. Select the approved claims in the list.
 2. Choose **Stämpla skattmästarens signatur**.
-3. The claim is recorded as signed with the active signature, today's date and you as the signer, and the PDF is rebuilt in the background.
+3. The claim is recorded as signed with the active signature, today's date and you as the signer, and the PDF is rebuilt in the background. The download stays closed until that rebuild has run: a stored file from before the signing does not show the signature, so the claim page says the PDF is not up to date instead of offering the download.
 
 The generated PDF is a filled copy of the association's printed reimbursement form, so a signed claim files the same way as a hand-filled one:
 
@@ -51,11 +51,11 @@ The generated PDF is a filled copy of the association's printed reimbursement fo
 - **Skattmästarens underskrift** carries the uploaded signature, and **Datum** the day it was signed,
 - the image receipts follow in upload order, as many per page as fit, and a digital receipt attached as a PDF is appended with its own pages, unchanged.
 
-No PDF tool is involved, and the claim can be downloaded as soon as the rebuild has run. The **Signerad** column shows which claims are signed; the claim page shows the exact signature, the signer and the date.
+No PDF tool is involved, and the claim can be downloaded as soon as the rebuild has run. A signing, a removed signing or a corrected claim always leaves the previous file behind the record for a moment, and the page and the admin say so instead of offering a document that no longer matches. The **Signerad** column shows which claims are signed; the claim page shows the exact signature, the signer and the date.
 
 A claim that already has a signature is skipped, so running the action twice cannot restamp it. **Ta bort signaturen** removes a signing and rebuilds the PDF without it, for example when the wrong signature image was active; the claim can then be edited and signed again. A signed claim is read-only: the recipient, description, amount, payment method, account number and decision are locked while the signature is there, so a rebuilt PDF cannot put the treasurer's signature under values the treasurer never saw.
 
-**Generera PDF på nytt** queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and a build that finishes after the claim changed leaves the file to the build for the newer values, so the stored PDF always matches the claim. The page says so if a task could not be queued.
+**Generera PDF på nytt** queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and a build that finishes after the claim changed leaves the file to the build for the newer values, so a downloaded PDF always matches the claim. If the signature image itself cannot be read, the rebuild fails on purpose instead of producing a claim with a blank signature line: upload or activate a working signature, remove the signing from the affected claims and sign them again. The page says so if a task could not be queued.
 
 Download the PDF and keep it with the accounting material. **Skattmästarens signeringsdatum** is written by the signing action; it is not edited by hand.
 
@@ -64,5 +64,5 @@ Download the PDF and keep it with the accounting material. **Skattmästarens sig
 - A claim can only be created from the website, not from the admin. There is no add button, because a claim belongs to the member who submitted it.
 - Receipts are read-only in the admin. A wrong or missing receipt means asking the member to submit a new claim.
 - Deleting a member also deletes their claims and the stored receipt and PDF files. Export a signed PDF first if the financial record has to survive.
-- The signature image needs `expenses.view_expensesignature` and the generated PDF needs `expenses.view_expenseclaim`; a member never sees either one. On DaTe the staff groups also cover the photographer and the vote counters, so being in one of them is not enough by itself: grant the permissions to the group that handles the claims.
+- The signature image needs `expenses.view_expensesignature` or `expenses.change_expensesignature`, and the generated PDF needs `expenses.view_expenseclaim` or `expenses.change_expenseclaim`; a member never sees either one. On DaTe the staff groups also cover the photographer and the vote counters, so being in one of them is not enough by itself: grant the permissions to the group that handles the claims.
 - The PDF is Swedish and fixed in layout, a filled copy of the association's own form; the rest of the site can be viewed in English while the paper form stays the one the treasurer files.

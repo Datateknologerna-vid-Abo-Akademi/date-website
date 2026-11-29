@@ -85,8 +85,10 @@
         </dl>
         {% if can_review %}
           <div class="mt-3">
-            {% if claim.pdf %}
+            {% if claim.pdf_is_current %}
               <a href="{% url 'expenses:pdf' claim.pk %}" class="btn btn-primary">{% translate "Ladda ned PDF" %}</a>
+            {% elif claim.pdf %}
+              <span class="text-muted fst-italic">{% translate "PDF:en är inte uppdaterad än." %}</span>
             {% else %}
               <span class="text-muted fst-italic">{% translate "PDF:en har inte genererats än." %}</span>
             {% endif %}

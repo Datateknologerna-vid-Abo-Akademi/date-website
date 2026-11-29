@@ -94,35 +94,16 @@ def _pdf_text() -> dict:
     return {**PDF_TEXT, **getattr(settings, "EXPENSES_PDF_TEXT", {})}
 
 
-# The values the document is drawn from. A build that finishes after the claim
-# changed (stamping a signature right after removing one) is stale, so the state
-# is compared again before its document replaces the stored one.
-RENDERED_FIELDS = (
-    "recipient_name",
-    "description",
-    "amount",
-    "payment_method",
-    "bank_account",
-    "status",
-    "reviewed_at",
-    "signature_id",
-    "signed_by_id",
-    "treasurer_signature_date",
-)
-
 # Phones store a photo sideways plus the EXIF tag that says which way is up.
 # reportlab draws the pixels as stored, so the tag has to be applied first.
 EXIF_ORIENTATION_TAG = 0x0112
-
-
-def _render_state(expense) -> dict:
-    return {field: getattr(expense, field) for field in RENDERED_FIELDS}
 
 
 @shared_task
 def generate_expense_pdf(expense_id: int) -> None:
     """Render the claim and its receipts into the form the treasurer signs."""
     from .models import ExpenseClaim
+    from .pdf_state import render_state
 
     try:
         expense = ExpenseClaim.objects.prefetch_related("receipts").select_related("signature").get(pk=expense_id)
@@ -130,9 +111,16 @@ def generate_expense_pdf(expense_id: int) -> None:
         logger.warning("Expense claim %s disappeared before its PDF was generated", expense_id)
         return
 
-    state = _render_state(expense)
+    state = render_state(expense)
     document = _build_document(expense)
     _store_pdf(expense, state, document)
+
+
+def _delete_quietly(storage, name: str, claim_id: int, moment: str) -> None:
+    try:
+        storage.delete(name)
+    except Exception:
+        logger.exception("Could not delete the %s PDF for expense claim %s", moment, claim_id)
 
 
 def _store_pdf(expense, state: dict, document: bytes) -> bool:
@@ -140,35 +128,48 @@ def _store_pdf(expense, state: dict, document: bytes) -> bool:
 
     Two builds for one claim can overlap, and the one that finishes last is not
     necessarily the one that rendered the current record. Writing the stale
-    document would leave a signed claim with the unsigned PDF, so the row is
-    updated only when its values still match the ones the build read. A build
-    that loses that race discards its file and leaves the stored PDF to the build
-    queued for the newer state.
+    document would leave a signed claim with the unsigned PDF, so the pointer is
+    replaced inside a short row lock only when the values are still the ones the
+    build read. The lock covers the swap, not the rendering, and a build that
+    loses the race discards its file so it cannot orphan on the private storage.
     """
+    from django.db import transaction
+
     from .models import ExpenseClaim, pdf_upload_to
+    from .pdf_state import render_state, state_digest
 
     storage = expense.pdf.storage
-    previous_name = expense.pdf.name if expense.pdf else ""
     name = storage.save(pdf_upload_to(expense, f"kostnadsersattning-{expense.pk}.pdf"), ContentFile(document))
-    updated = ExpenseClaim.objects.filter(pk=expense.pk, **state).update(
-        pdf=name,
-        pdf_generated_at=timezone.now(),
-    )
-    if not updated:
-        logger.warning(
-            "Expense claim %s changed while its PDF was built; the build for the newer state keeps the file",
-            expense.pk,
-        )
-        try:
-            storage.delete(name)
-        except Exception:
-            logger.exception("Could not delete the stale PDF for expense claim %s", expense.pk)
+    stale = False
+    previous_name = ""
+    try:
+        with transaction.atomic():
+            current = ExpenseClaim.objects.select_for_update().filter(pk=expense.pk).first()
+            if current is None:
+                logger.warning("Expense claim %s disappeared before its PDF was stored", expense.pk)
+                stale = True
+            elif render_state(current) != state:
+                logger.warning(
+                    "Expense claim %s changed while its PDF was built; the build for the newer state keeps the file",
+                    expense.pk,
+                )
+                stale = True
+            else:
+                previous_name = (current.pdf.name or "") if current.pdf else ""
+                current.pdf = name
+                current.pdf_generated_at = timezone.now()
+                current.pdf_source_state = state_digest(state)
+                current.save(update_fields=["pdf", "pdf_generated_at", "pdf_source_state"])
+    except Exception:
+        # The row update failed after the upload: do not leave the new object
+        # behind, the claim still points at the previous PDF.
+        _delete_quietly(storage, name, expense.pk, "uncommitted")
+        raise
+    if stale:
+        _delete_quietly(storage, name, expense.pk, "stale")
         return False
     if previous_name and previous_name != name:
-        try:
-            storage.delete(previous_name)
-        except Exception:
-            logger.exception("Could not delete the previous PDF for expense claim %s", expense.pk)
+        _delete_quietly(storage, previous_name, expense.pk, "previous")
     return True
 
 
@@ -223,12 +224,32 @@ def _wrap(canvas_, text, font: str, size: int, max_width: float) -> list[str]:
     return lines or [""]
 
 
-def _ensure_space(canvas_, y: float, needed: float) -> float:
-    """Start a new page when a row would otherwise fall into the bottom margin."""
+def _ensure_space(canvas_, y: float, needed: float, font: str | None = None, size: int | None = None) -> float:
+    """Start a new page when a row would otherwise fall into the bottom margin.
+
+    A new page starts with reportlab's default font again, so a caller that keeps
+    drawing in a specific font passes it to be restored.
+    """
     if y - needed < MARGIN:
         canvas_.showPage()
+        if font is not None and size is not None:
+            canvas_.setFont(font, size)
         return PAGE_HEIGHT - MARGIN
     return y
+
+
+def _draw_label(canvas_, x: float, y: float, label: str, limit: float) -> int:
+    """Draw a bold row label, shrinking it so it stays left of ``limit``.
+
+    The labels belong to the association's form and are replaceable through
+    ``EXPENSES_PDF_TEXT``, so a longer wording must not push the value column or
+    the rule it introduces off the page.
+    """
+    label = _sanitize(label)
+    size = _fit_size(canvas_, label, BOLD_FONT, BODY_SIZE, 8, max(1.0, limit - x))
+    canvas_.setFont(BOLD_FONT, size)
+    canvas_.drawString(x, y, label)
+    return size
 
 
 def _fit_size(canvas_, text, font: str, start: int, minimum: int, max_width: float) -> int:
@@ -335,23 +356,21 @@ def _draw_claim_details(canvas_, expense) -> float:
 
 
 def _draw_field(canvas_, y: float, label: str, text) -> float:
-    canvas_.setFont(BOLD_FONT, BODY_SIZE)
-    canvas_.drawString(LABEL_X, y, _sanitize(label))
+    _draw_label(canvas_, LABEL_X, y, label, VALUE_X - 4)
     lines = _wrap(canvas_, text, BODY_FONT, BODY_SIZE, VALUE_WIDTH)
     canvas_.setFont(BODY_FONT, BODY_SIZE)
     for index, line in enumerate(lines):
         if index:
             # A long value continues on the next page without repeating the
             # label; the form's other rows follow when the value ends.
-            y = _ensure_space(canvas_, y, 0)
+            y = _ensure_space(canvas_, y, 0, BODY_FONT, BODY_SIZE)
         canvas_.drawString(VALUE_X, y, line)
         y -= LINE_GAP
     return y - (ROW_PITCH - LINE_GAP)
 
 
 def _draw_sum_field(canvas_, y: float, amount, label: str) -> float:
-    canvas_.setFont(BOLD_FONT, BODY_SIZE)
-    canvas_.drawString(LABEL_X, y, _sanitize(label))
+    _draw_label(canvas_, LABEL_X, y, label, VALUE_X - 4)
     # The form is Finnish and Swedish, where the decimal separator is a comma,
     # not the dot a Decimal prints by default.
     amount_text = _sanitize(f"{amount:.2f}".replace(".", ","))
@@ -370,8 +389,7 @@ def _draw_payment_field(canvas_, y: float, expense, text: dict) -> float:
     bank_lines = _wrap(canvas_, bank, BODY_FONT, BODY_SIZE, PAGE_WIDTH - MARGIN - CHECKBOX_TEXT_X)
     # The two payment rows belong together, so both move to a new page at once.
     y = _ensure_space(canvas_, y, CHECKBOX_GAP + (len(bank_lines) - 1) * LINE_GAP)
-    canvas_.setFont(BOLD_FONT, BODY_SIZE)
-    canvas_.drawString(LABEL_X, y, _sanitize(text["payment"]))
+    _draw_label(canvas_, LABEL_X, y, text["payment"], VALUE_X - 4)
     is_bank = expense.payment_method == expense.PAYMENT_BANK
     _draw_checkbox(canvas_, y - CHECKBOX_DROP, checked=not is_bank)
     _draw_checkbox(canvas_, y - CHECKBOX_DROP - CHECKBOX_GAP, checked=is_bank)
@@ -400,9 +418,8 @@ def _draw_decision_and_signature(canvas_, y: float, expense) -> float:
 
     y -= SIGNATURE_GAP
     label = _sanitize(text["signature"])
-    canvas_.setFont(BOLD_FONT, BODY_SIZE)
-    canvas_.drawString(MARGIN, y, label)
-    rule_x = MARGIN + stringWidth(label, BOLD_FONT, BODY_SIZE) + RULE_GAP
+    size = _draw_label(canvas_, MARGIN, y, label, SIGNATURE_RULE_END - RULE_GAP)
+    rule_x = MARGIN + stringWidth(label, BOLD_FONT, size) + RULE_GAP
     canvas_.line(rule_x, y - RULE_DROP, SIGNATURE_RULE_END, y - RULE_DROP)
     _draw_claim_signature(canvas_, expense, rule_x, y)
 
@@ -414,9 +431,8 @@ def _draw_decision_and_signature(canvas_, y: float, expense) -> float:
 def _draw_dated_rule(canvas_, y: float, label: str, value) -> None:
     """A bold label, the rule after it and the date written on the rule."""
     label = _sanitize(label)
-    canvas_.setFont(BOLD_FONT, BODY_SIZE)
-    canvas_.drawString(MARGIN, y, label)
-    rule_x = MARGIN + stringWidth(label, BOLD_FONT, BODY_SIZE) + RULE_GAP
+    size = _draw_label(canvas_, MARGIN, y, label, PAGE_WIDTH - MARGIN - DATE_RULE_LENGTH - RULE_GAP)
+    rule_x = MARGIN + stringWidth(label, BOLD_FONT, size) + RULE_GAP
     canvas_.line(rule_x, y - RULE_DROP, rule_x + DATE_RULE_LENGTH, y - RULE_DROP)
     if value:
         canvas_.setFont(BODY_FONT, BODY_SIZE)
@@ -447,15 +463,26 @@ def _draw_claim_signature(canvas_, expense, x: float, y: float) -> None:
         )
     except Exception:
         logger.exception("Could not embed signature %s on expense claim %s", signature.pk, expense.pk)
+        # A PDF that says the claim is signed has to carry the signature. Fail the
+        # build instead of storing a document with a blank signature line; the
+        # download stays closed until a rebuild can draw the signature.
+        raise
 
 
 def _receipt_image(data: bytes) -> Image.Image:
-    """Open a receipt picture and turn it upright as its EXIF orientation says."""
+    """Open a receipt picture, turn it upright and decode it.
+
+    Decoding here matters: Pillow's verify() accepts some truncated files that
+    only fail when the pixels are read, and that read used to happen inside
+    drawImage() after the caller's fallback had already been left. A bad receipt
+    now costs a stand-in page instead of the whole document.
+    """
     picture: Image.Image = Image.open(io.BytesIO(data))
     if picture.getexif().get(EXIF_ORIENTATION_TAG, 1) != 1:
         # Without this a portrait phone photo is drawn on its side, because the
         # orientation lives in the tag and the PDF viewer does not apply it.
         picture = ImageOps.exif_transpose(picture)
+    picture.load()
     return picture
 
 

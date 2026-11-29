@@ -22,7 +22,9 @@ CLAIMS_PER_PAGE = 50
 # include the photographer and the vote counters, who should not be able to read
 # a member's bank account, receipts or the treasurer's signature.
 VIEW_CLAIM_PERMISSION = "expenses.view_expenseclaim"
+CHANGE_CLAIM_PERMISSION = "expenses.change_expenseclaim"
 VIEW_SIGNATURE_PERMISSION = "expenses.view_expensesignature"
+CHANGE_SIGNATURE_PERMISSION = "expenses.change_expensesignature"
 
 
 def _claim_queryset():
@@ -30,7 +32,14 @@ def _claim_queryset():
 
 
 def _can_review(user):
-    return user.has_perm(VIEW_CLAIM_PERMISSION)
+    # The admin and the sidebar treat the change permission as read access too
+    # (core.admin_ui), so the site follows the same rule. Otherwise the admin
+    # renders a receipt or PDF link that answers 404 for a change-only reader.
+    return user.has_perm(VIEW_CLAIM_PERMISSION) or user.has_perm(CHANGE_CLAIM_PERMISSION)
+
+
+def _can_read_signature(user):
+    return user.has_perm(VIEW_SIGNATURE_PERMISSION) or user.has_perm(CHANGE_SIGNATURE_PERMISSION)
 
 
 def _get_visible_claim(user, pk):
@@ -119,6 +128,10 @@ def download_pdf(request, pk):
     claim = _get_visible_claim(request.user, pk)
     if not claim.pdf:
         raise Http404(_("PDF:en har inte genererats än."))
+    if not claim.pdf_is_current:
+        # Signing or editing the claim after the file was built makes it stale.
+        # A signed claim must not hand out a PDF with a blank signature line.
+        raise Http404(_("PDF:en är inte uppdaterad än."))
     try:
         response = FileResponse(
             claim.pdf.open("rb"),
@@ -141,7 +154,7 @@ def signature_image(request, pk):
     receipt and never through a storage URL. The signature is the treasurer's,
     so it needs its own permission rather than the claim one.
     """
-    if not request.user.has_perm(VIEW_SIGNATURE_PERMISSION):
+    if not _can_read_signature(request.user):
         raise Http404
     signature = get_object_or_404(ExpenseSignature, pk=pk)
     content_type = guess_type(signature.image.name)[0] or "image/png"

@@ -2,6 +2,7 @@ import logging
 
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
@@ -120,6 +121,26 @@ class ExpenseSignatureAdmin(ModelAdmin):
     fields = ("name", "image", "image_preview", "is_active", "uploaded_by", "uploaded_at")
     readonly_fields = ("image_preview", "uploaded_by", "uploaded_at")
 
+    def _image_is_locked(self, request, obj=None) -> bool:
+        # A claim points at this row and the renderer reads its current image, so
+        # replacing the image would rewrite signatures on claims that were signed
+        # years ago. A used row keeps the image it signed with; a new signature is
+        # a new row. A reader without change permission never gets the upload
+        # control either, and the stock read-only FileField would render the
+        # private file's storage URL, so the field is left out and the
+        # authenticated preview is what shows the image.
+        if obj is None or not obj.pk:
+            return False
+        if not self.has_change_permission(request, obj):
+            return True
+        return obj.signed_claims.exists()
+
+    def get_fields(self, request, obj=None):
+        fields = list(super().get_fields(request, obj))
+        if "image" in fields and self._image_is_locked(request, obj):
+            fields.remove("image")
+        return fields
+
     @admin.display(description=_("Förhandsgranskning"))
     def image_preview(self, obj):
         if not obj.pk or not obj.image:
@@ -169,6 +190,17 @@ class ExpenseClaimAdminForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if "amount" in self.fields:
             localize_money_field(self.fields["amount"])
+
+    def clean(self):
+        cleaned = super().clean()
+        # The actions write the decision date and the reviewer together. A decision
+        # set through the change form has to carry both, or the printed PDF gets an
+        # approved claim with no Beslutsdatum.
+        if cleaned.get("status") not in (None, "", ExpenseClaim.STATUS_PENDING) and (
+            not cleaned.get("reviewed_at") or not cleaned.get("reviewed_by")
+        ):
+            raise ValidationError(_("Ett beslut kräver beslutsdatum och beslutsfattare."))
+        return cleaned
 
 
 class SignedFilter(admin.SimpleListFilter):
@@ -266,13 +298,26 @@ class ExpenseClaimAdmin(ModelAdmin):
         return readonly
 
     def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
-        # A signed claim's fields are read-only in the form, so this only fires for
-        # an editable claim; the stored PDF has to be redrawn from the new values.
-        # The admin saves inside a transaction, so the task is queued after the
-        # commit and cannot read the row before the new values are visible.
-        if change and form.changed_data:
-            transaction.on_commit(lambda: self._rebuild_pdf(request, obj))
+        if not change:
+            super().save_model(request, obj, form, change)
+            return
+        # Write only the fields this form owns. Saving the whole instance would
+        # write back the signing and PDF columns a concurrent signing or rebuild
+        # changed after the change form was loaded, silently undoing it.
+        changed_fields = list(form.changed_data)
+        if not changed_fields:
+            return
+        obj.save(update_fields=changed_fields)
+        # The stored PDF has to be redrawn from the new values, after the admin's
+        # transaction commits so the worker cannot read the old row.
+        transaction.on_commit(lambda: self._rebuild_pdf(request, obj))
+
+    def get_view_on_site_url(self, obj=None):
+        # With EXPENSES_ENABLED=False the detail route is not mounted, and the
+        # admin shortcut would call get_absolute_url() and raise NoReverseMatch.
+        if obj is not None and _reverse_or_none("expenses:detail", obj.pk) is None:
+            return None
+        return super().get_view_on_site_url(obj)
 
     def _queue_pdf(self, claim) -> bool:
         try:
@@ -307,6 +352,9 @@ class ExpenseClaimAdmin(ModelAdmin):
     def pdf_download_link(self, obj):
         if not obj.pk or not obj.pdf:
             return _("Inte genererad")
+        if not obj.pdf_is_current:
+            # A signing or an edit changed the claim after the file was built.
+            return _("PDF:en är inte uppdaterad än.")
         url = _reverse_or_none("expenses:pdf", obj.pk)
         if url is None:
             return _("Ladda ned PDF")
@@ -461,23 +509,47 @@ class ExpenseClaimAdmin(ModelAdmin):
 
     def _mark_reviewed(self, request, queryset, status: str, label) -> None:
         """Decide the pending claims only; a decision is not overwritten silently."""
-        pending = list(queryset.filter(status=ExpenseClaim.STATUS_PENDING))
-        updated = queryset.filter(status=ExpenseClaim.STATUS_PENDING).update(
-            status=status,
-            reviewed_by_id=request.user.pk,
-            reviewed_at=timezone.localdate(),
+        reviewed_at = timezone.localdate()
+        decided = []
+        for claim in queryset.filter(status=ExpenseClaim.STATUS_PENDING):
+            # The update is conditional so a concurrent decision is counted as
+            # skipped and only a claim this action actually decided is rebuilt.
+            updated = ExpenseClaim.objects.filter(pk=claim.pk, status=ExpenseClaim.STATUS_PENDING).update(
+                status=status,
+                reviewed_by_id=request.user.pk,
+                reviewed_at=reviewed_at,
+            )
+            if updated:
+                decided.append(claim.pk)
+        skipped = queryset.count() - len(decided)
+        if decided:
+            # The printed form carries the decision date, so the PDF is redrawn
+            # after the decision instead of waiting for the signing run. Queued on
+            # commit, because a deployment with ATOMIC_REQUESTS would otherwise
+            # let a worker read the row before the decision is visible.
+            def rebuild_decided() -> None:
+                self._rebuild_decided(request, tuple(decided))
+
+            transaction.on_commit(rebuild_decided)
+        self.message_user(
+            request,
+            format_lazy(_("{count} utlägg markerade som {label}."), count=len(decided), label=label),
         )
-        # The printed form carries the decision date, so the PDF is redrawn after
-        # the decision instead of waiting for the signing run.
-        failed = sum(1 for claim in pending if not self._queue_pdf(claim))
-        skipped = queryset.count() - updated
-        self.message_user(request, format_lazy(_("{count} utlägg markerade som {label}."), count=updated, label=label))
         if skipped:
             self.message_user(
                 request,
                 format_lazy(_("{count} utlägg hoppades över eftersom de redan hade behandlats."), count=skipped),
                 level=messages.WARNING,
             )
+
+    def _rebuild_decided(self, request, claim_ids: tuple[int, ...]) -> None:
+        failed = 0
+        for claim_id in claim_ids:
+            try:
+                generate_expense_pdf.delay(claim_id)
+            except Exception:
+                logger.exception("Could not queue PDF regeneration for expense claim %s", claim_id)
+                failed += 1
         if failed:
             self.message_user(
                 request,
