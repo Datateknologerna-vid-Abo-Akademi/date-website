@@ -96,6 +96,8 @@ The two decision actions update only the claims still `pending`, with `queryset.
 
 `ExpenseSignatureAdmin` is the upload surface. `save_model` records the uploader on create, and the read-only preview renders the image through `expenses:signature-image`. It refuses to delete a row that a claim was signed with. `ExpenseSignatureForm` skips the one-active constraint check for a row that is being activated: `save()` meets the constraint by deactivating the previous row, and validating it against the pre-save state would refuse every renewal.
 
+The image field uses `core.admin_widgets.SafeAdminFileWidget`, the same upload widget the gallery, publications and exam bank admins use. With Unfold on, that is Unfold's own file widget, so the field has the same border, file row and upload and download buttons as the other apps instead of a bare browser file input, and a stored file whose URL cannot resolve does not break the page. The authenticated preview stays a separate read-only field because the image lives in private storage.
+
 The editor-facing workflow is in `docs/admin/expenses.md`.
 
 ## Templates and static files

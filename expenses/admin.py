@@ -9,6 +9,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.admin_base import CompactTabularInline, ModelAdmin
+from core.admin_widgets import SafeAdminFileWidget
 
 from .forms import localize_money_field
 from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
@@ -60,9 +61,11 @@ class ExpenseSignatureForm(forms.ModelForm):
         model = ExpenseSignature
         fields = ("name", "image", "is_active")
         widgets = {
-            # The picker offers the formats the model accepts, so a wrong file is
-            # caught before the upload rather than by the validator after it.
-            "image": forms.ClearableFileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
+            # The same upload widget the other admin file fields use, so the
+            # field has Unfold's border, file name row and buttons instead of
+            # the browser's bare file input. The picker also offers the formats
+            # the model accepts, so a wrong file is caught before the upload.
+            "image": SafeAdminFileWidget(attrs={"accept": "image/png,image/jpeg,image/webp"}),
         }
 
     def validate_constraints(self):
