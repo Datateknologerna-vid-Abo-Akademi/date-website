@@ -389,7 +389,7 @@ before touching the `sf` header markup.
 
 ## Accessibility rules
 
-Two rules are cheap to get right and easy to break:
+Three rules are cheap to get right and easy to break:
 
 - Never write `outline: none` (or `outline: 0`) without a `:focus-visible`
   replacement for the same element. Correct examples in the tree include
@@ -401,6 +401,10 @@ Two rules are cheap to get right and easy to break:
 - Never signal state with colour alone. Give the state a second channel, as the
   admin translation tabs do by combining the `.active` class with
   `aria-pressed`.
+- Any animation that starts by itself, and every loop that keeps running, must
+  respect `prefers-reduced-motion`. Add a
+  `@media (prefers-reduced-motion: reduce)` rule beside it that stops the
+  movement, as the seasonal event sheets do.
 
 No exceptions are documented. The hand-written stylesheets still contain 13
 `outline: none` or `outline: 0` declarations against 9 `:focus-visible` rules,

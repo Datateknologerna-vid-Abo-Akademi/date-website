@@ -18,6 +18,7 @@
 ## Forms
 - `MemberCreationForm` and `SignUpForm` validate usernames via `USERNAME_VALIDATOR` (ASCII letters, numbers, dots, underscores, hyphens). `AdminMemberUpdateForm` only applies the validator when the username changes, so legacy usernames with other characters (e.g. `é`) can still be edited without renaming the member. `AdminMemberUpdateForm` uses `ReadOnlyPasswordHashField` and disables password editing unless explicitly changed.
 - `SignUpForm` collects data for `/members/signup/`, including captcha validation and manual activation flow.
+- Signup fields carry browser autofill and mobile keyboard hints (`autocomplete`, `type="tel"`, `spellcheck="false"`) so password managers and autofill work even for associations that hide some of the fields.
 - Associations can limit public signup fields with `MEMBERS_SIGNUP_FIELDS` and membership names with `MEMBERSHIP_TYPE_NAMES`, and override the city field label with `MEMBERS_SIGNUP_CITY_LABEL`. SF collects username, email, first and last name, city (labeled `Hemort`), a membership type selector (`Ordinarie medlem` / `Evig SF:are` / `Extra medlem`), admission year, and password; `MEMBERS_SIGNUP_DEFAULT_MEMBERSHIP_TYPE` still applies as a fallback when an association hides the selector. SF does not expose contact address, postcode, phone, or country.
 - `CustomPasswordResetForm` overrides `send_mail` to push messages through `send_email_task` (Celery-backed).
 
