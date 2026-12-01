@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
@@ -619,7 +619,7 @@ requires-dist = [
     { name = "reportlab", specifier = ">=5.1.0" },
     { name = "requests" },
     { name = "schedule", marker = "extra == 'instagram'" },
-    { name = "schwifty", specifier = ">=2026.10.1" },
+    { name = "schwifty", specifier = ">=2026.11.4" },
     { name = "six" },
     { name = "twisted", extras = ["tls"], specifier = ">=26.4.0" },
     { name = "uvicorn", extras = ["standard"] },
@@ -1771,15 +1771,15 @@ wheels = [
 
 [[package]]
 name = "schwifty"
-version = "2026.10.1"
+version = "2026.11.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pycountry" },
     { name = "rstr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b8/d4/32bd3e8853a1fa801262ed959e4ceb4578bda131d8d92efaa1175c5383ca/schwifty-2026.10.1.tar.gz", hash = "sha256:280558cb661fdbcf5099f7c99eae47ed37a4f656b5b3dd6ea4efcf865a09f372", size = 930969, upload-time = "2026-10-25T08:36:27.106Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/75/18/12dca33b6cf89068fa7dfa5c841c2febe05ed21004e987f35d17e27cf194/schwifty-2026.11.4.tar.gz", hash = "sha256:5ba924c679d1265d05c44ba4bcf0e2b4faee5c2735f011c0761b02bc4f948fbd", size = 1065176, upload-time = "2026-11-23T13:49:44.168Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/31/ea/5525d3b2d6cda961d5e110ba31a19386771ee39476a55a44b9b16ed3e926/schwifty-2026.10.1-py3-none-any.whl", hash = "sha256:96e2396fbd1dcbd42f27243b4383c93fca3f96f35bddf3cf7ab573457ae5ead0", size = 408009, upload-time = "2026-10-25T08:36:25.564Z" },
+    { url = "https://files.pythonhosted.org/packages/a9/0e/919e6dd22cb322cfd3519dbc989e0d5f2a10bfc0a4e88f349463f37aa789/schwifty-2026.11.4-py3-none-any.whl", hash = "sha256:64fbb693f42c68a74aa85514052f9b165c10c08b2c874bbd742c99bf842e7bd9", size = 499618, upload-time = "2026-11-23T13:49:43.014Z" },
 ]
 
 [[package]]
