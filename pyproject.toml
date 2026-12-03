@@ -42,7 +42,7 @@ dependencies = [
     "django-otp-webauthn==0.10.3",
     "reportlab>=5.1.0",
     "pypdf>=6.21.4",
-    "schwifty>=2026.10.1",
+    "schwifty>=2026.11.4",
 ]
 
 [project.optional-dependencies]
