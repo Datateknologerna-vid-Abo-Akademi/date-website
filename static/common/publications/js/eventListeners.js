@@ -47,6 +47,10 @@ function setupPageInput(state) {
     input.addEventListener('blur', commit);
     input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
+            // Enter also confirms an IME composition. Blurring then would
+            // commit a half-typed page number, so leave the keystroke to the
+            // IME and only act on a plain Enter.
+            if (e.isComposing || e.keyCode === 229) return;
             e.preventDefault();
             input.blur();
         } else if (e.key === 'Escape') {

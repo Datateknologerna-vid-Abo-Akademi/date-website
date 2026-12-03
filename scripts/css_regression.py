@@ -249,6 +249,7 @@ STYLE_PROPERTIES: tuple[str, ...] = (
     "visibility",
     "overflow-x",
     "overflow-y",
+    "scrollbar-width",
     "transform",
     "filter",
     "box-shadow",

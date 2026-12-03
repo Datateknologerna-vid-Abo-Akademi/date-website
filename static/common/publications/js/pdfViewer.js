@@ -96,8 +96,7 @@ function showErrorMessage(message) {
     const el = document.createElement('p');
     el.className = 'pdf-error';
     el.textContent = message;
-    state.viewerElement.innerHTML = '';
-    state.viewerElement.appendChild(el);
+    state.viewerElement.replaceChildren(el);
 }
 
 export function preloadNeighborPages(state) {

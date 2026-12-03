@@ -75,19 +75,19 @@ html body{
     }
 
 @-webkit-keyframes treeShadow {
-    0% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 2px #006c33);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 2px #006c33);}
-    25% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 6px #009947);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 6px #009947);}
-    50% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 14px #00c05a);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 14px #00c05a);}
-    75% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 6px #009947);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 6px #009947);}
-    100% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 2px #006c33);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 2px #006c33);}
+    0% {-webkit-filter: drop-shadow(2px -2px 2px #006c33);}
+    25% {-webkit-filter: drop-shadow(2px -2px 6px #009947);}
+    50% {-webkit-filter: drop-shadow(2px -2px 14px #00c05a);}
+    75% {-webkit-filter: drop-shadow(2px -2px 6px #009947);}
+    100% {-webkit-filter: drop-shadow(2px -2px 2px #006c33);}
     }
 
 @keyframes treeShadow {
-    0% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 2px #006c33);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 2px #006c33);}
-    25% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 6px #009947);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 6px #009947);}
-    50% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 14px #00c05a);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 14px #00c05a);}
-    75% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 6px #009947);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 6px #009947);}
-    100% {-webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 2px #006c33);filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%) drop-shadow(2px -2px 2px #006c33);}
+    0% {filter: drop-shadow(2px -2px 2px #006c33);}
+    25% {filter: drop-shadow(2px -2px 6px #009947);}
+    50% {filter: drop-shadow(2px -2px 14px #00c05a);}
+    75% {filter: drop-shadow(2px -2px 6px #009947);}
+    100% {filter: drop-shadow(2px -2px 2px #006c33);}
     }
 
 
@@ -124,22 +124,29 @@ html body{
     height: 100px;
     -webkit-animation: elfWiggle linear 10s infinite;
             animation: elfWiggle linear 10s infinite;
-    -webkit-filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%);
-            filter: invert(28%) sepia(67%) saturate(525%) hue-rotate(93deg) brightness(98%) contrast(91%);
 }
-    
+
+/* The figures are inline SVG, so the paths take the colour directly. The old
+   filter chain recoloured black paths and had to be recomputed every frame. */
+.container-md .sitting-elf svg g{
+    fill: #146a39;
+}
+
 .container-md .tree-svg svg{
     width: 500px;
     height: 500px;
     display: block;
     margin: auto;
-    -webkit-filter: invert(92%) sepia(15%) saturate(475%) hue-rotate(353deg) brightness(104%) contrast(90%) drop-shadow(2px -2px 2px rgb(0, 0, 0));
-            filter: invert(92%) sepia(15%) saturate(475%) hue-rotate(353deg) brightness(104%) contrast(90%) drop-shadow(2px -2px 2px rgb(0, 0, 0));
+    filter: drop-shadow(2px -2px 2px rgb(0, 0, 0));
     -webkit-animation: treeShadow 5s linear infinite;
             animation: treeShadow 5s linear infinite;
     -webkit-transition: 1s;
     -o-transition: 1s;
     transition: 1s;
+}
+
+.container-md .tree-svg svg g{
+    fill: #f2ecc6;
 }
 
 .container-md .elf-svg svg{
@@ -229,5 +236,14 @@ footer{
     .container-md .sitting-elf svg{
         width: 65px;
         height: 65px;
+    }
+}
+
+/* Keep the seasonal figures still for visitors who ask for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+    .container-md .sitting-elf svg,
+    .container-md .tree-svg svg,
+    .container-md .elf-svg svg {
+        animation: none;
     }
 }

@@ -114,3 +114,10 @@ article{
         padding: 20px;
     }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .lucia-img,
+    .snowflake {
+        animation: none;
+    }
+}
