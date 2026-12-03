@@ -606,7 +606,7 @@ requires-dist = [
     { name = "django-stubs-ext", specifier = ">=6.0.4" },
     { name = "django-tables2" },
     { name = "django-two-factor-auth" },
-    { name = "django-unfold", specifier = ">=0.108.0,<0.109" },
+    { name = "django-unfold", specifier = ">=0.111.0,<0.112" },
     { name = "gspread" },
     { name = "gunicorn" },
     { name = "icalendar" },
@@ -910,14 +910,14 @@ wheels = [
 
 [[package]]
 name = "django-unfold"
-version = "0.108.0"
+version = "0.111.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/48/30/f539fe86cd247d9468f84ec21468fd3ae91f5215e0f0c3264a600cc34cdb/django_unfold-0.108.0.tar.gz", hash = "sha256:f791e6b3ca8a6f84da3a9bdc09ea8f6269194f317fcd2b871bb123c815fa557a", size = 1163440, upload-time = "2026-09-24T07:27:27.342Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4b/b5/3c862ed519b6420e637a702a2abd7e373e35c45da91afe03b39fbde93805/django_unfold-0.111.0.tar.gz", hash = "sha256:f7b85a9e1154d263679570d4146a72ef8faddca335d739fe27fa67c025a5d622", size = 1173532, upload-time = "2026-11-25T11:58:09.762Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9a/cb/29cd61b8ff07602eb2c9966f298e5da05ef510f99efa46487d15a1529b55/django_unfold-0.108.0-py3-none-any.whl", hash = "sha256:6cb928bc0d9a9487075334084f738c44729b36e6c6fd0b9bfbdd6a504c1e827d", size = 1291690, upload-time = "2026-09-24T07:27:25.784Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/62/2c10954365974cf3a0bae1b2cc43a40440db1a5e58fc7cf7c9d9e99472a5/django_unfold-0.111.0-py3-none-any.whl", hash = "sha256:ef4f9b2b75bd51f8d8c5d9fb8c7ce40e349921c7d2bb79b739dd58a9db7f7308", size = 1302567, upload-time = "2026-11-25T11:58:08.476Z" },
 ]
 
 [[package]]
