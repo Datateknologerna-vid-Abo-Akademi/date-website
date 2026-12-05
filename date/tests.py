@@ -784,6 +784,33 @@ class LanguageSelectionTests(TestCase):
         self.assertEqual(response["Location"], "/")
         self.assertEqual(response.cookies[settings.LANGUAGE_COOKIE_NAME].value, "sv")
 
+    def test_set_language_falls_back_to_homepage_when_referer_has_no_path(self):
+        response = self.client.post(
+            reverse("set_lang"),
+            {"lang": "fi"},
+            HTTP_REFERER="https://datateknologerna.org",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/")
+        self.assertEqual(response.cookies[settings.LANGUAGE_COOKIE_NAME].value, "fi")
+
+    def test_set_language_keeps_query_when_referer_has_no_path(self):
+        response = self.client.post(
+            reverse("set_lang"),
+            {"lang": "fi"},
+            HTTP_REFERER="https://datateknologerna.org?page=2",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/?page=2")
+
+    def test_set_language_head_with_pathless_referer_does_not_crash(self):
+        response = self.client.head(
+            reverse("set_lang"),
+            HTTP_REFERER="https://datateknologerna.org",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/")
+
     def test_homepage_uses_cookie_language_on_non_prefixed_url(self):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
         response = self.client.get("/")

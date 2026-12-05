@@ -228,7 +228,11 @@ def set_language(request):
     origin = request.META.get('HTTP_REFERER')
     if origin:
         parsed_origin = urlsplit(origin)
-        bare_path = strip_language_prefix(parsed_origin.path)
+        # A referer can arrive without a path ("https://example.org",
+        # "https://example.org?q=1"): urlsplit then yields an empty path, and
+        # redirecting to the empty string makes Django reverse(""), which is a
+        # NoReverseMatch 500. Fall back to the site root and keep the query.
+        bare_path = strip_language_prefix(parsed_origin.path) or "/"
         redirect_target = urlunsplit(("", "", bare_path, parsed_origin.query, parsed_origin.fragment))
     else:
         redirect_target = reverse("index")
