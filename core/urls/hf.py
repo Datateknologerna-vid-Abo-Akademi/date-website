@@ -23,7 +23,6 @@ urlpatterns = build_urlpatterns(
     'admin',
     'ckeditor',
     'publications',
-    'klotterplanket',
 )
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
