@@ -51,13 +51,22 @@ STAFF_GROUPS = get_staff_groups(['styrelse', 'admin', 'webbansvarig'])
 #     unset, so no Subscription rows are provisioned and signup shows no
 #     prices.
 #   MEMBERS_SIGNUP_FIELDS: which fields the public signup form shows. Left
-#     unset, so members.forms.MemberSignupForm keeps every model field.
+#     unset, so members.forms.SignUpForm keeps every model field.
 #   ARCHIVE_ACCESS_REQUIRES_ELIGIBILITY: whether archive access needs an
 #     eligible membership. Left at the shared default (off).
 #   MEMBER_ADMIN_RESTRICTED_GROUP and
 #     MEMBER_ADMIN_RESTRICTED_MEMBERSHIP_TYPE: which group and membership
 #     type are hidden from the member admin. Left at the shared defaults.
-MEMBERSHIP_TYPE_NAMES = ('Ordinarie medlem',)
+#
+# The association's two member categories, offered on the signup form and in
+# the member admin: a gulnäbb is a first-year member and keeps the FRESHMAN
+# permission profile that comes with the type, so polls limited to ordinary
+# members exclude them. If the board counts gulnäbbar as full members, change
+# that type's permission profile in the member admin rather than here.
+MEMBERSHIP_TYPE_NAMES = ('Gulnäbb', 'Ordinarie medlem')
+# Member.membership_type defaults to Gulnäbb (pk 1), which is the first-year
+# type; the form would otherwise preselect it for everyone who ignores the
+# field, so the signup and admin-create forms start on the ordinary type.
 MEMBERS_SIGNUP_DEFAULT_MEMBERSHIP_TYPE = 'Ordinarie medlem'
 MEMBERS_SIGNUP_CITY_LABEL = _('Hemort')
 
