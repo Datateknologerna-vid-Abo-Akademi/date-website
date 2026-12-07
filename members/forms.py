@@ -29,6 +29,24 @@ USERNAME_VALIDATOR = RegexValidator(
 )
 
 
+def apply_default_membership_initial(form):
+    """Preselect the configured membership type, when the form offers it.
+
+    Member.membership_type defaults to Gulnäbb (pk 1), so a form that offers the
+    freshman type would open on it and turn every member who does not touch the
+    field into a gulnäbb. Where a site sets
+    MEMBERS_SIGNUP_DEFAULT_MEMBERSHIP_TYPE, the form starts on that type instead.
+    Nothing happens when the setting is unset or the type is not offered.
+    """
+    default_name = getattr(settings, 'MEMBERS_SIGNUP_DEFAULT_MEMBERSHIP_TYPE', None)
+    field = form.fields.get('membership_type')
+    if not default_name or field is None:
+        return
+    choice = field.queryset.filter(name=default_name).order_by('pk').first()
+    if choice is not None:
+        field.initial = choice.pk
+
+
 class MemberCreationForm(UnfoldFormMixin, forms.ModelForm):
     send_email = forms.BooleanField(required=False)
     year_of_admission = forms.IntegerField(
@@ -71,6 +89,7 @@ class MemberCreationForm(UnfoldFormMixin, forms.ModelForm):
             self.fields['membership_type'].queryset = MembershipType.objects.filter(name__in=membership_names)
         if not getattr(settings, 'ARCHIVE_ACCESS_REQUIRES_ELIGIBILITY', False):
             self.fields.pop('archive_access_eligible', None)
+        apply_default_membership_initial(self)
 
     def save(self, commit=True):
         member = super().save(commit=False)
@@ -255,6 +274,8 @@ class SignUpForm(forms.ModelForm):
         city_label = getattr(settings, 'MEMBERS_SIGNUP_CITY_LABEL', None)
         if city_label and 'city' in self.fields:
             self.fields['city'].label = city_label
+
+        apply_default_membership_initial(self)
 
 
 class MemberEditForm(forms.ModelForm):

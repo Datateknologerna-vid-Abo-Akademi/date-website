@@ -4,7 +4,7 @@
     <a href="{{ '/events/'|localized_url }}">{% trans "Evenemang" %}</a>
   </h3>
   {{ calendar_events|json_script:"calendar_json" }}
-  <div class="calendar"></div>
+  <div class="calendar" id="calendar"></div>
   <div class="events">
     <div class="row">
       <div class="col-md-12">

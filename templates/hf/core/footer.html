@@ -1,0 +1,23 @@
+{% extends "core/footer.html" %}
+{% load static %}
+{% load i18n %}
+{% block footer_logo %}
+  {% comment %}
+    The traced artwork is the only copy: it paints with currentColor, so the
+    wrapper's colour whitens it against the navy footer. The name below carries
+    the label, so the mark itself is hidden from assistive tech.
+  {% endcomment %}
+  <div class="footer-logo" aria-hidden="true">{% include "svg/logo.svg" %}</div>
+  <span class="footer-association-name">{{ ASSOCIATION_NAME_FULL }}</span>
+{% endblock %}
+{% block footer_right %}
+  {% comment %}
+    The parent fills this with the DaTe partner badge, whose image lives only
+    under static/date/. The shared footer_copy column already renders the
+    association's e-mail and address, so this column stays empty rather than
+    repeating them.
+  {% endcomment %}
+{% endblock %}
+{% block extra_footer %}
+  {% include "core/partials/date_credit.html" %}
+{% endblock %}

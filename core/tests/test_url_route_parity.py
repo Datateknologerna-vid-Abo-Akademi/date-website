@@ -139,6 +139,25 @@ EXPECTED_PREFIXES = {
         *API_PREFIXES,
         *TRAILING_PREFIXES,
     ],
+    "hf": [
+        *COMMON_PREFIXES,
+        "",
+        "news/",
+        "members/",
+        "members/two-factor/",
+        "archive/",
+        "events/",
+        "pages/",
+        "forms/",
+        "ads/",
+        "social/",
+        "polls/",
+        "admin/",
+        "ckeditor5/",
+        "publications/",
+        *API_PREFIXES,
+        *TRAILING_PREFIXES,
+    ],
 }
 
 EXPECTED_URL_NAMES = {
@@ -165,6 +184,7 @@ EXPECTED_URL_NAMES = {
         "alumni:alumni_signup",
         "api:events:upcoming",
     ],
+    "hf": ["news:index", "archive:years", "publications:pdf_list", "api:events:upcoming"],
 }
 
 FORBIDDEN_URL_NAMES = {
@@ -173,6 +193,15 @@ FORBIDDEN_URL_NAMES = {
     "pulterit": ["archive:years", "booking:index", "expenses:list", "lunch"],
     "sf": ["booking:index", "expenses:list"],
     "impuls": ["booking:index", "expenses:list"],
+    "hf": [
+        "booking:index",
+        "expenses:list",
+        "lunch",
+        "ctf:index",
+        "attendance-index",
+        "alumni:alumni_signup",
+        "klotterplanket:index",
+    ],
 }
 
 CODE = """
