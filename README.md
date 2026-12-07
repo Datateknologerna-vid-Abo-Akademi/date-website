@@ -155,7 +155,7 @@ The `date-test` alias runs with `--no-deps`, so it does not start the database o
 
 Manually verify user-facing flows (forms, background jobs, Channels endpoints) when implementing a feature; a lot of work in this repo still benefits from a quick human smoke test after the automated checks pass.
 
-Use `scripts/check_project_variants.py` after changing shared settings, templates, static paths, URL configuration, or apps that are not installed for every association. It runs `manage.py check` for `date`, `kk`, `biocum`, `pulterit`, and `hf`; pass project names as arguments to narrow the run.
+Use `scripts/check_project_variants.py` after changing shared settings, templates, static paths, URL configuration, or apps that are not installed for every association. It runs `manage.py check` for `date`, `kk`, `biocum`, `pulterit`, `sf`, `impuls`, and `hf`; pass project names as arguments to narrow the run.
 
 If you touch translations, templates, or language-aware navigation, also smoke-test the default Swedish site plus at least one non-default language selected through the language switcher with `ENABLE_LANGUAGE_FEATURES=True`.
 
@@ -170,7 +170,7 @@ For translation architecture and workflow, see [docs/dev/translations.md](docs/d
 
 ### Production: Kubernetes + GitOps
 
-The association's production sites (date, kk, biocum, pulterit, sf, hf, qa)
+The association's production sites (date, kk, biocum, pulterit, sf, impuls, qa)
 run on a Kubernetes cluster managed with **GitOps**: Argo CD watches a
 private operator repository and deploys the published Helm chart + per-site
 values. You do not deploy to production from this repository — you publish

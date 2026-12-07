@@ -30,9 +30,13 @@ Run it from the repository root::
 
     uv run --with pillow --with numpy --with scipy python3 \
         scripts/trace_hero_logo_svg.py \
-        --source static/hf/core/images/hf-logo.png \
+        --source ~/artwork/hf-logo.png \
         --output templates/hf/svg/logo.svg \
         --label "Humanistiska föreningen vid Åbo Akademi"
+
+The source artwork is not kept in the repository: only the traced SVG it
+produces is committed. Point ``--source`` at a local copy of the association's
+logo, and re-run the command only when that artwork changes.
 
 potrace must be on PATH.
 """

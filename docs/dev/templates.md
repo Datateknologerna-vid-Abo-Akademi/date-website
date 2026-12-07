@@ -117,14 +117,16 @@ deliberate exception, and add the reason to the `REASONS` mapping in the test.
 
 ## Association Webfonts
 
-The shared shell loads its families inside a `{% raw %}{% block fonts %}{% endraw %}` slot, so an association with its own pairing overrides that block rather than adding a second set of links beside the existing ones:
+The shared head keeps the preconnect hints and the font stylesheet in separate slots, `{% raw %}{% block preconnect_head %}{% endraw %}` and `{% raw %}{% block font_links %}{% endraw %}`, so an association with its own pairing overrides those blocks rather than adding a second set of links beside the existing ones:
 
 ```django
 {% raw %}
 {# templates/<association>/core/base.html #}
-{% block fonts %}
+{% block preconnect_head %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+{% endblock %}
+{% block font_links %}
   <link href="https://fonts.googleapis.com/css2?family=...&display=swap" rel="stylesheet">
 {% endblock %}
 {% endraw %}

@@ -225,8 +225,8 @@ cross-association app changes.
 uv run python scripts/check_project_variants.py
 ```
 
-It runs `manage.py check` for `date`, `kk`, `biocum`, `pulterit`, and `hf`. Pass one
-or more project names as arguments to narrow the run.
+It runs `manage.py check` for `date`, `kk`, `biocum`, `pulterit`, `sf`,
+`impuls`, and `hf`. Pass one or more project names as arguments to narrow the
 
 ## Translation Maintenance
 
