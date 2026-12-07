@@ -1242,7 +1242,7 @@ class AssociationHomepageSmokeTests(TestCase):
         self.assertNotContains(response, "Suomi")
         self.assertNotContains(response, 'value="fi"')
 
-    def test_hf_hero_subtitle_is_translated_to_english(self):
+    def test_hf_homepage_renders_english_copy(self):
         hf_settings = importlib.import_module("core.settings.hf")
         cache.clear()
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"

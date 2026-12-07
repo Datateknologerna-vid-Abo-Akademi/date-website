@@ -2516,10 +2516,6 @@ msgstr "Humanistiska föreningen"
 msgid "vid Åbo Akademi"
 msgstr "vid Åbo Akademi"
 
-#: templates/hf/date/components/partners.html:14
-msgid "Vill du samarbeta med HF?"
-msgstr "Do you want to collaborate with HF?"
-
 #: templates/kk/date/april_start.html:81
 msgid "inga nyheter hittades"
 msgstr "no news found"

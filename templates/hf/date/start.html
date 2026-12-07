@@ -1,12 +1,16 @@
-{% extends 'core/base.html' %}
-{% load cache %}
+{% extends 'date/start.html' %}
 {% load i18n %}
 {% load static %}
+{% comment %}
+HF extends DaTe's homepage, which supplies the shared shell, and changes two
+things: the head, because the association's own type and calendar sheet are
+enough (it does not use the shared homepage-core grid), and the right-hand
+column, where the calendar, the Annat panel and the partner logos share one
+column.
+{% endcomment %}
 {% block extra_head %}
-  {{ block.super }}
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="ie=edge">
+  {# The shell's own extra_head is replaced, so the cache key needs its language here. #}
+  {% get_current_language as LANGUAGE_CODE %}
   <link rel="stylesheet"
         href="{% static 'date/css/homepage.css' %}"
         type="text/css">
@@ -25,26 +29,17 @@
       }
     }
   </style>
-  {% get_current_language as LANGUAGE_CODE %}
 {% endblock %}
-{% block content %}
-  {% cache 300 main_page_fixed LANGUAGE_CODE %}
-    <div class="container-fluid p-2 min-vh-100">
-      {% include "date/components/header.html" %}
-      <section id="news" class="news-events">
-        <div id="main" class="main-container">
-          {% include "date/components/news.html" %}
-          <div class="sidebar-container">
-            {% include "date/components/events.html" %}
-            {% include "date/components/extras.html" %}
-            {% include "date/components/partners.html" %}
-          </div>
-        </div>
-      </section>
-      <section id="reklam" class="text-size">
-      </section>
-    </div>
-    <script src="{% static 'date/js/vanilla-calendar.min.js' %}"></script>
-    {% include "date/components/scripts.html" %}
-  {% endcache %}
+{# Date's own page renders its about section here; HF has none. #}
+{% block homepage_about %}{% endblock %}
+{% block homepage_sections %}
+  {% include "date/components/news.html" %}
+  <div class="sidebar-container">
+    {% include "date/components/events.html" %}
+    {% include "date/components/extras.html" %}
+    {% include "date/components/partners.html" %}
+  </div>
+{% endblock %}
+{% block homepage_body_scripts %}
+  <script src="{% static 'date/js/vanilla-calendar.min.js' %}"></script>
 {% endblock %}

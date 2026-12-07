@@ -90,7 +90,7 @@ BASELINE_PATH = Path(__file__).resolve().with_name("css_footgun_baseline.json")
 
 # Associations that ship their own stylesheet tree. Keep this in step with
 # ``build_static_dirs`` callers in core/settings/.
-VARIANTS = ("date", "kk", "biocum", "pulterit", "sf", "impuls")
+VARIANTS = ("date", "kk", "biocum", "pulterit", "sf", "impuls", "hf")
 
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
 IMPORTANT = re.compile(r"!\s*important", re.I)
@@ -150,6 +150,14 @@ KNOWN_UNDEFINED: dict[tuple[str, str], str] = {
         "impuls",
         "--luciaBackgroundColor",
     ): "only static/kk/date/css/date-root.css declares it, and lucia is installed for kk only",
+    (
+        "hf",
+        "--luciaBackgroundColor",
+    ): "only static/kk/date/css/date-root.css declares it, and lucia is installed for kk only",
+    (
+        "hf",
+        "--primaryColorMid",
+    ): "booking/css/booking.css is shared static, but the booking app is not installed for hf, so no hf page loads it",
 }
 
 # Shadows that are byte-identical to the shared stylesheet today. The list is

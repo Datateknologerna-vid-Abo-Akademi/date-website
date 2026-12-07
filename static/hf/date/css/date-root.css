@@ -25,6 +25,18 @@
     --warning-darker: rgb(213, 91, 78);
     --navClickHighlight: rgba(255, 255, 255, 0.25);
     --navHoverHighlight: rgba(255, 255, 255, 0.15);
+
+    /* Event card roles, consumed by the shared events/css/event-card.css on the
+       homepage, /events/ and the archive index. Without these the cards fall
+       back to nothing and render without their background, badge and links. */
+    --event-card-fg: var(--textColorDark);
+    --event-card-anchor-fg: var(--linkColorLight);
+    --event-card-badge-bg: var(--primaryColor);
+    --event-card-badge-fg: var(--textColorLight);
+    --event-card-bg: var(--secondaryColor);
+    --event-card-link: var(--primaryColor);
+    --event-card-link-hover: var(--primaryColorLight);
+
     --defaultPadding: 20px;
     --defaultRadius: 5px;
 }
