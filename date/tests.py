@@ -13,7 +13,6 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
 from django.contrib.auth import get_user_model
-from django.contrib.staticfiles import finders
 from django.core.cache import cache
 from django.db import DatabaseError, connection
 from django.http import HttpResponse
@@ -1276,13 +1275,8 @@ class AssociationHomepageSmokeTests(TestCase):
         self.assertContains(response, "Samarbetspartners")
         self.assertNotContains(response, "Vill du samarbeta med HF?")
         self.assertNotContains(response, "foretagssamarbete")
-        self.assertContains(response, "core/images/hf-logo-white.svg")
-
-        with self._association_settings("hf"):
-            self.assertIsNotNone(
-                finders.find("core/images/hf-logo-white.svg"),
-                "the hf footer logo is not collected by the static finders",
-            )
+        # The footer mark is the hero artwork itself, inlined and aria-hidden.
+        self.assertContains(response, 'class="footer-logo" aria-hidden="true"')
 
     def test_association_overrides_leave_the_admin_registry_intact(self):
         # Overriding INSTALLED_APPS repopulates the apps and let unfold assign a

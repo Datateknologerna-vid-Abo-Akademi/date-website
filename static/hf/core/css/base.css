@@ -18,25 +18,27 @@ h1, h2, h3, h4, h5, h6 {
 /* The header mark, top left. The sf variant defines .header-logo-text in its
    own core/css/header.css, but shipping that path in a variant replaces the
    shared nav stylesheet outright instead of adding to it, so the rule lives
-   here. !important is needed to outrank Bootstrap's .navbar-light .navbar-brand,
-   which the shell links after this file. */
-.navbar-brand.header-logo-text {
-    color: var(--secondaryColor) !important;
+   here. The `body` prefix outranks Bootstrap's `.navbar-light .navbar-brand`,
+   which the shell links after this file; its :hover rule outranks ours unless
+   the hover state is named here too. */
+body .navbar-brand.header-logo-text,
+body .navbar-brand.header-logo-text:hover {
+    color: var(--secondaryColor);
     font-family: 'Sansita', serif;
     font-size: 1.9rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1;
     padding: 0;
-    text-decoration: none !important;
+    text-decoration: none;
 }
 
-.content img{
+body .content img{
     max-height: 35vh;
     max-width: 100%;
-    /* keep img ratio correct */
-    width: auto !important;
-    height: auto !important;
+    /* keep img ratio correct; the body prefix outranks Bootstrap's .img-fluid */
+    width: auto;
+    height: auto;
     border-radius: var(--defaultRadius);
 }
 
@@ -145,11 +147,15 @@ div a:hover{
 
 /* ---- */
 
-/* The footer carries the association's own mark, drawn in white so it reads
+/* The footer carries the association's own mark, coloured white so it reads
    against the navy footer, with the full name beneath it. */
-.association-footer-brand .footer-img {
-    max-height: 160px;
-    object-fit: contain;
+.association-footer-brand .footer-logo {
+    color: var(--secondaryColor);
+}
+
+.association-footer-brand .footer-logo svg {
+    width: 160px;
+    height: 160px;
 }
 
 .footer-association-name {
@@ -160,9 +166,8 @@ div a:hover{
 }
 
 /* The DaTe credit line. Sp_Albin.png is white line art, so it reads on the
-   navy footer without the invert filter pulterit applies. The hover needs no
-   !important: it outranks `div a:hover` on specificity, and both set the same
-   token anyway. */
+   navy footer without the invert filter pulterit applies. The hover rule
+   outranks `div a:hover` on specificity, and both set the same token. */
 .footer-credit-link {
     transition: opacity 0.2s, filter 0.2s;
 }
@@ -174,7 +179,7 @@ div a:hover{
 }
 
 @media (max-width: 767.98px) {
-    .association-footer-brand .footer-img {
+    .association-footer-brand .footer-logo {
         margin-left: 8px;
     }
 }
