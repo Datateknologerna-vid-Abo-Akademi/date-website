@@ -2,6 +2,7 @@ import importlib
 import re
 import time
 import unittest
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -1161,17 +1162,30 @@ class AssociationHomepageSmokeTests(TestCase):
         clear_url_caches()
         set_urlconf(None)
 
-    def _get_association_homepage(self, association, **extra_overrides):
+    @contextmanager
+    def _association_settings(self, association, **extra_overrides):
+        """Apply one association's settings, restoring the admin registries after.
+
+        Overriding INSTALLED_APPS repopulates the app registry, which re-runs
+        every AppConfig.ready(). Unfold's ready() assigns a fresh, empty
+        UnfoldAdminSite to admin.site, so the registrations captured at startup
+        are gone unless they are put back. Every override in this class has to go
+        through here, or the rest of the run sees an empty admin registry.
+        """
         default_admin_registry = admin.site._registry.copy()
         custom_admin_registry = admin_site._registry.copy()
         with override_settings(**self._association_overrides(association), **extra_overrides):
             self._clear_routing_caches()
             try:
-                return self.client.get("/")
+                yield
             finally:
                 admin.site._registry = default_admin_registry
                 admin_site._registry = custom_admin_registry
                 self._clear_routing_caches()
+
+    def _get_association_homepage(self, association, **extra_overrides):
+        with self._association_settings(association, **extra_overrides):
+            return self.client.get("/")
 
     def test_association_homepages_render(self):
         for association in self.association_settings_modules:
@@ -1264,11 +1278,21 @@ class AssociationHomepageSmokeTests(TestCase):
         self.assertNotContains(response, "foretagssamarbete")
         self.assertContains(response, "core/images/hf-logo-white.svg")
 
-        with override_settings(**self._association_overrides("hf")):
+        with self._association_settings("hf"):
             self.assertIsNotNone(
                 finders.find("core/images/hf-logo-white.svg"),
                 "the hf footer logo is not collected by the static finders",
             )
+
+    def test_association_overrides_leave_the_admin_registry_intact(self):
+        # Overriding INSTALLED_APPS repopulates the apps and let unfold assign a
+        # fresh admin site with no registrations, which then broke every later
+        # test that reads admin.site._registry.
+        before = set(admin.site._registry)
+        with self._association_settings("hf"):
+            pass
+        self.assertEqual(set(admin.site._registry), before)
+        self.assertIn(Event, admin.site._registry)
 
     def test_hf_homepage_credits_date_in_the_footer(self):
         cache.clear()
