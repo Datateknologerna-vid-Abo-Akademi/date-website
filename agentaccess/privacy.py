@@ -1,9 +1,8 @@
+"""Privacy-preserving model serialization and public re-exports for policy/handles."""
+
 from __future__ import annotations
 
-import hashlib
-import hmac
-import json
-from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
@@ -13,358 +12,34 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import models
 
-from .models import OAuthTokenHandleKey, PersonalToken, TokenHandleMapping
-from .scopes import is_app_exposed
+from .handles import HandleContext, derive_handle, get_oauth_token_handle_key
+from .privacy_policy import (
+    GENERIC_READ_FIELDS,
+    PERSONAL_DATA_MODELS,
+    PERSONAL_DATA_SAFE_SEARCH_FIELDS,
+    SAFE_SEARCH_FIELDS,
+    SECRET_FIELD_NAMES,
+    is_model_exposed,
+    is_personal_data_model,
+    sanitize_arguments_for_audit,
+)
 
 MemberModel = get_user_model()
 
-# Models that contain personal data: always serialized via an explicit field
-# allowlist and pseudonymous handles, never eligible for generic create/update/delete.
-PERSONAL_DATA_MODELS: frozenset[tuple[str, str]] = frozenset(
-    {
-        ('members', 'member'),
-        ('members', 'subscriptionpayment'),
-        ('billing', 'eventinvoice'),
-        ('expenses', 'expenseclaim'),
-        ('expenses', 'expensesignature'),
-        ('attendance', 'attendancechange'),
-        ('attendance', 'nonmemberattendee'),
-        ('events', 'eventattendees'),
-        ('booking', 'booking'),
-        ('functionaries', 'functionary'),
-        ('ctf', 'guess'),
-    }
-)
-
-# Only reviewed, concrete fields may cross the generic read boundary. Editorial
-# content is intentional; user-submitted text and access credentials are not.
-GENERIC_READ_FIELDS: dict[tuple[str, str], tuple[str, ...]] = {
-    ('ads', 'adurl'): ('id', 'ad_url', 'company_url'),
-    ('archive', 'documentcollection'): ('id', 'title', 'type', 'pub_date', 'hide_for_gulis'),
-    ('attendance', 'attendanceevent'): (
-        'id',
-        'title',
-        'start_datetime',
-        'end_datetime',
-        'allow_non_members',
-        'slug',
-    ),
-    ('billing', 'eventbillingconfiguration'): ('id', 'event', 'due_date', 'integration_type', 'price'),
-    ('booking', 'bookingsettings'): ('id',),
-    ('booking', 'closure'): ('id', 'room', 'start', 'end', 'description'),
-    ('booking', 'room'): ('id', 'name', 'description', 'bookable_from', 'bookable_until'),
-    ('ctf', 'ctf'): (
-        'id',
-        'title',
-        'title_sv',
-        'title_en',
-        'title_fi',
-        'content',
-        'content_sv',
-        'content_en',
-        'content_fi',
-        'start_date',
-        'end_date',
-        'pub_date',
-        'slug',
-        'published_time',
-    ),
-    ('ctf', 'flag'): ('id', 'ctf', 'title', 'solved_date', 'slug'),
-    ('ctf', 'postmortem'): ('id', 'ctf', 'overview', 'published_time'),
-    ('events', 'event'): (
-        'id',
-        'title',
-        'title_sv',
-        'title_en',
-        'title_fi',
-        'title_shine',
-        'content',
-        'content_sv',
-        'content_en',
-        'content_fi',
-        'template',
-        'event_date_start',
-        'event_date_end',
-        'sign_up_max_participants',
-        'sign_up',
-        'sign_up_members',
-        'sign_up_others',
-        'sign_up_deadline',
-        'sign_up_cancelling',
-        'sign_up_cancelling_deadline',
-        'author',
-        'created_time',
-        'published_time',
-        'modified_time',
-        'slug',
-        'sign_up_avec',
-        'require_registration_terms',
-        'members_only',
-        'image',
-        's3_image',
-        'background_image_layout',
-        'background_image_color',
-        'captcha',
-        'parent',
-    ),
-    ('exambank', 'examarchive'): ('id', 'title', 'pub_date', 'hide_for_gulis'),
-    ('exambank', 'exambankaccesssettings'): ('id', 'require_sign_in'),
-    ('functionaries', 'functionaryrole'): ('id', 'title', 'title_sv', 'title_en', 'title_fi', 'board', 'tutor'),
-    ('gallery', 'album'): ('id', 'title', 'pub_date', 'hide_for_gulis', 'redirect_url', 'thumbnail'),
-    ('instagram', 'igurl'): ('id', 'image', 'url', 'shortcode'),
-    ('lucia', 'candidate'): ('id', 'img_url', 'title', 'published_time', 'slug', 'poll_url'),
-    ('members', 'membershiptype'): ('id', 'name', 'description', 'permission_profile'),
-    ('members', 'subscription'): ('id', 'name', 'does_expire', 'renewal_scale', 'renewal_period', 'price'),
-    ('news', 'category'): ('id', 'name', 'name_sv', 'name_en', 'name_fi', 'slug'),
-    ('news', 'post'): (
-        'id',
-        'title',
-        'title_sv',
-        'title_en',
-        'title_fi',
-        'title_shine',
-        'category',
-        'content',
-        'content_sv',
-        'content_en',
-        'content_fi',
-        'author',
-        'created_time',
-        'published_time',
-        'modified_time',
-        'slug',
-    ),
-    ('polls', 'question'): (
-        'id',
-        'question_text',
-        'question_text_sv',
-        'question_text_en',
-        'question_text_fi',
-        'pub_date',
-        'published_time',
-        'show_results',
-        'end_vote',
-        'multiple_choice',
-        'required_multiple_choices',
-        'voting_options',
-    ),
-    ('publications', 'pdffile'): (
-        'id',
-        'collection',
-        'title',
-        'slug',
-        'file',
-        'cover_image',
-        'description',
-        'uploaded_at',
-        'updated_at',
-        'publication_date',
-        'is_public',
-        'requires_login',
-    ),
-    ('publications', 'publicationcollection'): (
-        'id',
-        'title',
-        'slug',
-        'description',
-        'visibility',
-        'cover_image',
-        'ordering',
-        'is_active',
-        'created_at',
-        'updated_at',
-    ),
-    ('staticpages', 'staticpage'): (
-        'id',
-        'title',
-        'title_sv',
-        'title_en',
-        'title_fi',
-        'content',
-        'content_sv',
-        'content_en',
-        'content_fi',
-        'created_time',
-        'modified_time',
-        'slug',
-        'members_only',
-        'image',
-        's3_image',
-    ),
-    ('staticpages', 'staticpagenav'): (
-        'id',
-        'category_name',
-        'category_name_sv',
-        'category_name_en',
-        'category_name_fi',
-        'nav_element',
-        'use_category_url',
-        'url',
-    ),
-}
-
-# Search is independent of ModelAdmin search. All lookups are explicit and use
-# scalar fields or forward relationships, never a member or a voter join.
-SAFE_SEARCH_FIELDS: dict[tuple[str, str], tuple[str, ...]] = {
-    ('ads', 'adurl'): ('ad_url', 'company_url'),
-    ('archive', 'documentcollection'): ('title',),
-    ('attendance', 'attendancechange'): ('event__title',),
-    ('attendance', 'attendanceevent'): ('title', 'slug'),
-    ('billing', 'eventbillingconfiguration'): ('event__title', 'event__slug'),
-    ('billing', 'eventinvoice'): ('invoice_number', 'reference_number', 'participant__event__title'),
-    ('booking', 'booking'): ('room__name',),
-    ('booking', 'closure'): ('room__name',),
-    ('booking', 'room'): ('name',),
-    ('ctf', 'ctf'): ('title', 'slug'),
-    ('ctf', 'flag'): ('title', 'slug', 'ctf__title', 'ctf__slug'),
-    ('ctf', 'guess'): ('ctf__title', 'flag__title'),
-    ('ctf', 'postmortem'): ('ctf__title', 'ctf__slug'),
-    ('events', 'event'): ('title', 'slug'),
-    ('events', 'eventattendees'): ('event__title',),
-    ('exambank', 'examarchive'): ('title',),
-    ('expenses', 'expenseclaim'): ('status', 'payment_method'),
-    ('functionaries', 'functionary'): ('functionary_role__title',),
-    ('functionaries', 'functionaryrole'): ('title',),
-    ('gallery', 'album'): ('title',),
-    ('instagram', 'igurl'): ('shortcode', 'url'),
-    ('lucia', 'candidate'): ('title', 'slug'),
-    ('members', 'member'): ('membership_type__name',),
-    ('members', 'membershiptype'): ('name',),
-    ('members', 'subscription'): ('name',),
-    ('members', 'subscriptionpayment'): ('subscription__name',),
-    ('news', 'category'): ('name', 'slug'),
-    ('news', 'post'): ('title', 'slug', 'category__name', 'category__slug'),
-    ('polls', 'question'): ('question_text',),
-    ('publications', 'pdffile'): ('title', 'slug', 'collection__title'),
-    ('publications', 'publicationcollection'): ('title', 'slug'),
-    ('staticpages', 'staticpage'): ('title', 'slug'),
-    ('staticpages', 'staticpagenav'): ('category_name',),
-}
-PERSONAL_DATA_SAFE_SEARCH_FIELDS = {key: SAFE_SEARCH_FIELDS.get(key, ()) for key in PERSONAL_DATA_MODELS}
-
-# Defense in depth for the explicit read/write allowlists.
-SECRET_FIELD_NAMES: frozenset[str] = frozenset(
-    {
-        'password',
-        'password_hash',
-        'passcode',
-        'code_secret',
-        'flag',
-        'token',
-        'token_hash',
-        'token_checksum',
-        'handle_key',
-        'client_secret',
-        'pdf_source_state',
-    }
-)
-
-
-@dataclass(frozen=True)
-class HandleContext:
-    """Identifies the active token for pseudonymous handle derivation and tracking."""
-
-    handle_key: str
-    owner_member: Any
-    personal_token: PersonalToken | None = None
-    oauth_token: Any | None = None
-
-    def derive(self, app_label: str, model_name: str, pk: Any, *, target_member: Any = None) -> str:
-        handle = derive_handle(self.handle_key, app_label, model_name, pk)
-        self.record_mapping(
-            handle=handle,
-            app_label=app_label,
-            model_name=model_name,
-            pk=pk,
-            target_member=target_member,
-        )
-        return handle
-
-    def derive_for_member(self, member: Any) -> str:
-        return self.derive('members', 'member', member.pk, target_member=member)
-
-    def record_mapping(
-        self,
-        *,
-        handle: str,
-        app_label: str,
-        model_name: str,
-        pk: Any,
-        target_member: Any = None,
-    ) -> None:
-        if self.personal_token is not None:
-            TokenHandleMapping.objects.update_or_create(
-                personal_token=self.personal_token,
-                handle=handle,
-                defaults={
-                    'member': self.owner_member,
-                    'target_app_label': app_label,
-                    'target_model_name': model_name,
-                    'target_pk': str(pk),
-                    'target_member': target_member,
-                },
-            )
-        elif self.oauth_token is not None:
-            TokenHandleMapping.objects.update_or_create(
-                oauth_token=self.oauth_token,
-                handle=handle,
-                defaults={
-                    'member': self.owner_member,
-                    'target_app_label': app_label,
-                    'target_model_name': model_name,
-                    'target_pk': str(pk),
-                    'target_member': target_member,
-                },
-            )
-
-    def resolve_member_pk(self, handle: str) -> int | None:
-        if not handle:
-            return None
-        qs = TokenHandleMapping.objects.filter(
-            handle=handle,
-            target_app_label='members',
-            target_model_name='member',
-        )
-        if self.personal_token is not None:
-            qs = qs.filter(personal_token=self.personal_token)
-        elif self.oauth_token is not None:
-            qs = qs.filter(oauth_token=self.oauth_token)
-        else:
-            return None
-        mapping = qs.first()
-        if mapping is None:
-            return None
-        try:
-            return int(mapping.target_pk)
-        except TypeError, ValueError:
-            return None
-
-
-def get_oauth_token_handle_key(oauth_token) -> str:
-    record, _created = OAuthTokenHandleKey.objects.get_or_create(oauth_token=oauth_token)
-    return record.handle_key
-
-
-def derive_handle(handle_key: str, app_label: str, model_name: str, pk: Any) -> str:
-    """Derive a per-token pseudonymous handle such as ``m_7c3f9a2b41de``.
-
-    Computes the first 12 hex characters of
-    ``HMAC-SHA256(key=handle_key, message="<app>.<model>:<pk>")``.
-    """
-    key_bytes = bytes.fromhex(handle_key)
-    message = f'{app_label}.{model_name}:{pk}'.encode()
-    digest = hmac.new(key_bytes, message, hashlib.sha256).hexdigest()[:12]
-    prefix = 'm' if (app_label == 'members' and model_name == 'member') else 'h'
-    return f'{prefix}_{digest}'
-
-
-def is_model_exposed(model: type[models.Model]) -> bool:
-    key = (model._meta.app_label, model._meta.model_name or '')
-    return is_app_exposed(key[0]) and (key in GENERIC_READ_FIELDS or key in PERSONAL_DATA_MODELS)
-
-
-def is_personal_data_model(model: type[models.Model]) -> bool:
-    return (model._meta.app_label, model._meta.model_name) in PERSONAL_DATA_MODELS
+__all__ = [
+    'GENERIC_READ_FIELDS',
+    'HandleContext',
+    'PERSONAL_DATA_MODELS',
+    'PERSONAL_DATA_SAFE_SEARCH_FIELDS',
+    'SAFE_SEARCH_FIELDS',
+    'SECRET_FIELD_NAMES',
+    'derive_handle',
+    'get_oauth_token_handle_key',
+    'is_model_exposed',
+    'is_personal_data_model',
+    'sanitize_arguments_for_audit',
+    'serialize_instance',
+]
 
 
 def _to_json_value(value: Any) -> Any:
@@ -387,40 +62,10 @@ def _is_file_field(field: models.Field) -> bool:
     return isinstance(field, models.FileField)
 
 
-def serialize_instance(obj: models.Model, handle_ctx: HandleContext) -> dict[str, Any]:
-    """Serialize a model instance strictly through allowlists and pseudonymous handles."""
-    if not is_model_exposed(type(obj)):
-        return {}
-    key = (obj._meta.app_label, obj._meta.model_name)
-    if key == ('members', 'member'):
-        return _serialize_member(obj, handle_ctx)
-    if key == ('members', 'subscriptionpayment'):
-        return _serialize_subscription_payment(obj, handle_ctx)
-    if key == ('billing', 'eventinvoice'):
-        return _serialize_event_invoice(obj, handle_ctx)
-    if key == ('expenses', 'expenseclaim'):
-        return _serialize_expense_claim(obj, handle_ctx)
-    if key == ('expenses', 'expensesignature'):
-        return _serialize_expense_signature(obj, handle_ctx)
-    if key == ('attendance', 'attendancechange'):
-        return _serialize_attendance_change(obj, handle_ctx)
-    if key == ('attendance', 'nonmemberattendee'):
-        return _serialize_non_member_attendee(obj, handle_ctx)
-    if key == ('events', 'eventattendees'):
-        return _serialize_event_attendee(obj, handle_ctx)
-    if key == ('booking', 'booking'):
-        return _serialize_booking(obj, handle_ctx)
-    if key == ('functionaries', 'functionary'):
-        return _serialize_functionary(obj, handle_ctx)
-    if key == ('ctf', 'guess'):
-        return _serialize_ctf_guess(obj, handle_ctx)
-    return _serialize_generic_content_model(obj, handle_ctx)
-
-
 def _serialize_member(member: Any, handle_ctx: HandleContext) -> dict[str, Any]:
     handle = handle_ctx.derive_for_member(member)
     membership_type = getattr(member, 'membership_type', None)
-    data: dict[str, Any] = {
+    return {
         'handle': handle,
         'membership_type': membership_type.name if membership_type is not None else None,
         'is_active': bool(member.is_active),
@@ -429,7 +74,6 @@ def _serialize_member(member: Any, handle_ctx: HandleContext) -> dict[str, Any]:
         'year_of_admission': member.year_of_admission,
         'archive_access_eligible': bool(member.archive_access_eligible),
     }
-    return data
 
 
 def _serialize_subscription_payment(payment: Any, handle_ctx: HandleContext) -> dict[str, Any]:
@@ -561,6 +205,21 @@ def _serialize_ctf_guess(guess: Any, handle_ctx: HandleContext) -> dict[str, Any
     }
 
 
+_PERSONAL_DATA_SERIALIZERS: dict[tuple[str, str], Callable[[Any, HandleContext], dict[str, Any]]] = {
+    ('members', 'member'): _serialize_member,
+    ('members', 'subscriptionpayment'): _serialize_subscription_payment,
+    ('billing', 'eventinvoice'): _serialize_event_invoice,
+    ('expenses', 'expenseclaim'): _serialize_expense_claim,
+    ('expenses', 'expensesignature'): _serialize_expense_signature,
+    ('attendance', 'attendancechange'): _serialize_attendance_change,
+    ('attendance', 'nonmemberattendee'): _serialize_non_member_attendee,
+    ('events', 'eventattendees'): _serialize_event_attendee,
+    ('booking', 'booking'): _serialize_booking,
+    ('functionaries', 'functionary'): _serialize_functionary,
+    ('ctf', 'guess'): _serialize_ctf_guess,
+}
+
+
 def _hidden_translation_field_names(model: type[models.Model]) -> set[str]:
     """Hide translated columns for languages outside the active site languages."""
     active_langs = {code for code, _label in getattr(settings, 'LANGUAGES', ())}
@@ -607,15 +266,12 @@ def _serialize_generic_content_model(obj: models.Model, handle_ctx: HandleContex
     return data
 
 
-def sanitize_arguments_for_audit(arguments: dict[str, Any] | None) -> str:
-    """Store only coarse, bounded metadata, never submitted values or keys."""
-    summary: dict[str, int | bool] = {}
-    if arguments:
-        data = arguments.get('data')
-        if isinstance(data, dict):
-            summary['data_field_count'] = min(len(data), 100)
-        if 'search' in arguments:
-            summary['search_provided'] = True
-        if 'cursor' in arguments:
-            summary['cursor_provided'] = True
-    return json.dumps(summary)
+def serialize_instance(obj: models.Model, handle_ctx: HandleContext) -> dict[str, Any]:
+    """Serialize a model instance strictly through allowlists and pseudonymous handles."""
+    if not is_model_exposed(type(obj)):
+        return {}
+    key = (obj._meta.app_label, obj._meta.model_name or '')
+    serializer = _PERSONAL_DATA_SERIALIZERS.get(key)
+    if serializer is not None:
+        return serializer(obj, handle_ctx)
+    return _serialize_generic_content_model(obj, handle_ctx)

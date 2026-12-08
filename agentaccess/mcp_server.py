@@ -228,7 +228,7 @@ async def _send_json_response(
     *,
     extra_headers: list[tuple[bytes, bytes]] | None = None,
 ) -> None:
-    body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+    body = json.dumps(payload, ensure_ascii=False).encode()
     headers: list[tuple[bytes, bytes]] = [
         (b'content-type', b'application/json'),
         (b'content-length', str(len(body)).encode('ascii')),
@@ -350,9 +350,42 @@ class MCPASGIApplication:
                 return
 
     async def _handle_mcp_http(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if not await self._check_endpoint_and_method(scope, send):
+            return
+
+        headers = _extract_headers(scope)
+        client_tuple = scope.get('client')
+        remote_addr = client_tuple[0] if client_tuple else None
+        client_ip = get_client_ip_from_headers(headers, remote_addr)
+        max_body = int(getattr(settings, 'MCP_MAX_REQUEST_BODY_BYTES', 256 * 1024))
+
+        if not await self._check_content_length(headers, max_body, send):
+            return
+
+        resolved = await self._authenticate_request(headers, send)
+        if resolved is None:
+            return
+
+        if not await self._enforce_rate_limit(resolved, client_ip, send):
+            return
+
+        body_bytes = await self._read_bounded_body(receive, max_body, send)
+        if body_bytes is None:
+            return
+
+        rpc_method, tool_name = _extract_tool_call_name(headers, body_bytes)
+        if not await self._enforce_step_up_scope(rpc_method, tool_name, resolved, client_ip, send):
+            return
+
+        if rpc_method == 'server/discover':
+            await self._audit_discover(resolved, client_ip)
+
+        await self._dispatch_to_sdk(scope, body_bytes, resolved, client_ip, send)
+
+    async def _check_endpoint_and_method(self, scope: Scope, send: Send) -> bool:
         if not getattr(settings, 'MCP_ENABLED', False):
             await _send_json_response(send, 404, {'error': {'code': 'not_found', 'message': 'Not found'}})
-            return
+            return False
 
         method = scope.get('method', 'GET').upper()
         if method != 'POST':
@@ -362,15 +395,10 @@ class MCPASGIApplication:
                 {'error': {'code': 'method_not_allowed', 'message': 'POST required'}},
                 extra_headers=[(b'allow', b'POST')],
             )
-            return
+            return False
+        return True
 
-        headers = _extract_headers(scope)
-        client_tuple = scope.get('client')
-        remote_addr = client_tuple[0] if client_tuple else None
-        client_ip = get_client_ip_from_headers(headers, remote_addr)
-
-        # 1. Body size check before auth/parsing (read & buffer once so we can inspect & replay).
-        max_body = int(getattr(settings, 'MCP_MAX_REQUEST_BODY_BYTES', 256 * 1024))
+    async def _check_content_length(self, headers: dict[str, str], max_body: int, send: Send) -> bool:
         content_length = headers.get('content-length')
         if content_length is not None:
             try:
@@ -380,11 +408,13 @@ class MCPASGIApplication:
                         413,
                         {'error': {'code': 'payload_too_large', 'message': 'Request body exceeds limit.'}},
                     )
-                    return
+                    return False
             except ValueError:
                 pass
+        return True
 
-        # 2. Strict Bearer-only authentication (never session cookies).
+    async def _authenticate_request(self, headers: dict[str, str], send: Send) -> ResolvedToken | None:
+        # Strict Bearer-only authentication (never session cookies).
         auth_header = headers.get('authorization', '')
         if not auth_header.lower().startswith('bearer '):
             www_auth = build_www_authenticate(error='invalid_token', description='Bearer token required')
@@ -394,7 +424,7 @@ class MCPASGIApplication:
                 {'error': {'code': 'unauthorized', 'message': 'Bearer token required.'}},
                 extra_headers=[(b'www-authenticate', www_auth.encode('latin-1'))],
             )
-            return
+            return None
 
         raw_token = auth_header[7:].strip()
         resolved = await _run_db(verify_bearer_token_sync, raw_token)
@@ -406,9 +436,10 @@ class MCPASGIApplication:
                 {'error': {'code': 'unauthorized', 'message': 'Invalid or expired bearer token.'}},
                 extra_headers=[(b'www-authenticate', www_auth.encode('latin-1'))],
             )
-            return
+            return None
+        return resolved
 
-        # 3. Per-token rate limiting.
+    async def _enforce_rate_limit(self, resolved: ResolvedToken, client_ip: str | None, send: Send) -> bool:
         allowed, retry_after = await _run_db(check_token_rate_limit, resolved.rate_limit_key)
         if not allowed:
             await _run_db(
@@ -427,9 +458,10 @@ class MCPASGIApplication:
                 {'error': {'code': 'rate_limited', 'message': 'Rate limit exceeded.'}},
                 extra_headers=[(b'retry-after', str(retry_after).encode('ascii'))],
             )
-            return
+            return False
+        return True
 
-        # 4. Read request body with strict byte cap so we can enforce step-up 403 insufficient_scope.
+    async def _read_bounded_body(self, receive: Receive, max_body: int, send: Send) -> bytes | None:
         body_chunks = bytearray()
         while True:
             msg = await receive()
@@ -442,63 +474,80 @@ class MCPASGIApplication:
                     413,
                     {'error': {'code': 'payload_too_large', 'message': 'Request body exceeds limit.'}},
                 )
-                return
+                return None
             body_chunks.extend(chunk)
             if not msg.get('more_body', False):
                 break
-        body_bytes = bytes(body_chunks)
+        return bytes(body_chunks)
 
-        # 5. Step-up 403 insufficient_scope for tools/call when token lacks the app scope.
-        rpc_method, tool_name = _extract_tool_call_name(headers, body_bytes)
-        if rpc_method == 'tools/call' and tool_name:
-            spec = await _run_db(resolve_tool_spec_by_name, tool_name)
-            if spec is not None and spec.required_scope not in resolved.scopes:
-                www_auth = build_www_authenticate(
-                    error='insufficient_scope',
-                    description=f'Missing required scope: {spec.required_scope}',
-                    scope=spec.required_scope,
-                )
-                await _run_db(
-                    record_audit_event,
-                    action=spec.audit_action,
-                    outcome=AgentAuditLog.OUTCOME_INSUFFICIENT_SCOPE,
-                    member=resolved.member,
-                    personal_token=resolved.personal_token,
-                    oauth_token=resolved.oauth_token,
-                    client_name=resolved.client_name,
-                    tool=tool_name,
-                    app_label=spec.app_label,
-                    model_name=spec.model_name,
-                    ip_address=client_ip,
-                )
-                await _send_json_response(
-                    send,
-                    403,
-                    {
-                        'error': {
-                            'code': 'insufficient_scope',
-                            'message': f'Missing required scope: {spec.required_scope}',
-                            'required_scope': spec.required_scope,
-                        }
-                    },
-                    extra_headers=[(b'www-authenticate', www_auth.encode('latin-1'))],
-                )
-                return
+    async def _enforce_step_up_scope(
+        self,
+        rpc_method: str | None,
+        tool_name: str | None,
+        resolved: ResolvedToken,
+        client_ip: str | None,
+        send: Send,
+    ) -> bool:
+        if rpc_method != 'tools/call' or not tool_name:
+            return True
 
-        if rpc_method == 'server/discover':
-            await _run_db(
-                record_audit_event,
-                action=AgentAuditLog.ACTION_DISCOVER,
-                outcome=AgentAuditLog.OUTCOME_OK,
-                member=resolved.member,
-                personal_token=resolved.personal_token,
-                oauth_token=resolved.oauth_token,
-                client_name=resolved.client_name,
-                tool='server/discover',
-                ip_address=client_ip,
-            )
+        spec = await _run_db(resolve_tool_spec_by_name, tool_name)
+        if spec is None or spec.required_scope in resolved.scopes:
+            return True
 
-        # Replay buffered body to the MCP SDK transport.
+        www_auth = build_www_authenticate(
+            error='insufficient_scope',
+            description=f'Missing required scope: {spec.required_scope}',
+            scope=spec.required_scope,
+        )
+        await _run_db(
+            record_audit_event,
+            action=spec.audit_action,
+            outcome=AgentAuditLog.OUTCOME_INSUFFICIENT_SCOPE,
+            member=resolved.member,
+            personal_token=resolved.personal_token,
+            oauth_token=resolved.oauth_token,
+            client_name=resolved.client_name,
+            tool=tool_name,
+            app_label=spec.app_label,
+            model_name=spec.model_name,
+            ip_address=client_ip,
+        )
+        await _send_json_response(
+            send,
+            403,
+            {
+                'error': {
+                    'code': 'insufficient_scope',
+                    'message': f'Missing required scope: {spec.required_scope}',
+                    'required_scope': spec.required_scope,
+                }
+            },
+            extra_headers=[(b'www-authenticate', www_auth.encode('latin-1'))],
+        )
+        return False
+
+    async def _audit_discover(self, resolved: ResolvedToken, client_ip: str | None) -> None:
+        await _run_db(
+            record_audit_event,
+            action=AgentAuditLog.ACTION_DISCOVER,
+            outcome=AgentAuditLog.OUTCOME_OK,
+            member=resolved.member,
+            personal_token=resolved.personal_token,
+            oauth_token=resolved.oauth_token,
+            client_name=resolved.client_name,
+            tool='server/discover',
+            ip_address=client_ip,
+        )
+
+    async def _dispatch_to_sdk(
+        self,
+        scope: Scope,
+        body_bytes: bytes,
+        resolved: ResolvedToken,
+        client_ip: str | None,
+        send: Send,
+    ) -> None:
         body_sent = False
 
         async def replay_receive() -> Message:

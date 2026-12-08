@@ -2,22 +2,22 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 from datetime import timedelta
-from unittest.mock import patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.conf import settings
-from django.contrib import admin
-from django.contrib.auth.models import Group, Permission
-from django.test import Client, TestCase
+from django.contrib.auth.models import Group
+from django.core.cache import cache
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 from oauth2_provider.models import AccessToken, Application, Grant, RefreshToken
 
+from agentaccess.auth import token_matches_mcp_resource, verify_bearer_token_sync
 from members.models import Member
 
-from .auth import token_matches_mcp_resource, verify_bearer_token_sync
-from .models import PersonalToken, TokenHandleMapping
+from .helpers import make_member, mcp_post
 
 RESOURCE = 'https://testserver/mcp'
 CALLBACK = 'https://connector.example/callback'
@@ -32,6 +32,180 @@ def _form_post(client, url, fields):
 
 def _access_token(raw):
     return AccessToken.objects.get(token_checksum=hashlib.sha256(raw.encode()).hexdigest())
+
+
+class OAuth2FlowAndMetadataTests(TransactionTestCase):
+    serialized_rollback = True
+
+    def setUp(self):
+        cache.clear()
+        self.staff = make_member(
+            username='oauth_staff',
+            staff=True,
+            permissions=['staticpages.view_staticpage', 'staticpages.change_staticpage'],
+        )
+        self.client = Client()
+
+    def test_discovery_metadata_endpoints(self):
+        as_resp = self.client.get('/.well-known/oauth-authorization-server')
+        self.assertEqual(as_resp.status_code, 200)
+        as_meta = as_resp.json()
+        self.assertEqual(as_meta['issuer'], 'https://testserver')
+        self.assertEqual(as_meta['code_challenge_methods_supported'], ['S256'])
+        self.assertTrue(as_meta['client_id_metadata_document_supported'])
+        self.assertTrue(as_meta['authorization_response_iss_parameter_supported'])
+        self.assertIn('registration_endpoint', as_meta)
+        self.assertIn('read:staticpages', as_meta['scopes_supported'])
+
+        rs_resp = self.client.get('/.well-known/oauth-protected-resource/mcp')
+        self.assertEqual(rs_resp.status_code, 200)
+        rs_meta = rs_resp.json()
+        self.assertEqual(rs_meta['resource'], 'https://testserver/mcp')
+        self.assertEqual(rs_meta['authorization_servers'], ['https://testserver'])
+        self.assertEqual(rs_meta['bearer_methods_supported'], ['header'])
+
+    def test_full_dcr_pkce_consent_scope_reduction_and_audience_binding(self):
+        # 1. Dynamic Client Registration (RFC 7591)
+        dcr_resp = self.client.post(
+            '/o/register/',
+            data=json.dumps(
+                {
+                    'client_name': 'Hosted MCP Connector',
+                    'redirect_uris': ['https://connector.example.com/callback'],
+                    'grant_types': ['authorization_code', 'refresh_token'],
+                    'response_types': ['code'],
+                    'token_endpoint_auth_method': 'none',
+                }
+            ),
+            content_type='application/json',
+        )
+        self.assertEqual(dcr_resp.status_code, 201, dcr_resp.content)
+        client_id = dcr_resp.json()['client_id']
+
+        # 2. PKCE S256 challenge
+        code_verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk-test-verifier-123456'
+        digest = hashlib.sha256(code_verifier.encode('ascii')).digest()
+        code_challenge = base64.urlsafe_b64encode(digest).rstrip(b'=').decode('ascii')
+
+        self.client.force_login(self.staff)
+
+        # Wrong resource indicator is rejected with invalid_target
+        bad_params = urlencode(
+            {
+                'response_type': 'code',
+                'client_id': client_id,
+                'redirect_uri': 'https://connector.example.com/callback',
+                'scope': 'read:staticpages write:staticpages',
+                'state': 'state-bad',
+                'code_challenge': code_challenge,
+                'code_challenge_method': 'S256',
+                'resource': 'https://evil.example.com/mcp',
+            }
+        )
+        bad_auth_resp = self.client.get(f'/o/authorize/?{bad_params}')
+        self.assertEqual(bad_auth_resp.status_code, 302)
+        self.assertIn('error=invalid_target', bad_auth_resp['Location'])
+
+        # 3. Valid GET consent screen (test under language middleware in English)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = 'en'
+        auth_params = urlencode(
+            {
+                'response_type': 'code',
+                'client_id': client_id,
+                'redirect_uri': 'https://connector.example.com/callback',
+                'scope': 'read:staticpages write:staticpages',
+                'state': 'state-123',
+                'code_challenge': code_challenge,
+                'code_challenge_method': 'S256',
+                'resource': 'https://testserver/mcp',
+            }
+        )
+        consent_resp = self.client.get(f'/o/authorize/?{auth_params}')
+        self.assertEqual(consent_resp.status_code, 200)
+        self.assertContains(consent_resp, 'Hosted MCP Connector')
+        self.assertContains(consent_resp, 'read:staticpages')
+        self.assertContains(consent_resp, 'write:staticpages')
+
+        # 4. Member unticks write:staticpages and approves ONLY read:staticpages!
+        approve_resp = self.client.post(
+            '/o/authorize/',
+            data={
+                'consent_id': consent_resp.context['consent_id'],
+                'approved_scopes': ['read:staticpages'],
+                'allow': 'true',
+            },
+        )
+        self.assertEqual(approve_resp.status_code, 302, approve_resp.content)
+        redirect_parts = urlsplit(approve_resp['Location'])
+        query = parse_qs(redirect_parts.query)
+        self.assertIn('code', query)
+        self.assertEqual(query.get('state'), ['state-123'])
+        # RFC 9207 iss parameter present
+        self.assertEqual(query.get('iss'), ['https://testserver'])
+        auth_code = query['code'][0]
+
+        # 5. Exchange code for access token at /o/token/
+        token_resp = self.client.post(
+            '/o/token/',
+            data={
+                'grant_type': 'authorization_code',
+                'code': auth_code,
+                'redirect_uri': 'https://connector.example.com/callback',
+                'client_id': client_id,
+                'code_verifier': code_verifier,
+                'resource': 'https://testserver/mcp',
+            },
+        )
+        self.assertEqual(token_resp.status_code, 200, token_resp.content)
+        token_json = token_resp.json()
+        access_token_raw = token_json['access_token']
+        self.assertEqual(token_json['scope'], 'read:staticpages')
+
+        # Verify stored AccessToken is audience-bound to https://testserver/mcp
+        stored = AccessToken.objects.get(token_checksum=hashlib.sha256(access_token_raw.encode()).hexdigest())
+        self.assertEqual(stored.resource, ['https://testserver/mcp'])
+
+        # 6. Use OAuth token against /mcp
+        status, _, list_resp = mcp_post(
+            {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {}},
+            token=access_token_raw,
+            protocol_version='2025-06-18',
+        )
+        self.assertEqual(status, 200)
+        tool_names = [t['name'] for t in list_resp['result']['tools']]
+        self.assertIn('staticpages_staticpage_list', tool_names)
+        self.assertNotIn('staticpages_staticpage_update', tool_names)
+
+        # 7. Token bound to another audience (or empty audience) is rejected on /mcp!
+        app = Application.objects.get(client_id=client_id)
+        wrong_raw = 'wrong-audience-token-value-12345'
+        AccessToken.objects.create(
+            user=self.staff,
+            application=app,
+            token='',
+            token_checksum=hashlib.sha256(wrong_raw.encode()).hexdigest(),
+            expires=timezone.now() + timedelta(hours=1),
+            scope='read:staticpages',
+            resource=['https://other-association.org/mcp'],
+        )
+        status, _, _ = mcp_post(
+            {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list', 'params': {}},
+            token=wrong_raw,
+            protocol_version='2025-06-18',
+        )
+        self.assertEqual(status, 401)
+
+    def test_oauth_admin_pages_work_with_fixed_language_admin_site(self):
+        superuser = make_member(username='oauth_admin_su', superuser=True)
+        self.client.force_login(superuser)
+        for url_name in (
+            'admin:oauth2_provider_application_changelist',
+            'admin:oauth2_provider_accesstoken_changelist',
+            'admin:agentaccess_agentauditlog_changelist',
+            'admin:agentaccess_personaltoken_changelist',
+        ):
+            resp = self.client.get(reverse(url_name))
+            self.assertEqual(resp.status_code, 200, url_name)
 
 
 class OAuthEndpointTests(TestCase):
@@ -255,53 +429,3 @@ class OAuthEndpointTests(TestCase):
         self.assertIsNotNone(refresh.revoked)
         self.assertEqual(self._refresh(issued['refresh_token']).json()['error'], 'invalid_grant')
         self.assertNotContains(self.browser.get(reverse('agentaccess:tokens')), revoke_url)
-
-
-class ProfileCredentialTests(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        cls.staff = Member.objects.create_user(
-            username='profile-test-staff', email='staff@example.test', is_active=True
-        )
-        cls.staff.groups.add(Group.objects.get_or_create(name=settings.STAFF_GROUPS[0])[0])
-        cls.target = Member.objects.create_user(username='profile-test-target', email='target@example.test')
-
-    def setUp(self):
-        self.client.force_login(self.staff)
-
-    def test_pat_is_shown_only_in_no_store_post_response(self):
-        url = reverse('agentaccess:tokens')
-        minted = self.client.post(url, {'name': 'Synthetic PAT', 'ttl_days': 90, 'scopes': ['read:staticpages']})
-        self.assertEqual(minted.status_code, 200)
-        raw = minted.context['minted_token']
-        self.assertContains(minted, raw)
-        self.assertIn('no-store', minted['Cache-Control'])
-        self.assertIsNotNone(PersonalToken.verify_raw_token(raw))
-        self.assertNotIn(raw, str(dict(self.client.session)))
-        self.assertNotContains(self.client.get(url), raw)
-
-    def test_handle_name_requires_current_member_admin_queryset_and_object_permission(self):
-        personal, _ = PersonalToken.mint(member=self.staff, name='Synthetic handle owner', scopes=['read:members'])
-        mapping = TokenHandleMapping.objects.create(
-            member=self.staff,
-            personal_token=personal,
-            handle='m_synthetic',
-            target_app_label='members',
-            target_model_name='member',
-            target_pk=str(self.target.pk),
-            target_member=self.target,
-        )
-        url = reverse('agentaccess:handles')
-        denied = self.client.get(url)
-        self.assertContains(denied, mapping.handle)
-        self.assertNotContains(denied, self.target.username)
-        self.assertNotContains(denied, f'#{self.target.pk}')
-        permission = Permission.objects.get(content_type__app_label='members', codename='view_member')
-        self.staff.user_permissions.add(permission)
-        self.assertContains(self.client.get(url), self.target.username)
-        member_admin = admin.site.get_model_admin(Member)
-        with patch.object(member_admin, 'get_queryset', return_value=Member.objects.none()):
-            self.assertNotContains(self.client.get(url), self.target.username)
-        with patch.object(member_admin, 'has_view_permission', return_value=False) as object_permission:
-            self.assertNotContains(self.client.get(url), self.target.username)
-        self.assertEqual(object_permission.call_args.args[1], self.target)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 from datetime import timedelta
 from unittest.mock import patch
@@ -8,6 +10,10 @@ from django.test import TestCase
 from django.utils import timezone
 
 from ads.models import AdUrl
+from agentaccess.admin_bridge import ToolExecutionError, build_all_tool_specs, execute_tool_sync
+from agentaccess.auth import ResolvedToken
+from agentaccess.models import PersonalToken
+from agentaccess.privacy import HandleContext, sanitize_arguments_for_audit, serialize_instance
 from attendance.models import AttendanceChange, AttendanceEvent, AttendancePoll
 from booking.models import Booking, Room
 from ctf.models import Ctf, Flag
@@ -16,11 +22,6 @@ from members.models import Member, MembershipType
 from news.models import Category, Post
 from polls.models import Question, Vote
 from publications.models import PublicationCollection
-
-from .admin_bridge import ToolExecutionError, build_all_tool_specs, execute_tool_sync
-from .auth import ResolvedToken
-from .models import PersonalToken
-from .privacy import HandleContext, sanitize_arguments_for_audit, serialize_instance
 
 
 class BridgePolicyTests(TestCase):
