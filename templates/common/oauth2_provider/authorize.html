@@ -20,14 +20,12 @@
           <div class="alert alert-info" role="note">
             {% trans 'Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder.' %}
           </div>
-          <form id="authorizationForm" method="post">
+          <form id="authorizationForm"
+                method="post"
+                action="{% url 'oauth2_provider:authorize' %}">
             {% csrf_token %}
-            <input type="hidden" name="scopes_submitted" value="1">
-            {% for field in form %}
-              {% if field.is_hidden %}{{ field }}{% endif %}
-            {% endfor %}
-            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-            {% if form.errors %}<div class="alert alert-danger">{{ form.errors }}</div>{% endif %}
+            <input type="hidden" name="consent_id" value="{{ consent_id }}">
+            {% if validation_error %}<div class="alert alert-danger" role="alert">{{ validation_error }}</div>{% endif %}
             <fieldset class="mb-3">
               <legend class="h5">{% trans 'Begärda behörighetsområden' %}</legend>
               <p class="form-text">
@@ -55,7 +53,7 @@
                             <input type="checkbox"
                                    name="approved_scopes"
                                    value="{{ group.read_scope }}"
-                                   checked>
+                                   {% if group.read_scope in selected_scopes %}checked{% endif %}>
                             <code>{{ group.read_scope }}</code>
                           </label>
                         {% else %}
@@ -68,7 +66,7 @@
                             <input type="checkbox"
                                    name="approved_scopes"
                                    value="{{ group.write_scope }}"
-                                   checked>
+                                   {% if group.write_scope in selected_scopes %}checked{% endif %}>
                             <code>{{ group.write_scope }}</code>
                           </label>
                         {% else %}
@@ -81,7 +79,7 @@
                             <input type="checkbox"
                                    name="approved_scopes"
                                    value="{{ group.delete_scope }}"
-                                   checked>
+                                   {% if group.delete_scope in selected_scopes %}checked{% endif %}>
                             <code>{{ group.delete_scope }}</code>
                           </label>
                         {% else %}

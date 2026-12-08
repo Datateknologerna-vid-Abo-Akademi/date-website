@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import mcp_types as types
 from asgiref.sync import sync_to_async
 from django.conf import settings
-from django.db import close_old_connections
+from django.db import close_old_connections, transaction
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
@@ -89,6 +89,64 @@ async def _on_list_tools(
     return types.ListToolsResult(tools=tools)
 
 
+def _execute_audited_tool_sync(
+    resolved: ResolvedToken,
+    tool_name: str,
+    arguments: dict[str, Any],
+    ip_address: str | None,
+) -> types.CallToolResult:
+    # ModelAdmin writes and their success audit must commit or roll back together.
+    with transaction.atomic():
+        result_payload, app_label, model_name, obj_ref, audit_action = execute_tool_sync(
+            resolved=resolved,
+            tool_name=tool_name,
+            arguments=arguments,
+        )
+        record_audit_event(
+            action=audit_action,
+            outcome=AgentAuditLog.OUTCOME_OK,
+            member=resolved.member,
+            personal_token=resolved.personal_token,
+            oauth_token=resolved.oauth_token,
+            client_name=resolved.client_name,
+            tool=tool_name,
+            app_label=app_label,
+            model_name=model_name,
+            object_pk=obj_ref,
+            arguments=arguments,
+            ip_address=ip_address,
+        )
+        return types.CallToolResult(
+            content=[types.TextContent(type='text', text=json.dumps(result_payload, ensure_ascii=False))],
+            structured_content=result_payload,
+            is_error=False,
+        )
+
+
+def _audit_failed_tool_sync(
+    resolved: ResolvedToken,
+    tool_name: str,
+    arguments: dict[str, Any],
+    ip_address: str | None,
+    outcome: str,
+) -> None:
+    # Failure records are written outside the rolled-back tool transaction.
+    spec = resolve_tool_spec_by_name(tool_name)
+    record_audit_event(
+        action=spec.audit_action if spec is not None else AgentAuditLog.ACTION_ACTION,
+        outcome=outcome,
+        member=resolved.member,
+        personal_token=resolved.personal_token,
+        oauth_token=resolved.oauth_token,
+        client_name=resolved.client_name,
+        tool=spec.name if spec is not None else 'tools/call',
+        app_label=spec.app_label if spec is not None else '',
+        model_name=spec.model_name if spec is not None else '',
+        arguments=arguments,
+        ip_address=ip_address,
+    )
+
+
 async def _on_call_tool(
     ctx: ServerRequestContext[Any],
     params: types.CallToolRequestParams,
@@ -97,70 +155,22 @@ async def _on_call_tool(
     if resolved is None:
         return _build_tool_error_result('permission_denied', 'Authentication required.')
 
-    tool_name = params.name
-    arguments = dict(params.arguments or {})
-    ip_address = _current_client_ip_var.get()
+    call = (resolved, params.name, dict(params.arguments or {}), _current_client_ip_var.get())
+    try:
+        return await _run_db(_execute_audited_tool_sync, *call)
+    except ToolExecutionError as exc:
+        result = _build_tool_error_result(exc.code, exc.message, exc.details)
+        outcome = exc.audit_outcome
+    except Exception:
+        logger.exception('Unexpected error executing MCP tool')
+        result = _build_tool_error_result('error', 'Internal error executing tool.')
+        outcome = AgentAuditLog.OUTCOME_ERROR
 
     try:
-        result_payload, app_label, model_name, obj_ref, audit_action = await _run_db(
-            execute_tool_sync,
-            resolved=resolved,
-            tool_name=tool_name,
-            arguments=arguments,
-        )
-    except ToolExecutionError as exc:
-        spec = await _run_db(resolve_tool_spec_by_name, tool_name)
-        await _run_db(
-            record_audit_event,
-            action=spec.audit_action if spec is not None else AgentAuditLog.ACTION_ACTION,
-            outcome=exc.audit_outcome,
-            member=resolved.member,
-            personal_token=resolved.personal_token,
-            oauth_token=resolved.oauth_token,
-            client_name=resolved.client_name,
-            tool=tool_name,
-            app_label=spec.app_label if spec is not None else '',
-            model_name=spec.model_name if spec is not None else '',
-            arguments=arguments,
-            ip_address=ip_address,
-        )
-        return _build_tool_error_result(exc.code, exc.message, exc.details)
+        await _run_db(_audit_failed_tool_sync, *call, outcome)
     except Exception:
-        logger.exception('Unexpected error executing MCP tool %s', tool_name)
-        await _run_db(
-            record_audit_event,
-            action=AgentAuditLog.ACTION_ACTION,
-            outcome=AgentAuditLog.OUTCOME_ERROR,
-            member=resolved.member,
-            personal_token=resolved.personal_token,
-            oauth_token=resolved.oauth_token,
-            client_name=resolved.client_name,
-            tool=tool_name,
-            arguments=arguments,
-            ip_address=ip_address,
-        )
-        return _build_tool_error_result('error', 'Internal error executing tool.')
-
-    await _run_db(
-        record_audit_event,
-        action=audit_action,
-        outcome=AgentAuditLog.OUTCOME_OK,
-        member=resolved.member,
-        personal_token=resolved.personal_token,
-        oauth_token=resolved.oauth_token,
-        client_name=resolved.client_name,
-        tool=tool_name,
-        app_label=app_label,
-        model_name=model_name,
-        object_pk=obj_ref,
-        arguments=arguments,
-        ip_address=ip_address,
-    )
-    return types.CallToolResult(
-        content=[types.TextContent(type='text', text=json.dumps(result_payload, ensure_ascii=False))],
-        structured_content=result_payload,
-        is_error=False,
-    )
+        logger.exception('Failed to audit unsuccessful MCP call')
+    return result
 
 
 def build_mcp_server() -> Server[Any]:

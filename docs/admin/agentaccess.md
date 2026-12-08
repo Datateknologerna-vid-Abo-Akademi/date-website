@@ -16,7 +16,7 @@ Use personal access tokens for CLI and desktop clients (such as Claude Code or C
    - `read:<app>` — view records in that app.
    - `write:<app>` — create and edit records in that app. **Write never implies delete.**
    - `delete:<app>` — delete records in that app.
-4. Click **Skapa nyckel** and copy the token immediately. It is shown only once and cannot be retrieved later.
+4. Click **Skapa nyckel** and copy the token immediately. It is shown in the response to creating it and cannot be retrieved later.
 
 ## Connecting via OAuth (Hosted Connectors)
 
@@ -25,7 +25,7 @@ Hosted clients (such as claude.ai custom connectors) connect through OAuth 2.1:
 1. Point the client at `https://<your-site>/mcp`.
 2. You are redirected to the site's consent screen (`/o/authorize/`), which groups the requested scopes by app.
 3. Untick any scopes you do not want to grant before clicking **Godkänn**.
-4. You can revoke connected OAuth clients at any time from `/members/agent-access/` or in Django admin under **OAuth2 Provider**.
+4. You can revoke connected OAuth clients from `/members/agent-access/` or in Django admin under **OAuth2 Provider**. A connection stays on your profile while it can refresh, even after its access token expires.
 
 ## Personal Data & Handle Mapping
 
@@ -35,7 +35,7 @@ To avoid sending names, email addresses, phone numbers, addresses, IBANs, or rec
 - **Member, billing, expense, attendance, booking, and event attendee** tools return only coarse, allowlisted fields and replace people with per-token pseudonymous handles such as `m_7c3f9a2b41de`.
 - The same member gets a different handle on every token so transcripts from separate sessions cannot be linked.
 - **Note:** Pseudonymization reduces what leaves the site, but it is not anonymization — pseudonymized records are still sent to your agent's model provider.
-- To see which member a handle refers to, open **Handle-mappning** (`/members/agent-access/handles/`) and search for the handle. Only the token owner and superusers can view handle mappings.
+- To see which member a handle refers to, open **Handle-mappning** (`/members/agent-access/handles/`) and search for the handle. Only the token owner and superusers can view handle mappings. You see the identity only if you can currently view that member in Django admin.
 - Member writes are limited to activating and deactivating a member by handle (`member_activate` / `member_deactivate`, requiring `write:members`).
 
 ## Publishing HTML Content
@@ -44,6 +44,6 @@ An agent holding `write:staticpages` or `write:news` can create and edit HTML pa
 
 ## Audit Log & Admin History
 
-- Every tool call, denied request, token creation, and token revocation is recorded in **System › Agent Audit Log** (`/admin/agentaccess/agentauditlog/`). The log is read-only and filterable by member, token, app, action, and outcome. Personal-data actions store handles only.
+- Every tool call, denied request, token creation, and token revocation is recorded in **System › Agent Audit Log** (`/admin/agentaccess/agentauditlog/`). The log is read-only and filterable by member, token, app, action, and outcome. The audit log records metadata about tool calls, not the contents of searches or submitted text.
 - Every write also creates a standard Django admin `LogEntry` attributed to your account with the client name in the change message, so agent edits appear in each object's **History** page alongside human edits.
 - Staff tokens can also be revoked centrally in **System › Agent Tokens** (`/admin/agentaccess/personaltoken/`).

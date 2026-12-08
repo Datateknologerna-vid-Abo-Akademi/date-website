@@ -22,9 +22,12 @@
         </div>
         {% if minted_token %}
           <div class="alert alert-warning" role="alert">
-            <h5>{% trans 'Kopiera din nya nyckel nu' %}</h5>
+            <h5 id="minted-token-title">{% trans 'Kopiera din nya nyckel nu' %}</h5>
             <p>{% trans 'Denna nyckel visas bara en gång och kan inte hämtas igen efter att du laddat om sidan.' %}</p>
-            <pre class="p-2 bg-light border"><code>{{ minted_token }}</code></pre>
+            <pre class="p-2 bg-light border"
+                 role="region"
+                 aria-labelledby="minted-token-title"
+                 tabindex="0"><code>{{ minted_token }}</code></pre>
           </div>
         {% endif %}
         <section class="mt-4">

@@ -21,18 +21,19 @@ No third-party admin bridge code was vendored.
 
 ## Architecture
 
-- **`core/asgi.py`**: mounts `agentaccess.mcp_server.MCPASGIApplication` ahead of `core.routing.application` at `/mcp` (no trailing slash). Because `/mcp` sits outside Django middleware, it never accepts session cookies or CSRF-driven browser requests.
+- **`core/asgi.py`**: initializes Django through `core.routing`, then mounts `agentaccess.mcp_server.MCPASGIApplication` at `/mcp` (no trailing slash). Because `/mcp` sits outside Django middleware, it never accepts session cookies or CSRF-driven browser requests.
 - **`agentaccess/mcp_server.py`**:
   - Enforces `MCP_ENABLED` (returns `404` when off), `POST`-only (`405 Allow: POST`), request body cap (`MCP_MAX_REQUEST_BODY_BYTES`, default 256 KB -> `413`), Bearer-only auth (`401` with RFC 9728 `WWW-Authenticate`), per-token rate limiting (`MCP_RATE_LIMIT_PER_MINUTE`, default 60/min -> `429`), and step-up `403 insufficient_scope` with the missing scope in `WWW-Authenticate`.
   - Configures `TransportSecuritySettings` from `MCP_RESOURCE_URL`, `ALLOWED_HOSTS`, and `CSRF_TRUSTED_ORIGINS`.
+  - Records a successful tool call in the same transaction as its writes and Django admin history. The audit summary keeps metadata, not submitted text or search terms. The address comes from the server, or from a valid `CF-Connecting-IP` only when `TRUST_CLOUDFLARE_CLIENT_IP` is enabled and the origin is reachable only through Cloudflare.
   - Declares the `tools` capability only (`on_list_tools` and `on_call_tool`); resources, prompts, sampling, and subscriptions are excluded.
   - Serves stateless JSON responses for both `2026-07-28` (`server/discover`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`, no `Mcp-Session-Id`) and 2025-era (`initialize`) clients.
 - **`agentaccess/auth.py`**: verifies both `PersonalToken` (`mcp_<prefix>.<secret>`, SHA-256 digest lookup) and `oauth2_provider.AccessToken` (SHA-256 `token_checksum` lookup + strict RFC 8707 audience match against `MCP_RESOURCE_URL`). Reloads the owning `Member` on every call and rejects inactive or non-staff users immediately.
 - **`agentaccess/scopes.py`**: dynamically exposes `read:<app>`, `write:<app>`, and `delete:<app>` for installed local apps registered in `admin.site`, excluding infrastructure apps (`admin`, `auth`, `sessions`, `oauth2_provider`, `otp_*`, `agentaccess`, etc.) and sensitive apps (`harassment`, `feedback`, `alumni`). `write` never implies `delete`.
 - **`agentaccess/admin_bridge.py`**:
   - Builds a synthetic `HttpRequest` carrying the freshly loaded `Member` and an in-memory message sink.
-  - Generic reads: `<app>_<model>_list` (cursor pagination capped at 50, safe search) and `<app>_<model>_get`, starting from `ModelAdmin.get_queryset(request)` and checking `has_view_permission(request, obj)`.
-  - Generic writes/deletes: `<app>_<model>_create`, `_update`, `_delete` only for non-personal-data models whose `ModelAdmin` has no inlines. Writes run inside `transaction.atomic()` through `ModelAdmin.get_form()`, `save_form()`, `save_model()`, and `save_related()`; deletes check `ModelAdmin.get_deleted_objects()` and log via `log_deletions()` before calling `delete_model()`.
+  - Generic reads: `<app>_<model>_list` (cursor pagination capped at 50) and `<app>_<model>_get`, starting from `ModelAdmin.get_queryset(request)` and checking `has_view_permission(request, obj)`. A model needs an explicit read policy to have read tools. Output fields and search fields are allowlisted separately.
+  - Generic writes/deletes: `<app>_<model>_create`, `_update`, `_delete` are available only for reviewed, non-personal-data models whose `ModelAdmin` has no inlines. Writes intersect a field allowlist with the actual admin form and report persisted changes. Deletes require delete scope in each affected app and reject excluded, personal, or unreviewed cascade targets. A cascade that also edits related rows requires their write scope.
   - Curated tools:
     - `staticpages_staticpage_create` and `staticpages_staticpage_update` by `slug`, accepting `title_<lang>` and `content_<lang>` for enabled languages plus `members_only`.
     - `member_activate` and `member_deactivate` by pseudonymous handle (behind `write:members`), invoking `UserAdmin.activate_user` / `UserAdmin.deactivate_user`.
@@ -41,13 +42,13 @@ No third-party admin bridge code was vendored.
 - **`agentaccess/privacy.py`**:
   - Personal-data models (`members.member`, `members.subscriptionpayment`, `billing.eventinvoice`, `expenses.expenseclaim`, `expenses.expensesignature`, `attendance.attendancechange`, `attendance.nonmemberattendee`, `events.eventattendees`, `booking.booking`, `functionaries.functionary`, `ctf.guess`) are serialized through strict field allowlists with no generic write/delete tools.
   - Member references are replaced with per-token pseudonymous handles (`m_<12 hex>` from `HMAC-SHA256(key=token.handle_key, message="<app>.<model>:<pk>")`).
-  - Every emitted handle is stored in `TokenHandleMapping` so the token owner (or a superuser) can resolve it on `/members/agent-access/handles/`.
+  - Every emitted handle is stored in `TokenHandleMapping`. The token owner or a superuser can look it up on `/members/agent-access/handles/`. The page reveals a member identity only when the viewer currently has permission to view that member in Django admin.
   - `harassment`, `feedback`, and `alumni` expose no tools at all.
 - **`agentaccess/oauth.py` & `agentaccess/oauth_urls.py`**:
   - Mounts RFC 8414 metadata at `/.well-known/oauth-authorization-server`, RFC 9728 metadata at `/.well-known/oauth-protected-resource` (and `/mcp`), and OAuth endpoints under `/o/` (`authorize/`, `token/`, `revoke_token/`, `register/`).
   - Enforces RFC 9700 security settings (`PKCE_REQUIRED=True`, S256 only, hashed token storage, RFC 9207 `iss`, refresh token rotation with reuse protection, HTTPS redirect URIs with localhost loopback support).
-  - `AgentAuthorizationView` enforces staff + verified 2FA session (matching `FixedLanguageAdminSite.has_permission`), displays requested scopes grouped by app, and lets the member untick any scopes before approving.
-  - `AgentOAuth2Validator` binds every authorization code, access token, and refresh token strictly to `MCP_RESOURCE_URL`.
+  - `AgentAuthorizationView` enforces staff + verified 2FA session (matching `FixedLanguageAdminSite.has_permission`), displays requested scopes grouped by app, and requires a CSRF-protected consent submission tied to that authorization request. Token, revocation, and client registration endpoints retain the OAuth toolkit's protocol checks and do not require a browser CSRF token.
+  - `AgentOAuth2Validator` binds every authorization code, access token, and refresh token strictly to `MCP_RESOURCE_URL`. Explicit resource indicators must match the configured resource; requests cannot substitute another resource for an existing grant.
 - **`agentaccess/oauth_admin.py`**: Unfold-compatible admin classes for `django-oauth-toolkit` models, compatible with `FixedLanguageAdminSite` under both `USE_UNFOLD=False` and `USE_UNFOLD=True`.
 
 ## HTML Publishing Trust Model

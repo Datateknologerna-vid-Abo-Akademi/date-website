@@ -12,7 +12,6 @@ import asyncio
 
 from django.conf import settings
 
-from agentaccess.mcp_server import MCPASGIApplication
 from core import routing
 
 
@@ -34,7 +33,14 @@ class HttpConcurrencyLimiter:
             return await self.application(scope, receive, send)
 
 
-mcp_application = MCPASGIApplication(routing.application, mount_path="/mcp")
+def _build_mcp_application():
+    # Import the model-backed bridge only after routing initializes Django.
+    from agentaccess.mcp_server import MCPASGIApplication
+
+    return MCPASGIApplication(routing.application, mount_path="/mcp")
+
+
+mcp_application = _build_mcp_application()
 
 application = HttpConcurrencyLimiter(
     mcp_application,

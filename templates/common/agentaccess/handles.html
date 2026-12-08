@@ -48,16 +48,16 @@
               </tr>
             </thead>
             <tbody>
-              {% for mapping in mappings %}
+              {% for mapping, resolved_member in mappings %}
                 <tr>
                   <td>
                     <code>{{ mapping.handle }}</code>
                   </td>
                   <td>
-                    {% if mapping.target_member %}
-                      {{ mapping.target_member }} ({{ mapping.target_member.username }})
+                    {% if resolved_member %}
+                      {{ resolved_member }} ({{ resolved_member.username }})
                     {% else %}
-                      {{ mapping.target_app_label }}.{{ mapping.target_model_name }} #{{ mapping.target_pk }}
+                      -
                     {% endif %}
                   </td>
                   <td>

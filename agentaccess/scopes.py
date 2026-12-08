@@ -80,12 +80,9 @@ def is_app_exposed(app_label: str) -> bool:
 
 def get_exposed_app_labels() -> list[str]:
     """Return sorted app labels for local apps with at least one exposed admin model."""
-    exposed: set[str] = set()
-    for model in admin.site._registry:
-        app_label = model._meta.app_label
-        if is_app_exposed(app_label):
-            exposed.add(app_label)
-    return sorted(exposed)
+    from .privacy import is_model_exposed
+
+    return sorted({model._meta.app_label for model in admin.site._registry if is_model_exposed(model)})
 
 
 def get_app_verbose_name(app_label: str) -> str:

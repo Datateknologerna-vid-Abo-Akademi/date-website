@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.decorators.csrf import csrf_exempt
 
 from . import oauth
 
@@ -30,12 +31,12 @@ metadata_urlpatterns = [
 urlpatterns = [
     *metadata_urlpatterns,
     path('o/authorize/', oauth.AgentAuthorizationView.as_view(), name='authorize'),
-    path('o/token/', oauth.AgentTokenView.as_view(), name='token'),
-    path('o/revoke_token/', oauth.AgentRevokeTokenView.as_view(), name='revoke-token'),
-    path('o/register/', oauth.AgentDynamicClientRegistrationView.as_view(), name='dcr-register'),
+    path('o/token/', csrf_exempt(oauth.AgentTokenView.as_view()), name='token'),
+    path('o/revoke_token/', csrf_exempt(oauth.AgentRevokeTokenView.as_view()), name='revoke-token'),
+    path('o/register/', csrf_exempt(oauth.AgentDynamicClientRegistrationView.as_view()), name='dcr-register'),
     path(
         'o/register/<str:client_id>/',
-        oauth.AgentDynamicClientRegistrationManagementView.as_view(),
+        csrf_exempt(oauth.AgentDynamicClientRegistrationManagementView.as_view()),
         name='dcr-register-management',
     ),
 ]

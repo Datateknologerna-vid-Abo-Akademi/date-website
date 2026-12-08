@@ -1,4 +1,7 @@
 import asyncio
+import os
+import subprocess
+import sys
 
 from channels.testing import HttpCommunicator, WebsocketCommunicator
 from django.conf import settings
@@ -9,6 +12,18 @@ from core.asgi import HttpConcurrencyLimiter, application, mcp_application
 
 
 class AsgiApplicationTests(SimpleTestCase):
+    def test_production_entrypoint_imports_in_fresh_process(self):
+        env = {k: v for k, v in os.environ.items() if k != "DJANGO_SETTINGS_MODULE"}
+        env.update(PROJECT_NAME="date", MCP_ENABLED="False")
+        result = subprocess.run(
+            [sys.executable, "-c", "from core.asgi import application; assert callable(application)"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_asgi_wraps_the_channels_application(self):
         self.assertIs(application.application, mcp_application)
         self.assertIs(mcp_application.fallback_app, routing.application)

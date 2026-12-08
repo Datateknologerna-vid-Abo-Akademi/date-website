@@ -35,7 +35,22 @@ class ResolvedToken:
 
 
 def get_mcp_resource_url() -> str:
-    return (getattr(settings, 'MCP_RESOURCE_URL', '') or '').strip().rstrip('/')
+    url = getattr(settings, 'MCP_RESOURCE_URL', '')
+    if (
+        not isinstance(url, str)
+        or any(char in url for char in '?#\\')
+        or any(ord(char) <= 32 or ord(char) >= 127 for char in url)
+        or url.endswith('/')
+    ):
+        return ''
+    try:
+        parsed = urlsplit(url)
+        port = parsed.port
+    except ValueError:
+        return ''
+    if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username is not None or port == 0:
+        return ''
+    return url
 
 
 def get_resource_metadata_url() -> str | None:
@@ -43,32 +58,20 @@ def get_resource_metadata_url() -> str | None:
     if not resource_url:
         return None
     parsed = urlsplit(resource_url)
-    if not parsed.scheme or not parsed.netloc:
-        return None
     path = parsed.path.lstrip('/')
     base = f'{parsed.scheme}://{parsed.netloc}/.well-known/oauth-protected-resource'
     return f'{base}/{path}' if path else base
 
 
-def _normalize_resource_uri(uri: str) -> str:
-    parsed = urlsplit((uri or '').strip())
-    if not parsed.scheme or not parsed.hostname:
-        return ''
-    scheme = parsed.scheme.lower()
-    host = parsed.hostname.lower()
-    port = parsed.port
-    default_port = 443 if scheme == 'https' else (80 if scheme == 'http' else None)
-    netloc = host if (port is None or port == default_port) else f'{host}:{port}'
-    path = parsed.path.rstrip('/')
-    return f'{scheme}://{netloc}{path}'
-
-
-def token_matches_mcp_resource(resources: list[str] | tuple[str, ...] | None) -> bool:
-    """Require explicit RFC 8707 audience binding to this site's MCP_RESOURCE_URL."""
-    expected = _normalize_resource_uri(get_mcp_resource_url())
-    if not expected or not resources:
-        return False
-    return any(_normalize_resource_uri(r) == expected for r in resources)
+def token_matches_mcp_resource(resources: object) -> bool:
+    """Require every RFC 8707 audience to exactly match the configured MCP endpoint."""
+    expected = get_mcp_resource_url()
+    return bool(
+        expected
+        and isinstance(resources, (list, tuple))
+        and resources
+        and all(isinstance(uri, str) and uri == expected for uri in resources)
+    )
 
 
 def load_active_staff_member(member_id: int) -> Any | None:

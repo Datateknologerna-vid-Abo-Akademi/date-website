@@ -1,25 +1,28 @@
 from __future__ import annotations
 
 from django.conf import settings
-from django.contrib import messages
+from django.contrib import admin, messages
+from django.contrib.admin.exceptions import NotRegistered
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
-from oauth2_provider.models import get_access_token_model, revoke_access_token
+from django.views.decorators.cache import never_cache
+from oauth2_provider.models import get_access_token_model, refresh_token_expire_timedelta, revoke_access_token
 
+from members.models import Member
 from members.two_factor import member_has_2fa
 
 from .audit import get_client_ip_from_django_request, record_audit_event
 from .forms import PersonalTokenCreateForm
 from .models import AgentAuditLog, PersonalToken, TokenHandleMapping
 from .scopes import group_scopes_by_app
-
-MINTED_TOKEN_SESSION_KEY = 'agentaccess_minted_token_once'  # noqa: S105
 
 
 def check_staff_session_access(request) -> tuple[bool, str]:
@@ -54,9 +57,14 @@ class TokenListAndMintView(StaffAgentAccessMixin, View):
     def _build_context(self, request, form: PersonalTokenCreateForm, minted_token: str | None = None):
         AccessToken = get_access_token_model()
         personal_tokens = PersonalToken.objects.filter(member=request.user).order_by('-created_at')
+        now = timezone.now()
+        refresh_lifetime = refresh_token_expire_timedelta()
+        refreshable = Q(refresh_token__isnull=False, refresh_token__revoked__isnull=True)
+        if refresh_lifetime:
+            refreshable &= Q(expires__gt=now - refresh_lifetime)
         oauth_tokens = (
             AccessToken.objects.select_related('application')
-            .filter(user=request.user, expires__gt=timezone.now())
+            .filter(Q(expires__gt=now) | refreshable, user=request.user)
             .order_by('-created')
         )
         selected_scopes = set(form['scopes'].value() or [])
@@ -71,10 +79,10 @@ class TokenListAndMintView(StaffAgentAccessMixin, View):
         }
 
     def get(self, request):
-        minted_token = request.session.pop(MINTED_TOKEN_SESSION_KEY, None)
         form = PersonalTokenCreateForm()
-        return render(request, self.template_name, self._build_context(request, form, minted_token=minted_token))
+        return render(request, self.template_name, self._build_context(request, form))
 
+    @method_decorator(never_cache)
     def post(self, request):
         form = PersonalTokenCreateForm(request.POST)
         if not form.is_valid():
@@ -99,9 +107,11 @@ class TokenListAndMintView(StaffAgentAccessMixin, View):
             arguments={'scopes': sorted(token_obj.scope_set), 'ttl_days': form.cleaned_data['ttl_days']},
             ip_address=get_client_ip_from_django_request(request),
         )
-        request.session[MINTED_TOKEN_SESSION_KEY] = raw_token
-        messages.success(request, _('Ny agentnyckel skapad. Kopiera den nu — den visas bara en gång.'))
-        return redirect(reverse('agentaccess:tokens'))
+        return render(
+            request,
+            self.template_name,
+            self._build_context(request, PersonalTokenCreateForm(), minted_token=raw_token),
+        )
 
 
 class PersonalTokenRevokeView(StaffAgentAccessMixin, View):
@@ -155,16 +165,36 @@ class HandleMappingListView(StaffAgentAccessMixin, View):
 
     template_name = 'agentaccess/handles.html'
 
+    @staticmethod
+    def _member_target_id(mapping):
+        if (mapping.target_app_label, mapping.target_model_name) != ('members', 'member'):
+            return None
+        target_pk = mapping.target_pk
+        if not (len(target_pk) <= 19 and target_pk.isascii() and target_pk.isdecimal()):
+            return None
+        target_id = int(target_pk)
+        return target_id if 0 < target_id <= 2**63 - 1 else None
+
+    def _visible_members(self, request, mappings):
+        target_ids = {target_id for mapping in mappings if (target_id := self._member_target_id(mapping)) is not None}
+        if not target_ids:
+            return {}
+        try:
+            member_admin = admin.site.get_model_admin(Member)
+        except NotRegistered:
+            return {}
+        return {
+            member.pk: member
+            for member in member_admin.get_queryset(request).filter(pk__in=target_ids)
+            if member_admin.has_view_permission(request, member)
+        }
+
+    @method_decorator(never_cache)
     def get(self, request):
         query = (request.GET.get('q') or '').strip()
         token_filter = (request.GET.get('token') or '').strip()
 
-        qs = TokenHandleMapping.objects.select_related(
-            'personal_token',
-            'oauth_token__application',
-            'member',
-            'target_member',
-        )
+        qs = TokenHandleMapping.objects.select_related('personal_token', 'oauth_token__application')
         if not request.user.is_superuser:
             qs = qs.filter(member=request.user)
 
@@ -187,11 +217,13 @@ class HandleMappingListView(StaffAgentAccessMixin, View):
 
         token_choices = [(f'pt:{tok.pk}', f'{tok.name} ({tok.prefix}…)') for tok in user_tokens]
 
+        mappings = list(qs[:200])
+        visible_members = self._visible_members(request, mappings)
         return render(
             request,
             self.template_name,
             {
-                'mappings': qs[:200],
+                'mappings': [(mapping, visible_members.get(self._member_target_id(mapping))) for mapping in mappings],
                 'query': query,
                 'token_filter': token_filter,
                 'token_choices': token_choices,

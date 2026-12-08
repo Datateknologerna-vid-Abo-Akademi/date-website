@@ -6,6 +6,7 @@ import hashlib
 import json
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.conf import settings
@@ -27,6 +28,7 @@ from members.models import Member, MembershipType
 from staticpages.models import StaticPage
 
 from .admin_bridge import build_all_tool_specs
+from .audit import get_client_ip_from_headers, record_audit_event
 from .models import AgentAuditLog, PersonalToken, TokenHandleMapping
 from .privacy import derive_handle, sanitize_arguments_for_audit
 from .scopes import get_all_scope_descriptions, get_exposed_app_labels, parse_scope
@@ -237,8 +239,20 @@ class ScopeAndPrivacyUnitTests(TestCase):
         self.assertNotIn('+358401234567', summary)
         self.assertNotIn('FI2112345600000785', summary)
         self.assertNotIn('super-secret-password', summary)
-        self.assertIn('[redacted]', summary)
-        self.assertLessEqual(len(summary), 500)
+        self.assertNotIn('om-oss', summary)
+        self.assertEqual(json.loads(summary), {})
+
+    @override_settings(TRUST_CLOUDFLARE_CLIENT_IP=False)
+    def test_audit_ip_uses_server_address_by_default(self):
+        headers = {'x-forwarded-for': '192.0.2.1', 'x-real-ip': '192.0.2.2', 'cf-connecting-ip': '192.0.2.3'}
+        self.assertEqual(get_client_ip_from_headers(headers, '192.0.2.4'), '192.0.2.4')
+        self.assertIsNone(get_client_ip_from_headers(headers, 'not-an-address'))
+
+    @override_settings(TRUST_CLOUDFLARE_CLIENT_IP=True)
+    def test_audit_ip_accepts_only_valid_cloudflare_address(self):
+        headers = {'cf-connecting-ip': '2001:0db8::1'}
+        self.assertEqual(get_client_ip_from_headers(headers, '192.0.2.4'), '2001:db8::1')
+        self.assertEqual(get_client_ip_from_headers({'cf-connecting-ip': 'unknown'}, '192.0.2.4'), '192.0.2.4')
 
 
 class PersonalTokenProfileUITests(TestCase):
@@ -283,17 +297,15 @@ class PersonalTokenProfileUITests(TestCase):
                 'scopes': ['read:staticpages', 'write:staticpages'],
             },
         )
-        self.assertEqual(post_resp.status_code, 302)
+        self.assertEqual(post_resp.status_code, 200)
+        self.assertIn('no-store', post_resp.headers['Cache-Control'])
         token_obj = PersonalToken.objects.get(member=self.staff, name='Claude Code')
         self.assertEqual(token_obj.scope_set, frozenset({'read:staticpages', 'write:staticpages'}))
         self.assertTrue(token_obj.is_active)
 
-        # Shown once on redirected GET
-        after_resp = self.client.get(url)
-        self.assertContains(after_resp, f'{token_obj.prefix}.')
-        # Gone on second GET
-        reload_resp = self.client.get(url)
-        self.assertNotContains(reload_resp, f'{token_obj.prefix}.')
+        # Shown only in the mint response, never on a subsequent GET.
+        self.assertContains(post_resp, f'{token_obj.prefix}.')
+        self.assertNotContains(self.client.get(url), f'{token_obj.prefix}.')
 
         # Mint audited
         self.assertTrue(
@@ -371,6 +383,37 @@ class MCPEndpointAndAdminBridgeTests(TransactionTestCase):
             'resource_metadata="https://testserver/.well-known/oauth-protected-resource/mcp"',
             headers['www-authenticate'],
         )
+
+    def test_failed_success_audit_rolls_back_tool_write(self):
+        token, raw_token = PersonalToken.mint(member=self.editor, name='cli', scopes=['write:ads'])
+
+        def fail_success_audit(**kwargs):
+            if kwargs['outcome'] == AgentAuditLog.OUTCOME_OK:
+                raise RuntimeError('Audit storage unavailable')
+            return record_audit_event(**kwargs)
+
+        with (
+            patch('agentaccess.mcp_server.record_audit_event', side_effect=fail_success_audit) as audit_write,
+            self.assertLogs('date', level='ERROR') as logged,
+        ):
+            status, _, response = _mcp_post(
+                {
+                    'jsonrpc': '2.0',
+                    'id': 1,
+                    'method': 'tools/call',
+                    'params': {'name': 'ads_adurl_create', 'arguments': {'data': {'ad_url': 'https://example.test/'}}},
+                },
+                token=raw_token,
+                protocol_version='2025-06-18',
+            )
+
+        self.assertEqual(status, 200)
+        self.assertTrue(response['result']['isError'])
+        self.assertEqual(audit_write.call_args_list[0].kwargs['outcome'], AgentAuditLog.OUTCOME_OK, logged.output)
+        self.assertFalse(AdUrl.objects.filter(ad_url='https://example.test/').exists())
+        audit = AgentAuditLog.objects.get(personal_token=token)
+        self.assertEqual(audit.tool, 'ads_adurl_create')
+        self.assertEqual(audit.outcome, AgentAuditLog.OUTCOME_ERROR)
 
     def test_body_size_cap_returns_413(self):
         _, raw_token = PersonalToken.mint(member=self.editor, name='cli', scopes=['read:staticpages'])
@@ -1023,17 +1066,9 @@ class OAuth2FlowAndMetadataTests(TransactionTestCase):
 
         # 4. Member unticks write:staticpages and approves ONLY read:staticpages!
         approve_resp = self.client.post(
-            f'/o/authorize/?{auth_params}',
+            '/o/authorize/',
             data={
-                'redirect_uri': 'https://connector.example.com/callback',
-                'scope': 'read:staticpages write:staticpages',
-                'client_id': client_id,
-                'state': 'state-123',
-                'response_type': 'code',
-                'code_challenge': code_challenge,
-                'code_challenge_method': 'S256',
-                'resource': 'https://testserver/mcp',
-                'scopes_submitted': '1',
+                'consent_id': consent_resp.context['consent_id'],
                 'approved_scopes': ['read:staticpages'],
                 'allow': 'true',
             },

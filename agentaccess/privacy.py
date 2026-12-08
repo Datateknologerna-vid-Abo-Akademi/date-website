@@ -36,27 +36,220 @@ PERSONAL_DATA_MODELS: frozenset[tuple[str, str]] = frozenset(
     }
 )
 
-# Safe non-PII search fields for personal-data models (prevents PII oracle searches).
-PERSONAL_DATA_SAFE_SEARCH_FIELDS: dict[tuple[str, str], tuple[str, ...]] = {
-    ('members', 'member'): ('membership_type__name',),
-    ('members', 'subscriptionpayment'): ('subscription__name',),
-    ('billing', 'eventinvoice'): ('invoice_number', 'reference_number', 'participant__event__title'),
-    ('expenses', 'expenseclaim'): ('status', 'payment_method'),
-    ('expenses', 'expensesignature'): ('name',),
-    ('attendance', 'attendancechange'): ('event__title',),
-    ('attendance', 'nonmemberattendee'): (),
-    ('events', 'eventattendees'): ('event__title',),
-    ('booking', 'booking'): ('title', 'room__name'),
-    ('functionaries', 'functionary'): ('functionary_role__title',),
-    ('ctf', 'guess'): ('ctf__title', 'flag__title'),
+# Only reviewed, concrete fields may cross the generic read boundary. Editorial
+# content is intentional; user-submitted text and access credentials are not.
+GENERIC_READ_FIELDS: dict[tuple[str, str], tuple[str, ...]] = {
+    ('ads', 'adurl'): ('id', 'ad_url', 'company_url'),
+    ('archive', 'documentcollection'): ('id', 'title', 'type', 'pub_date', 'hide_for_gulis'),
+    ('attendance', 'attendanceevent'): (
+        'id',
+        'title',
+        'start_datetime',
+        'end_datetime',
+        'allow_non_members',
+        'slug',
+    ),
+    ('billing', 'eventbillingconfiguration'): ('id', 'event', 'due_date', 'integration_type', 'price'),
+    ('booking', 'bookingsettings'): ('id',),
+    ('booking', 'closure'): ('id', 'room', 'start', 'end', 'description'),
+    ('booking', 'room'): ('id', 'name', 'description', 'bookable_from', 'bookable_until'),
+    ('ctf', 'ctf'): (
+        'id',
+        'title',
+        'title_sv',
+        'title_en',
+        'title_fi',
+        'content',
+        'content_sv',
+        'content_en',
+        'content_fi',
+        'start_date',
+        'end_date',
+        'pub_date',
+        'slug',
+        'published_time',
+    ),
+    ('ctf', 'flag'): ('id', 'ctf', 'title', 'solved_date', 'slug'),
+    ('ctf', 'postmortem'): ('id', 'ctf', 'overview', 'published_time'),
+    ('events', 'event'): (
+        'id',
+        'title',
+        'title_sv',
+        'title_en',
+        'title_fi',
+        'title_shine',
+        'content',
+        'content_sv',
+        'content_en',
+        'content_fi',
+        'template',
+        'event_date_start',
+        'event_date_end',
+        'sign_up_max_participants',
+        'sign_up',
+        'sign_up_members',
+        'sign_up_others',
+        'sign_up_deadline',
+        'sign_up_cancelling',
+        'sign_up_cancelling_deadline',
+        'author',
+        'created_time',
+        'published_time',
+        'modified_time',
+        'slug',
+        'sign_up_avec',
+        'require_registration_terms',
+        'members_only',
+        'image',
+        's3_image',
+        'background_image_layout',
+        'background_image_color',
+        'captcha',
+        'parent',
+    ),
+    ('exambank', 'examarchive'): ('id', 'title', 'pub_date', 'hide_for_gulis'),
+    ('exambank', 'exambankaccesssettings'): ('id', 'require_sign_in'),
+    ('functionaries', 'functionaryrole'): ('id', 'title', 'title_sv', 'title_en', 'title_fi', 'board', 'tutor'),
+    ('gallery', 'album'): ('id', 'title', 'pub_date', 'hide_for_gulis', 'redirect_url', 'thumbnail'),
+    ('instagram', 'igurl'): ('id', 'image', 'url', 'shortcode'),
+    ('lucia', 'candidate'): ('id', 'img_url', 'title', 'published_time', 'slug', 'poll_url'),
+    ('members', 'membershiptype'): ('id', 'name', 'description', 'permission_profile'),
+    ('members', 'subscription'): ('id', 'name', 'does_expire', 'renewal_scale', 'renewal_period', 'price'),
+    ('news', 'category'): ('id', 'name', 'name_sv', 'name_en', 'name_fi', 'slug'),
+    ('news', 'post'): (
+        'id',
+        'title',
+        'title_sv',
+        'title_en',
+        'title_fi',
+        'title_shine',
+        'category',
+        'content',
+        'content_sv',
+        'content_en',
+        'content_fi',
+        'author',
+        'created_time',
+        'published_time',
+        'modified_time',
+        'slug',
+    ),
+    ('polls', 'question'): (
+        'id',
+        'question_text',
+        'question_text_sv',
+        'question_text_en',
+        'question_text_fi',
+        'pub_date',
+        'published_time',
+        'show_results',
+        'end_vote',
+        'multiple_choice',
+        'required_multiple_choices',
+        'voting_options',
+    ),
+    ('publications', 'pdffile'): (
+        'id',
+        'collection',
+        'title',
+        'slug',
+        'file',
+        'cover_image',
+        'description',
+        'uploaded_at',
+        'updated_at',
+        'publication_date',
+        'is_public',
+        'requires_login',
+    ),
+    ('publications', 'publicationcollection'): (
+        'id',
+        'title',
+        'slug',
+        'description',
+        'visibility',
+        'cover_image',
+        'ordering',
+        'is_active',
+        'created_at',
+        'updated_at',
+    ),
+    ('staticpages', 'staticpage'): (
+        'id',
+        'title',
+        'title_sv',
+        'title_en',
+        'title_fi',
+        'content',
+        'content_sv',
+        'content_en',
+        'content_fi',
+        'created_time',
+        'modified_time',
+        'slug',
+        'members_only',
+        'image',
+        's3_image',
+    ),
+    ('staticpages', 'staticpagenav'): (
+        'id',
+        'category_name',
+        'category_name_sv',
+        'category_name_en',
+        'category_name_fi',
+        'nav_element',
+        'use_category_url',
+        'url',
+    ),
 }
 
-# Field names that must never be read or written on any model.
+# Search is independent of ModelAdmin search. All lookups are explicit and use
+# scalar fields or forward relationships, never a member or a voter join.
+SAFE_SEARCH_FIELDS: dict[tuple[str, str], tuple[str, ...]] = {
+    ('ads', 'adurl'): ('ad_url', 'company_url'),
+    ('archive', 'documentcollection'): ('title',),
+    ('attendance', 'attendancechange'): ('event__title',),
+    ('attendance', 'attendanceevent'): ('title', 'slug'),
+    ('billing', 'eventbillingconfiguration'): ('event__title', 'event__slug'),
+    ('billing', 'eventinvoice'): ('invoice_number', 'reference_number', 'participant__event__title'),
+    ('booking', 'booking'): ('room__name',),
+    ('booking', 'closure'): ('room__name',),
+    ('booking', 'room'): ('name',),
+    ('ctf', 'ctf'): ('title', 'slug'),
+    ('ctf', 'flag'): ('title', 'slug', 'ctf__title', 'ctf__slug'),
+    ('ctf', 'guess'): ('ctf__title', 'flag__title'),
+    ('ctf', 'postmortem'): ('ctf__title', 'ctf__slug'),
+    ('events', 'event'): ('title', 'slug'),
+    ('events', 'eventattendees'): ('event__title',),
+    ('exambank', 'examarchive'): ('title',),
+    ('expenses', 'expenseclaim'): ('status', 'payment_method'),
+    ('functionaries', 'functionary'): ('functionary_role__title',),
+    ('functionaries', 'functionaryrole'): ('title',),
+    ('gallery', 'album'): ('title',),
+    ('instagram', 'igurl'): ('shortcode', 'url'),
+    ('lucia', 'candidate'): ('title', 'slug'),
+    ('members', 'member'): ('membership_type__name',),
+    ('members', 'membershiptype'): ('name',),
+    ('members', 'subscription'): ('name',),
+    ('members', 'subscriptionpayment'): ('subscription__name',),
+    ('news', 'category'): ('name', 'slug'),
+    ('news', 'post'): ('title', 'slug', 'category__name', 'category__slug'),
+    ('polls', 'question'): ('question_text',),
+    ('publications', 'pdffile'): ('title', 'slug', 'collection__title'),
+    ('publications', 'publicationcollection'): ('title', 'slug'),
+    ('staticpages', 'staticpage'): ('title', 'slug'),
+    ('staticpages', 'staticpagenav'): ('category_name',),
+}
+PERSONAL_DATA_SAFE_SEARCH_FIELDS = {key: SAFE_SEARCH_FIELDS.get(key, ()) for key in PERSONAL_DATA_MODELS}
+
+# Defense in depth for the explicit read/write allowlists.
 SECRET_FIELD_NAMES: frozenset[str] = frozenset(
     {
         'password',
         'password_hash',
+        'passcode',
         'code_secret',
+        'flag',
         'token',
         'token_hash',
         'token_checksum',
@@ -65,34 +258,6 @@ SECRET_FIELD_NAMES: frozenset[str] = frozenset(
         'pdf_source_state',
     }
 )
-
-# Argument keys stripped/redacted from audit log summaries.
-SENSITIVE_ARGUMENT_KEYS: frozenset[str] = frozenset(
-    {
-        'password',
-        'password_hash',
-        'secret',
-        'token',
-        'email',
-        'first_name',
-        'last_name',
-        'phone',
-        'address',
-        'zip_code',
-        'city',
-        'country',
-        'bank_account',
-        'iban',
-        'recipient_name',
-        'booker_name',
-        'booker_email',
-        'username',
-        'github_id',
-        'passcode',
-    }
-)
-
-MAX_AUDIT_SUMMARY_LENGTH = 500
 
 
 @dataclass(frozen=True)
@@ -194,10 +359,8 @@ def derive_handle(handle_key: str, app_label: str, model_name: str, pk: Any) -> 
 
 
 def is_model_exposed(model: type[models.Model]) -> bool:
-    app_label = model._meta.app_label
-    if not is_app_exposed(app_label):
-        return False
-    return True
+    key = (model._meta.app_label, model._meta.model_name or '')
+    return is_app_exposed(key[0]) and (key in GENERIC_READ_FIELDS or key in PERSONAL_DATA_MODELS)
 
 
 def is_personal_data_model(model: type[models.Model]) -> bool:
@@ -226,6 +389,8 @@ def _is_file_field(field: models.Field) -> bool:
 
 def serialize_instance(obj: models.Model, handle_ctx: HandleContext) -> dict[str, Any]:
     """Serialize a model instance strictly through allowlists and pseudonymous handles."""
+    if not is_model_exposed(type(obj)):
+        return {}
     key = (obj._meta.app_label, obj._meta.model_name)
     if key == ('members', 'member'):
         return _serialize_member(obj, handle_ctx)
@@ -319,7 +484,6 @@ def _serialize_expense_claim(claim: Any, handle_ctx: HandleContext) -> dict[str,
 def _serialize_expense_signature(sig: Any, handle_ctx: HandleContext) -> dict[str, Any]:
     return {
         'id': sig.pk,
-        'name': sig.name,
         'is_active': bool(sig.is_active),
         'uploaded_by_handle': (handle_ctx.derive_for_member(sig.uploaded_by) if sig.uploaded_by_id else None),
         'uploaded_at': _to_json_value(sig.uploaded_at),
@@ -371,7 +535,6 @@ def _serialize_booking(booking: Any, handle_ctx: HandleContext) -> dict[str, Any
         'author_handle': handle_ctx.derive_for_member(booking.author) if booking.author_id else None,
         'start': _to_json_value(booking.start),
         'end': _to_json_value(booking.end),
-        'title': booking.title,
         'created': _to_json_value(booking.created),
     }
 
@@ -416,11 +579,12 @@ def _hidden_translation_field_names(model: type[models.Model]) -> set[str]:
 
 
 def _serialize_generic_content_model(obj: models.Model, handle_ctx: HandleContext) -> dict[str, Any]:
+    allowed = GENERIC_READ_FIELDS.get((obj._meta.app_label, obj._meta.model_name or ''), ())
     hidden_lang_fields = _hidden_translation_field_names(type(obj))
     data: dict[str, Any] = {}
     for field in obj._meta.concrete_fields:
         name = field.name
-        if name in SECRET_FIELD_NAMES or name in hidden_lang_fields:
+        if name not in allowed or name in SECRET_FIELD_NAMES or name in hidden_lang_fields:
             continue
         if _is_file_field(field):
             data[f'has_{name}'] = bool(getattr(obj, name, None))
@@ -444,32 +608,14 @@ def _serialize_generic_content_model(obj: models.Model, handle_ctx: HandleContex
 
 
 def sanitize_arguments_for_audit(arguments: dict[str, Any] | None) -> str:
-    """Produce a truncated, personal-data-free summary of tool call arguments."""
-    if not arguments:
-        return '{}'
-    redacted: dict[str, Any] = {}
-    for key, value in arguments.items():
-        lowered = key.lower()
-        if lowered in SENSITIVE_ARGUMENT_KEYS or any(
-            token in lowered for token in ('password', 'secret', 'email', 'phone', 'iban', 'address')
-        ):
-            redacted[key] = '[redacted]'
-        elif isinstance(value, str) and len(value) > 120:
-            redacted[key] = value[:117] + '...'
-        elif isinstance(value, dict):
-            redacted[key] = {
-                k: ('[redacted]' if k.lower() in SENSITIVE_ARGUMENT_KEYS else _truncate_val(v))
-                for k, v in list(value.items())[:20]
-            }
-        else:
-            redacted[key] = _truncate_val(value)
-    text = json.dumps(redacted, ensure_ascii=False, default=str)
-    if len(text) > MAX_AUDIT_SUMMARY_LENGTH:
-        return text[: MAX_AUDIT_SUMMARY_LENGTH - 3] + '...'
-    return text
-
-
-def _truncate_val(value: Any) -> Any:
-    if isinstance(value, str) and len(value) > 120:
-        return value[:117] + '...'
-    return value
+    """Store only coarse, bounded metadata, never submitted values or keys."""
+    summary: dict[str, int | bool] = {}
+    if arguments:
+        data = arguments.get('data')
+        if isinstance(data, dict):
+            summary['data_field_count'] = min(len(data), 100)
+        if 'search' in arguments:
+            summary['search_provided'] = True
+        if 'cursor' in arguments:
+            summary['cursor_provided'] = True
+    return json.dumps(summary)

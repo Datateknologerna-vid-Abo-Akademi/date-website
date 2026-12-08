@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ipaddress import ip_address as parse_ip_address
 from typing import Any
 
 from django.conf import settings
@@ -8,28 +9,28 @@ from .models import AgentAuditLog, PersonalToken
 from .privacy import sanitize_arguments_for_audit
 
 
+def _normalize_ip(value: str | None) -> str | None:
+    if not value or '%' in value:
+        return None
+    try:
+        return str(parse_ip_address(value.strip()))
+    except ValueError:
+        return None
+
+
 def get_client_ip_from_headers(headers: dict[str, str], remote_addr: str | None = None) -> str | None:
+    # Cloudflare must be the only route to the origin when this setting is on.
     if getattr(settings, 'TRUST_CLOUDFLARE_CLIENT_IP', False):
-        cf_ip = headers.get('cf-connecting-ip', '').strip()
-        if cf_ip:
+        cf_ip = _normalize_ip(headers.get('cf-connecting-ip'))
+        if cf_ip is not None:
             return cf_ip
-    xff = headers.get('x-forwarded-for', '').strip()
-    if xff:
-        first = xff.split(',', 1)[0].strip()
-        if first:
-            return first
-    real_ip = headers.get('x-real-ip', '').strip()
-    if real_ip:
-        return real_ip
-    return remote_addr or None
+    # Let the server handle forwarding from proxies it trusts. Do not parse a
+    # client-supplied forwarding chain here.
+    return _normalize_ip(remote_addr)
 
 
 def get_client_ip_from_django_request(request) -> str | None:
-    headers = {
-        'cf-connecting-ip': request.META.get('HTTP_CF_CONNECTING_IP', ''),
-        'x-forwarded-for': request.META.get('HTTP_X_FORWARDED_FOR', ''),
-        'x-real-ip': request.META.get('HTTP_X_REAL_IP', ''),
-    }
+    headers = {'cf-connecting-ip': request.META.get('HTTP_CF_CONNECTING_IP', '')}
     return get_client_ip_from_headers(headers, request.META.get('REMOTE_ADDR'))
 
 
@@ -69,5 +70,5 @@ def record_audit_event(
         action=action,
         outcome=outcome,
         argument_summary=sanitize_arguments_for_audit(arguments) if arguments is not None else '',
-        ip_address=ip_address,
+        ip_address=_normalize_ip(ip_address),
     )
