@@ -145,9 +145,11 @@ The editor-facing workflow is in `docs/admin/expenses.md`.
 
 ## Templates and static files
 
-- `templates/common/expenses/list.html`, `create.html` and `detail.html`.
+- `templates/common/expenses/list.html`, `create.html` and `detail.html`. All three render in the site's standard page card (`container-md min-vh-100 container-margin-top`, then `container-size`, then `content`), the same structure and padding the booking and members pages use.
+- The claim list is wider than the shared 800px page column: `.expenses-page` raises that column's `max-width` on the list only, because the row carries eight columns. It still renders the same card, and the table works down the breakpoints: the row number and recipient drop below `sm`, the payment method below `md`, the submitted date and submitter below `lg`, and the currency suffix and cell padding shrink so a phone shows the description, amount, status and **Visa** without a sideways scroll. The sheet does not add a breakpoint to the frozen set in `docs/dev/css.md`; it reuses the existing `max-width: 767.98px` one.
 - `templates/common/expenses/partials/status_badge.html` is shared by the list and the detail page so the status labels and badge colours cannot drift.
-- `static/common/expenses/css/expenses.css` carries the receipt thumbnail, the border on a rejected control and the table text colour. The table selector is a class (`.expenses-table`), not an id, and the sheet follows the shared-CSS rules in `docs/dev/css.md`.
+- `static/common/expenses/css/expenses.css` carries the receipt thumbnail, the rejected control's border, the table text colour and the pager. The list paginates itself, so `.expenses-pagination` repeats the look of the shared table pagination, which `core/css/pagination.css` scopes to django-tables2's `.table-container`. Bootstrap's form text and `.text-danger` are tuned for a white page, so the help and error text read `--helpText` and `--warning` from the association palette; every token is read with a literal fallback. The table selector is a class (`.expenses-table`), not an id, and the sheet follows the shared-CSS rules in `docs/dev/css.md`.
+- On a receipt image the sheet carries `.expenses-receipts` as well as `.expenses-receipt-thumb`, because the shared `.content img` rule caps every image in a card and outranks a bare class. Without the extra class the thumbnail grows to the 35vh content cap.
 - `static/date/core/images/expense-form-logo.png` is the mark the claim PDF carries, the same one the association's printed form uses. It is deliberately not named `headerlogo.png`: that path would override the logo on every date page.
 
 Receipts are rendered inline only for images; PDF receipts are a link. Both go through `expenses:receipt`, never a storage URL.
