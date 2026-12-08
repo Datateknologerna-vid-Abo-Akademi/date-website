@@ -1,4 +1,6 @@
-# Expenses Admin Guide
+# Expenses
+
+Expenses is an optional feature: the board of each association turns it on. If you do not see it in your admin, your site does not use it.
 
 Members can ask the association to reimburse a purchase through **Kostnadsersättningar** on the website. The treasurer reviews the claim in the admin, approves or rejects it, signs it there and downloads the finished PDF. The app does not move money by itself.
 
@@ -43,7 +45,7 @@ Signing is the treasurer's own confirmation on top of the board's decision, so i
 2. Choose **Stämpla skattmästarens signatur**.
 3. The claim is recorded as signed with the active signature, today's date and you as the signer, and the PDF is rebuilt in the background. The download stays closed until that rebuild has run: a stored file from before the signing does not show the signature, so the claim page says the PDF is not up to date instead of offering the download.
 
-The generated PDF is a filled copy of the association's printed reimbursement form, so a signed claim files the same way as a hand-filled one:
+The generated PDF is a filled copy of the printed reimbursement form, so a signed claim files the same way as a hand-filled one:
 
 - **Mottagare**, **Vad** and **Summa** in euro, with a decimal comma, come from the member's claim,
 - **Ersättning** has the box ticked for cash or for the bank account the member gave,
@@ -64,5 +66,5 @@ Download the PDF and keep it with the accounting material. **Skattmästarens sig
 - A claim can only be created from the website, not from the admin. There is no add button, because a claim belongs to the member who submitted it.
 - Receipts are read-only in the admin. A wrong or missing receipt means asking the member to submit a new claim.
 - Deleting a member also deletes their claims and the stored receipt and PDF files. Export a signed PDF first if the financial record has to survive.
-- The signature image needs `expenses.view_expensesignature` or `expenses.change_expensesignature`, and the generated PDF needs `expenses.view_expenseclaim` or `expenses.change_expenseclaim`; a member never sees either one. On DaTe the staff groups also cover the photographer and the vote counters, so being in one of them is not enough by itself: grant the permissions to the group that handles the claims.
-- The PDF is Swedish and fixed in layout, a filled copy of the association's own form; the rest of the site can be viewed in English while the paper form stays the one the treasurer files.
+- Reading the claims and the signature needs the expense permissions, and a member never sees either one. Being staff is not enough by itself, so grant the permissions under **Autentisering och auktorisering > Grupper** to the group that handles the claims, usually the treasurer.
+- The PDF is Swedish and fixed in layout, a filled copy of the form the treasurer files; the rest of the site can be viewed in English while the paper form stays the same.

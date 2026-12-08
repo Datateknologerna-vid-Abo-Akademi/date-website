@@ -1,4 +1,4 @@
-# Functionaries Admin Guide
+# Functionaries
 
 ## Purpose
 Manage yearly functionary roles and assignments.

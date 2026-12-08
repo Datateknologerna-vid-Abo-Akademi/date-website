@@ -1,27 +1,40 @@
-# Harassment Admin Guide
+# Harassment
 
-## Purpose
-Review harassment reports submitted through the public form and maintain the notification recipient list.
+The harassment form at `/social/harassment/` lets anyone report harassment. The
+report is stored, and an email goes to the recipients the board has chosen.
 
-## Harassment Reports
-1. Reports are submitted via `/social/harassment/`.
-2. Review submissions under **Social & Ads › Harassment Reports**.
-3. Each entry stores an optional email address plus the message, capped at 1500 characters.
-4. There is no workflow status field yet, so track follow-up outside the public site or add explicit status fields before relying on admin notes.
+## Read the reports
 
-## Report Recipients
-1. Open **Social & Ads › Report Recipients**.
-2. Add or remove recipient email addresses.
-3. Every recipient receives an email when a new report is saved.
+1. Open **Social & Ads > Harassment Reports**.
+2. Each report holds the message, at most 1500 characters, and an email address
+   if the reporter gave one.
+3. There is no status field. Agree in the board who reads new reports, how
+   quickly, and where follow-up is tracked, and keep that outside the site.
+4. Never copy a report into a public channel.
 
-## Email Workflow
-- New reports enqueue notification email after the database transaction commits.
-- The email links directly to `/admin/harassment/harassment/<id>/`.
+## Recipients
+
+1. Open **Social & Ads > Report Recipients**.
+2. Add or remove email addresses.
+3. Every recipient is mailed when a new report is saved.
+
+## What happens after a report arrives
+
+The site does not decide anything: it stores the report and mails the link.
+Handle the report the way your association has agreed, usually by the board or
+a dedicated group. If a report needs action beyond reading, that happens outside
+the admin.
 
 ## Privacy
-- Report text is readable in the report itself, under **Social & Ads › Harassment Reports**, and nowhere else in the admin. Notification emails carry a link to the report, not its text.
-- Admin log entries for reports show a label such as `Trakasserianmälan #12`: the log records that a report was added, changed, or removed, never what it said. Entries written by earlier releases stored the beginning of the report text instead, and the release that introduced the label replaced those entries. A deploy can leave one such entry behind, written by the previous release while the new one rolls out; ask the person who operates your site to run `redact_harassment_logs`, which replaces it.
+
+- The report text is readable only in the report itself, under **Social & Ads >
+  Harassment Reports**. The notification email carries a link, not the text.
+- The admin log records that a report was added, changed or removed, never what
+  it said.
+- An old release could write the start of a report into the log. If you see one
+  of those entries, ask whoever operates your site to clean it up.
 
 ## Tips
-- For privacy, never add reporter comments to public channels.
-- If spam becomes an issue, confirm the Cloudflare Turnstile captcha keys are active.
+
+- If spam becomes a problem, ask whoever operates your site to confirm the
+  captcha keys are active.

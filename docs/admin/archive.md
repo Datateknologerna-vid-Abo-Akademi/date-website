@@ -1,18 +1,29 @@
-# Archive Admin Guide
+# Archive
 
-## Purpose
-Manage document archives and public files. Photo galleries are managed in **Gallery › Albums** and exam libraries are managed in **Exam bank › Exam archives**.
+The archive holds documents and public files. Photos live in the
+[Gallery](gallery.md) and old exams in the [Exam bank](exambank.md); all three
+appear to visitors under `/archive/`.
 
-## Document Collections
-1. Open **Archive › Document collections**.
-2. Create a collection with title and publication date. The publication date uses the shared calendar/time picker.
-3. Use the multi-upload field to upload one or many files (drag-and-drop when direct uploads are enabled; classic file picker otherwise). Uploaded files stay listed below the field until the form is saved, and can be removed individually; files already attached to the collection are managed in the inline table below.
-4. Save. Files are stored under `media/documents/<year>/<slug>/`.
+## Document collections
 
-## Public Files (S3 only)
-When `USE_S3=True`, **Public collections** appear in admin. Manage them like document collections, but uploads go through `PublicFileField` so they are web-accessible without authentication.
+1. Open **Archive > Document collections**.
+2. Create a collection with a title and a publication date. The date decides
+   which year the collection is listed under.
+3. Upload the files. You can pick several at once, or drag them in. The files
+   stay listed until you save, and you can remove one before saving. Files
+   already in a saved collection are managed in the table below the upload
+   field.
+4. Save.
+
+## Public files
+
+Some sites have a second kind of collection for files that should be open to
+everyone. If your admin shows **Public collections**, that is what they are, and
+they work the same way as document collections.
 
 ## Tips
-- Use consistent naming and pub dates so archives stay orderly.
-- Deleting a collection also deletes its directory inside `MEDIA_ROOT`, so double-check before removing.
-- Public browsing still uses the `/archive/...` URL area even though photos and exams are managed by separate apps.
+
+- Deleting a collection deletes its files too. Check twice before you do.
+- Keep titles and dates consistent so the archive stays readable years later.
+- A file that cannot be read is skipped with a warning that names it, and the
+  rest still save. Upload it again in a supported format.

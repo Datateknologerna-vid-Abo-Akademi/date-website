@@ -1,37 +1,37 @@
-# News Admin Guide
+# News
 
 ## Purpose
 Publish and organize news articles that appear on the home page and `/news/` listing.
 
 ## Categories
-1. Visit **News › Categories** to add or rename sections (e.g., "Albins Angels").
+1. Visit **News > Categories** to add or rename sections, for example a recurring theme or a season.
 2. Fields:
-   - **Namn** – public label.
-   - **Slug** – used in `/news/<slug>/` category URLs. It fills in from the name while you create the category; keep it lowercase and unique. Renaming a category does not change the slug of an existing one.
+   - **Namn**: public label.
+   - **Slug**: used in `/news/<slug>/` category URLs. It fills in from the name while you create the category; keep it lowercase and unique. Renaming a category does not change the slug of an existing one.
 
 ## Create a News Post
 1. Open **News › Posts**.
 2. Click **Add post**.
 3. Complete the form:
-   - **Titel** – headline. If translation features are enabled, fill the translated title/content tabs as needed.
-   - **Glanseffekt på titeln** – tick to show the headline with the gold shine on the home page, in the `/news/` list and on the article page. Leave it unticked for ordinary posts, because the effect only stands out when few posts use it. The checkbox only appears on sites whose styles support it (currently DaTe).
-   - **Kategori** – optional; un-categorized posts show on the home page by default.
-   - **Innehåll** – CKEditor field for body text, images, embeds.
-   - **Publiceras** – set the date and time when the post should become visible. Leave empty to keep it hidden as a draft; pick a future time to schedule publication.
-   - **Slug** – fills in from the title while you create the post. Keep it short and readable; leave it as suggested unless you need a specific URL. The suggestion is not applied when editing an existing post, so its public URL stays stable.
-4. Save to publish (or schedule). `Skapad`, `Publiceras`, and `Modifierad` timestamps update automatically.
+   - **Titel**: the headline. If your site has more than one language, fill the translated tabs as well.
+   - **Glanseffekt på titeln**: tick to show the headline with the gold shine on the home page, in the `/news/` list and on the article page. Leave it unticked for ordinary posts, because the effect only stands out when few posts use it. The checkbox only appears on sites that have the effect styled, and it is best saved for a few big posts.
+   - **Kategori**: optional; un-categorized posts show on the home page by default.
+   - **Innehåll**: the body text, with a toolbar for images, links and embeds.
+   - **Publiceras**: set the date and time when the post should become visible. Leave empty to keep it hidden as a draft; pick a future time to schedule publication.
+   - **Slug**: fills in from the title while you create the post. Keep it short and readable; leave it as suggested unless you need a specific URL. The suggestion is not applied when editing an existing post, so its public URL stays stable.
+4. Save to publish, or to leave it scheduled. The created and modified times update on their own.
 
 ## Editing Existing Posts
-- Use the changelist filters (by author/date) to find posts.
+- Use the list filters (by author and date) to find posts.
 - Click a row, adjust content, and save. The `Modifierad` timestamp updates so you can track revisions.
 
-## Front-End Behavior
+## What visitors see
 - `/news/` shows a paginated feed (10 posts per page) of published, un-categorized posts sorted by most recent.
-- `/news/<category>/` limits the feed to that category (e.g., `/news/albins-angels/`).
+- `/news/<category>/` limits the feed to one category.
 - `/news/articles/<slug>/` renders an uncategorized post. Categorized posts must be opened via `/news/<category>/<slug>/`. Changing the slug later will break whichever URL applies, so avoid edits once a link has been shared.
 
 ## Tips
-- For Albins Angels highlights, set the category to "Albins Angels"; the home page automatically surfaces the newest post from that category if it’s < 10 days old.
+- Some associations highlight one category on the front page. Ask the board which one, and use it for the posts that should stand out.
 - Use descriptive slugs (e.g., `styrelseval-2024`) to keep permalinks readable.
-- Add the author info in the body if needed; the template already shows the Member assigned in the admin form.
-- If multilingual content is enabled, preview the post in Swedish and at least one translated locale after saving.
+- The author you pick in the form is shown with the post.
+- If your site has more than one language, preview the post in Swedish and in one translation after saving.

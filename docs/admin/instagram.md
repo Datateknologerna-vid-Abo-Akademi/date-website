@@ -1,7 +1,9 @@
-# Instagram Admin Guide
+# Instagram
+
+Instagram is an optional feature: the board of each association turns it on. If you do not see it in your admin, your site does not use it.
 
 ## Purpose
-Manage the Instagram posts shown in the scrolling slider on the home page (kk and Impuls).
+Manage the Instagram posts shown in the scrolling slider on the front page.
 
 ## Adding a post
 1. In `/admin`, open **Social & Ads › Instagram URLs** and click **Add**.
@@ -10,5 +12,5 @@ Manage the Instagram posts shown in the scrolling slider on the home page (kk an
 4. Leave **URL** empty; it is only used by the automatic updater.
 5. Save. The newest post is shown first; delete old posts to keep the slider short. When there are no posts, the slider is hidden.
 
-## Automatic updater (kk)
-Sites with an Instagram account configured (currently kk) can also fill the slider automatically. Those posts have a **URL** instead of an uploaded image, are replaced on every update, and their images expire if the updater stops running. Posts with an uploaded image are never touched by the updater.
+## Automatic updates
+Some sites also fill the slider from an Instagram account, set up by whoever operates the site. Those posts carry a **URL** instead of an uploaded image, are replaced on every update, and their images stop working if the updater stops. Posts with an uploaded image are never touched.

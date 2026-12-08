@@ -1,22 +1,33 @@
-# Exam Bank Admin Guide
+# Exam bank
 
-## Purpose
-Manage exam archives shown under `/archive/exams/`.
+Old exams appear under `/archive/exams/`. Photos and documents have their own
+pages in the [Gallery](gallery.md) and the [Archive](archive.md).
 
-## Access Settings
-Use **Exam bank › Exam archives › Åtkomstinställningar** to choose how the public exam bank is protected.
+## Who may open the exam bank
 
-- **Kräv inloggning** is enabled by default and keeps the historical behavior: visitors must sign in as members.
-- When sign-in is disabled, an optional password can protect `/archive/exams/` and the related exam upload/detail routes. Leaving the password empty makes the exam bank public.
-- The password is stored hashed; when editing an existing password, keep the placeholder value to leave it unchanged.
+Open **Exam bank > Exam archives > Åtkomstinställningar** to choose how the
+public exam bank is protected:
 
-## Adding Exam Archives
-1. Visit **Exam bank › Exam archives**.
-2. Create an archive with a title and publication date. The publication date uses the shared calendar/time picker.
-3. Use the inline table or multi-upload field to upload exam files (drag-and-drop when direct uploads are enabled). Uploaded files stay listed below the field until the form is saved, and can be removed individually; files already attached to the archive are managed in the inline table below.
-4. Provide a descriptive **Namn** for each file.
-5. Save. Files are stored under `media/<year>/<slug>/`.
+- **Kräv inloggning** is on by default and asks visitors to sign in as members.
+- With sign-in off, an optional password protects the exam bank and its file
+  pages. Leave the password empty to make the exam bank public.
+- The password is stored hashed. When you edit an existing password, keep the
+  placeholder value to leave it unchanged.
 
-## Notes
-- Public URLs remain `/archive/exams/`.
-- The **Städa upp media** admin link still points to the shared archive cleanup route.
+## Add an exam archive
+
+1. Open **Exam bank > Exam archives**.
+2. Create an archive with a title and a publication date. The date decides where
+   the archive is listed.
+3. Upload the exam files with the upload field. You can pick several at once,
+   or drag them in, and remove one before saving. Files already in a saved
+   archive are managed in the table below.
+4. Give each file a **Namn** that says what it is, for example the course code
+   and the exam date.
+5. Save.
+
+## Tips
+
+- **Städa upp media** opens the shared cleanup page.
+- A file that cannot be read is skipped with a warning that names it, and the
+  rest still save.

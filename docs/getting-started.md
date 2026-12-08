@@ -98,7 +98,7 @@ Do not delete content to fix a problem. Hide it instead by clearing
 | Changelist | The list page for one kind of content. |
 | Inline | A table of related rows inside a form, such as attendees on an event. |
 | Slug | The readable part of a web address, for example `valborg-2027`. |
-| CKEditor | The text editor used for longer text, with a toolbar. |
+| Text editor | The large text box with a toolbar, used for article and page text. |
 | Group | A set of permissions. Your group decides what you can change. |
 | Superuser | An account that can do everything, including permissions. |
 | Passkey | A sign-in method that uses your phone or laptop instead of a password. |

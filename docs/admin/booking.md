@@ -1,4 +1,7 @@
-# Booking Admin Guide
+# Booking
+
+Booking is an optional feature: the board of each association turns it on. If
+you do not see **Booking** in your admin, your site does not use it.
 
 ## Purpose
 Room booking lets the association publish the rooms it lends out and lets anyone see them and book one. The room list and each room's page are open to visitors. People who have an account on the website can book straight away; people who do not must unlock the booking form with a shared code. Upcoming bookings also appear in a block on the front page. The board manages the rooms, the bookings and the code in the Django admin.
@@ -100,7 +103,7 @@ The previous code keeps working for 15 minutes after a rotation, counted from th
 - If one room's code has been passed around far beyond the association and you want it back under control.
 - Not on a calendar. There is no reason to rotate while a code is doing its job, and every rotation costs a round of telling people the new one.
 
-Nothing rotates a code on a schedule, and nothing warns you that a code is old. **Senast bytt** is the only signal, so a board that wants the codes to move regularly has to remember to move them. A code that is never rotated stays valid indefinitely, which is why the captcha and the five-attempt limit carry the weight they do; the developer guide says how far those reach.
+Nothing rotates a code on a schedule, and nothing warns you that a code is old. **Senast bytt** is the only signal, so a board that wants the codes to move regularly has to remember to move them. A code that is never rotated stays valid indefinitely, which is why the captcha and the five-attempt limit carry the weight they do.
 
 ## Telling Bookers the Code
 The board shares the current code with outside bookers through whatever channel it already uses, for example at the office, by phone, in a group chat or by email. The site does not send the code to anyone, and it deliberately does not say how the code reaches a booker, because that is the board's business rather than the website's.
@@ -116,40 +119,22 @@ A booker who has unlocked the form stays unlocked for the rest of the current pe
 ## Reaching the Booking Page
 The room list is linked from the booking block on the front page. To put it in the site menu as well, add a page under **Static Pages** with the URL `/booking/` and place it through **Page Navigation**. The path is the same in every language, because the website keeps the language in a cookie rather than in the address.
 
-## Permissions
-Access to the booking section is controlled by the ordinary Django model permissions. A staff group does not get booking access by being a staff group; the permissions have to be granted deliberately to each group that should have them.
+## Access and permissions
 
-The permissions to grant, by model, with the exact codenames as they appear in the group permission list:
+Booking access is granted to a group, and being staff is not enough on its own.
+A group with no booking permission does not see the section at all.
 
-- Utrymme (Room):
-  - `booking.view_room`
-  - `booking.add_room`
-  - `booking.change_room`
-  - `booking.delete_room`
-- Bokning (Booking):
-  - `booking.view_booking`
-  - `booking.add_booking`
-  - `booking.change_booking`
-  - `booking.delete_booking`
-- Stängd period (Closure):
-  - `booking.view_closure`
-  - `booking.add_closure`
-  - `booking.change_closure`
-  - `booking.delete_closure`
-  - `booking.view_closure` is what makes the table appear, and it is enough to read it. Adding a period needs `add_closure`, and changing or removing one needs `change_closure` and `delete_closure`. Without any view permission the table is hidden entirely, so a board that may edit rooms but not see closures gets no explanation of why a period is closed.
-- Bokningsinställningar (BookingSettings):
-  - `booking.view_bookingsettings`
-  - `booking.change_bookingsettings`
-  - `booking.add_bookingsettings` is needed once, to create the row: nothing else creates it, and the site deliberately does not, so without it the board cannot write its note. `booking.delete_bookingsettings` is never needed, because the admin refuses to delete the row.
+- Give the board group the room, booking and closed period permissions, so it
+  can manage rooms, bookings, closures and the codes.
+- Do not give them to groups that have nothing to do with room booking. With
+  these permissions a group can change rooms, delete other people's bookings,
+  and read the email addresses of outside bookers.
+- Give read access to the booking settings to whoever writes the note that
+  visitors read. That note no longer shows a code: the codes live on the rooms.
 
-Who should have them:
-
-- The board group (`styrelse`) should have all of the permissions above, so the board can manage rooms, bookings, closures and the codes. `members/provisioning.py` grants a group every permission of every local app, so a group provisioned that way picks the closure permissions up on its next run and nothing has to be added by hand.
-- Staff groups that have nothing to do with room booking, such as photographers (`fotograf`) and vote counters (`rösträknare`), must not. With these permissions a group could change rooms, delete other people's bookings, or look up the email addresses of outside bookers.
-- Grant `booking.view_bookingsettings` to whoever writes the note that visitors read. It no longer shows a code: the codes live on the rooms, so the permission that shows them is `booking.view_room`.
-- Any other staff group follows the same rule: no booking access unless it is granted.
-
-How to grant them: open the group on the **Grupper** (**Groups**) page in the admin's authentication section, move the booking permissions from the available list to the chosen list, and save. Granting a permission is what makes the booking section appear for that group; no other step is needed. A group without any of these permissions sees no booking section at all in the admin. Superusers always have access.
+To grant them, open the group under **Autentisering och auktorisering >
+Grupper**, move the booking permissions across, and save. Superusers always
+have access.
 
 ## Troubleshooting
 **An outside booker says the code is rejected.**
@@ -182,4 +167,4 @@ How to grant them: open the group on the **Grupper** (**Groups**) page in the ad
 - The room page lists upcoming bookings only. A booking whose time is over is still in **Bokningar**, which the room filter and the date drill-down reach.
 
 **The booking section is not in the admin menu.**
-- Under the Unfold admin theme the section appears in the sidebar only for a user who holds at least one of the booking view permissions. Grant them as described under Permissions above.
+- The section appears in the sidebar only for a user who holds at least one of the booking view permissions. Grant them as described under Access and permissions above.

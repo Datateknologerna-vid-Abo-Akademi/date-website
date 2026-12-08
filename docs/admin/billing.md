@@ -1,4 +1,4 @@
-# Billing Admin Guide
+# Billing
 
 ## Purpose
 Automate invoicing for paid events. When an attendee signs up, the Billing app can generate an invoice, assign reference numbers, and email payment instructions.
@@ -7,11 +7,11 @@ Automate invoicing for paid events. When an attendee signs up, the Billing app c
 1. Go to **Billing › Event billing configurations** (`/admin/billing/eventbillingconfiguration/`).
 2. Click **Add event billing configuration**.
 3. Fields:
-   - **Event** – select the corresponding event (each event can only have one configuration).
-   - **Due date** – invoice due date sent to participants.
-   - **Integration type** – currently only "Invoice" is implemented.
-   - **Price** – either a single numeric price or a comma-separated list if you use dynamic pricing (see below).
-   - **Price selector** – optional. Set to the exact name of an event registration field; the system will pick the matching price from the comma-separated list above.
+   - **Event**: select the corresponding event (each event can only have one configuration).
+   - **Due date**: invoice due date sent to participants.
+   - **Integration type**: currently only "Invoice" is implemented.
+   - **Price**: either a single numeric price or a comma-separated list if you use dynamic pricing (see below).
+   - **Price selector**: optional. Set to the exact name of an event registration field; the system will pick the matching price from the comma-separated list above.
 4. Save. From now on, every new signup for that event will trigger invoice generation.
 
 ## Generated Invoices

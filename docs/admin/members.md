@@ -1,70 +1,107 @@
-# Members Admin Guide
+# Members
 
-## Purpose
-Manage member accounts, memberships, and subscription payments.
+This page covers the member register: new signups, membership types, the
+subscription payments behind them, and the few account tools a board needs.
 
-## Member Accounts
-Most people register themselves at `/members/signup/`. Those signups land in the admin as inactive users; review their details and activate them once payment/eligibility is confirmed. Only use the manual “Add member” flow below when you truly need to create an account on someone’s behalf.
+## How membership reaches the register
 
-1. Go to **Members › Members** (`/admin/members/member/`).
-2. **Add member**:
-   - Fill in username (ASCII letters, numbers, dots, underscores and hyphens only; older members whose usernames contain other characters can still be edited as long as the username is left unchanged), contact details, membership type, and optional groups.
-   - Set a temporary password. Tick **Send email** if you plan to notify the member manually (system does not send the password automatically).
-3. **Edit member**:
-    - Update contact info, membership type, or group assignments as needed.
-    - On SF, tick **Gulispass utfört** after the member completes the required duty/pass. Until then, ordinary, lifetime, and extra SF members are blocked from the picture and exam archives. The checkbox only appears on SF.
-   - Use the actions menu to bulk **Activate** or **Deactivate** selected users.
-   - `is_staff` is computed automatically from group membership (groups listed in `settings.STAFF_GROUPS`).
-4. **Password resets**: direct members to the "Forgot password" link on the login page, which uses the custom reset form. A password reset does not remove the member's two-factor devices or passkeys.
-5. **Delete member**: deleting an account also permanently deletes the admin log entries where that member was the acting user, because the audit log points at the member record; entries recorded for other users stay untouched. Everything else that cascades from the member (subscription payments, votes, authored content) is deleted too, so you need the matching delete permission for those registered models, while a superuser is unrestricted. The history of a deleted member cannot be recovered, so deactivate instead of deleting whenever you only mean to revoke access.
+Most people register themselves at `/members/signup/`. A new signup lands in the
+register as inactive: check the details, confirm the payment or the decision,
+and activate the row. Use **Add member** only when you truly need to create an
+account for somebody else.
 
-## Two-Factor Authentication & Passkeys
-- Members can protect their account with an authenticator app (TOTP), passkeys, and backup tokens from their profile page. A passkey sign-in counts as two-factor verification, including for admin access.
-- The member edit page shows read-only **2FA devices**, **Passkeys**, and **Backup token devices** inlines (name, created, last used). You can delete individual authenticator apps and backup token devices there; passkeys can only be removed by the member or with **Inaktivera 2FA**.
-- The **2FA** column in the member list is ticked when the member has a confirmed authenticator app or passkey.
-- **Inaktivera 2FA** (actions menu) removes all authenticator apps, passkeys, and backup tokens for the selected members. Use it when a member has lost their devices and is locked out; they can then sign in with their password and set up 2FA again.
-  - It requires change permission on members.
-  - Superusers among the selected members are skipped unless you are a superuser yourself.
-  - Every use is logged with your user ID and the affected members.
-- Verify the member's identity before disabling 2FA: it is the recovery path for a lost second factor.
+Every association sets up its own membership types and prices, so the names and
+amounts on your site are the ones your board created. A type carries an access
+profile (**Behörighetsprofil**), and the rest of the site reads it to decide what a
+member may do: see an archive, vote in a poll, and so on.
 
-## Membership Types
-- Found under **Members › Membership types**. Each type has a description and a `Behörighetsprofil` (Freshman, Ordinary, Supporting, Senior, Member without voting rights). These profiles are referenced by other apps (e.g., Polls, Archive) to enforce permissions.
-- SF signup asks applicants to choose **Ordinarie medlem**, **Evig SF:are**, or **Extra medlem**, and member administration offers the same three types. `Ordinarie medlem` and `Evig SF:are` use ordinary-member behavior outside the separate archive eligibility checkbox. `Extra medlem` behaves like an ordinary member everywhere except polls: they cannot vote in questions restricted to ordinary members or voting-entitled members (`Endast ordinarie medlemmar` / `Endast röstberättigade medlemmar`) because their profile has no voting rights. Publication collections restricted to selected membership types admit `Extra medlem` whenever the allowlist contains `Ordinarie medlem` (or `Evig SF:are`, which shares its profile), so no allowlist edits are needed. Provisioning does not delete historical membership types that may still be attached to existing records.
-- **Ordinarie medlem** costs 15 euro and expires after one year. **Evig SF:are** costs 40 euro and does not expire. **Extra medlem** costs 15 euro and expires after one year.
+## Review a new signup
 
-## SF Staff Access
-- `styrelse` can administer all site app models except the complete members app.
-- `skattis`, `sekre`, `webbansvarig`, and `admin` have full site app model permissions without becoming superusers.
-- `Inauta` has full permissions outside the members app. In the member registry it can only show and edit **Evig SF:are** members. Inauta cannot access membership products or payments, create members, change membership types, or change member groups.
-- Superusers remain unrestricted.
+1. Open **Members > Members**.
+2. Filter on **Active** to find the rows waiting for review.
+3. Open a member and check the name, contact details, membership type and the
+   payment behind it.
+4. Use the **Activate** action on the list to let the member sign in.
 
-## Subscription Products & Payments
-1. **Subscriptions** define name, price, renewal cadence (days/months/years), and whether they expire.
-2. **Subscription payments** record actual payments:
-   - Use **Add subscription payment** to log membership dues.
-   - Pick the member (searchable list), subscription type, payment date, and amount paid.
-   - `Date expires` is calculated automatically from the subscription’s renewal settings.
-   - List filters help you find expired vs active payments.
+Deactivate a member instead of deleting when you only mean to take away access.
+Deleting erases the account and the history attached to it, and it cannot be
+undone.
 
-## Functionary Roles & Assignments
-Functionary roles and assignments are managed by the `functionaries` app. See the [Functionaries Admin Guide](functionaries.md).
+## Edit a member
 
-## GDPR
-GDPR export and erasure live under **Members › Members**, accessible via the **GDPR** button in the member list or directly at `/admin/members/member/gdpr/`. These pages are superuser-only.
+- Contact details, membership type and groups are all on the member's page.
+- A password is never shown to you. Send the member to **Forgot password** on
+  the login page instead, which uses the site's own reset form.
+- Staff access comes from group membership, not from a switch on the member. If
+  somebody needs access to a new section, add them to the right group.
+- Some sites gate the picture and exam archives behind a separate duty or pass,
+  and show a checkbox for it on the member page. Tick it when the member has
+  completed that duty; until then the archive stays closed for them.
+- Deleting a member also deletes the rows that belong to them: payments, votes,
+  signups and authored content. Deactivate when you only want to revoke access.
 
-- **Export data (JSON)**: enter an email address to download the supported data for that person (member profile, signups with preferences, CTF, votes, invoices, and more). Harassment reports are handled separately.
-- **Förhandsgranska radering**: shows what would be anonymized or deleted without changing anything.
-- **Bekräfta och radera data**: applies the erasure. Only appears after a preview was shown. The member row is anonymized (not deleted), attendee rows are anonymized, and CTF guesses/2FA devices/alumni tokens are deleted.
+## Two-factor authentication and passkeys
 
-Verify the requester's identity, review the export for third-party data, use a secure transfer restricted to the requester, and delete working copies after delivery. Erasure is final, so take the preview first and agree it with the board before you confirm.
+Members can protect their account with an authenticator app, a passkey or backup
+tokens from their profile page. A passkey sign-in counts as two-factor
+verification, including for the admin.
 
-## Front-Facing Pages
-- `/members/login/`: custom auth view using the `Member` model.
-- `/members/info/`: members can edit their profile (first/last name, address, etc.).
-- `/members/signup/`: collects new member requests (kept inactive until an admin activates them).
-- `/members/functionaries/`: public functionary listing owned by the `functionaries` app.
+- The member page shows the member's authenticator apps, passkeys and backup
+  tokens, with when they were created and last used.
+- You can delete an authenticator app or a backup token. A passkey can only be
+  removed by the member, or by turning two-factor authentication off.
+- **Inaktivera 2FA** in the actions menu removes every second factor for the
+  selected members. Use it when somebody has lost their devices and is locked
+  out. Verify the person's identity first: it is the recovery path for a lost
+  second factor.
+- Every use of **Inaktivera 2FA** is logged with your account and the members it
+  affected.
+
+## Subscription products and payments
+
+1. **Subscriptions** describe what a membership costs: a name, a price, how
+   often it renews, and whether it ever expires.
+2. **Subscription payments** record money that arrived. Pick the member, the
+   subscription, the payment date and the amount; the expiry date is calculated
+   from the subscription.
+3. The list filters separate expired payments from active ones, which is the
+   quickest way to see who has paid this year.
+
+## Functionary roles
+
+Yearly roles and who held them are managed in the functionaries app. See the
+[Functionaries guide](functionaries.md).
+
+## GDPR requests
+
+Export and erasure live behind the **GDPR** button in the member list. Both
+pages are superuser-only, so ask the person with superuser access if you need
+one.
+
+- **Export data (JSON)**: enter an email address and download what the site
+  holds for that person. Harassment reports are handled separately and are not
+  in the file.
+- **Förhandsgranska radering**: shows what would be anonymized or deleted,
+  without changing anything.
+- **Bekräfta och radera data**: applies the erasure. The member row and the
+  attendee rows are anonymized, and CTF guesses, two-factor devices and alumni
+  tokens are deleted.
+
+Confirm who is asking before you touch anything, review the export for other
+people's data, send it only to the requester, and delete your working copy
+afterwards. Erasure is final, so take the preview first and agree it with the
+board.
+
+## Pages the members see
+
+- `/members/login/`: sign in.
+- `/members/signup/`: the signup form, if your association has it open.
+- `/members/info/`: the member's own profile.
+- `/members/functionaries/`: the public list of functionaries.
 
 ## Tips
-- When demoting a member (e.g., from Ordinary to Senior), consider their access in other apps (archive, polls) that rely on `permission_profile`.
-- Use export tools (e.g., admin changelist CSV) for periodic mailing list updates.
+
+- Changing a member's type changes their access in other apps, because those
+  apps read the access profile behind the type.
+- To work with a mailing list, export the member list as CSV and open it in a
+  spreadsheet.

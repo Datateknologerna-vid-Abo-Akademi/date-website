@@ -1,19 +1,27 @@
-# Site Shell (date app) Admin Guide
+# Front page
 
-## Purpose
-The `date` app powers the front page (`/`) and language switcher. There are no database models to edit, but content curators should know which other apps feed the landing page.
+There is nothing to edit on the front page itself. It is assembled from the
+apps below, so you change it by changing their content.
 
-## What Appears on the Front Page
-- **Events** – pulled automatically from the Events app (next 31 days plus selected past entries).
-- **News** – latest three posts without a category.
-- **Ads** – every banner stored in the Ads app.
-- **Instagram posts** – URLs managed through the Social app.
-- **Albins Angels highlight** – appears if a news post in the "Albins Angels" category was published within the last 10 days.
+## What appears on the front page
 
-## Editor Checklist
-1. Before big announcements, verify that Events, News, Ads, and Social entries are up to date. The front page simply mirrors those tables.
-2. If language features are enabled in the current environment, use the language dropdown on the site to confirm translations look correct. The selected language is stored in a cookie while the public page stays on the same unprefixed URL.
-3. Custom error pages (`/404`, `/500`) live in `templates/core`. Content updates require developer help.
+- **Events**: the next 31 days, plus a few selected past events.
+- **News**: the latest three posts that have no category. A post with a
+  category appears on that category's page instead.
+- **Ads**: every banner added under Ads.
+- **Instagram**: the posts added under Instagram.
+- **Partners**: the partner logos set up for your association.
 
-## No Direct Admin Models
-- Because the `date` app only aggregates data, there is nothing to edit under `/admin` for this module. Manage content in the respective source apps instead.
+## Before an announcement
+
+1. Open the event and check that it is published and that its dates are right.
+2. Open the news post and confirm it has no category, if it should be on the
+   front page.
+3. Remove banners for campaigns that are over.
+4. If your site offers more than one language, switch language on the front page
+   and check that the text changes with it.
+
+## Error pages
+
+The 404 and 500 pages are part of the site template, so the wording comes from
+the code. If one shows something wrong, tell whoever operates your site.

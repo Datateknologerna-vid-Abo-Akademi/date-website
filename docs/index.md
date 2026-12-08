@@ -54,7 +54,6 @@ in the admin at `/admin` on your association's site.
 - [Ads](admin/ads.md)
 - [Front page](admin/date.md)
 - [Instagram](admin/instagram.md)
-- [Social links](admin/social.md)
 
 **The association year**
 

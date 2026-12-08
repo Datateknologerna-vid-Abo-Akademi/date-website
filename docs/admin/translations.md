@@ -1,25 +1,18 @@
-# Translation Editor Guide
+# Translations
 
 ## Purpose
 
-Use this guide when updating multilingual site content through Django admin. It explains what translators and editors need to know about language tabs, translated fields, and language-aware links.
+Use this guide when your site offers more than one language. It covers the language tabs on content, which fields are translated, and how to check the result.
 
-## When Translation Features Are Available
+## When translation is available
 
-Multilingual editing is available only when `ENABLE_LANGUAGE_FEATURES=True` in the active environment.
+Editing in several languages is a per-association choice. When the board has turned it on:
 
-When enabled:
-
-- the public site can switch between the languages configured for the active association on the same unprefixed URLs
+- visitors can switch language on the public site, and the address stays the same
 - the admin shows a language switcher
-- supported models expose translated tabs or translated inline fields
+- the pages that support translation show language tabs or extra fields
 
-For DaTe, the public runtime and translated admin languages are currently Swedish and English. Some other associations still expose Finnish as well. The database schema still keeps the full shared modeltranslation language set so translated columns remain stable.
-
-When disabled:
-
-- only Swedish is active
-- the admin behaves like a single-language site
+When it is off, the site and the admin are Swedish only. Ask the board which languages your association offers; Swedish is the source version either way.
 
 ## Which Content Is Translated
 
@@ -32,12 +25,12 @@ Typical translated content in admin includes:
 - functionary-role titles
 - static-page navigation category names and dropdown-link titles
 
-Some labels and proper names intentionally stay fixed across languages. Follow the wording rules in the main README and coordinate with the content owners when unsure.
+Some labels and proper names intentionally stay the same in every language. When in doubt about a name or a term, ask the board or the content owner.
 
 ## Editing Translated Content in Admin
 
 1. Open the relevant model in `/admin`.
-2. If language features are enabled, look for language tabs or grouped fields.
+2. If your site offers more than one language, look for language tabs or grouped fields.
 3. Treat Swedish as the source version unless the content team has explicitly decided otherwise.
 4. Fill in the non-Swedish language fields only for content that should actually vary by language.
 5. Save and preview the public page in at least one translated locale.
@@ -73,18 +66,18 @@ For Static Pages and navigation links:
 - absolute external links should stay absolute
 - translated link labels can change by language, but the target path often stays the same logical page
 
-If a stored internal link looks correct in Swedish but jumps back to the wrong language after switching locales, ask a developer to verify the `localized_url` handling.
+If a stored internal link looks correct in Swedish but lands in the wrong language after a switch, tell whoever operates your site.
 
-## Good Translation Hygiene
+## Good habits
 
 - Keep shared UI labels consistent across the whole site.
-- Avoid translating association names, branded labels, or special terms unless the project has explicitly chosen a translated version.
+- Avoid translating association names, branded labels and special terms unless the association has chosen a translated version.
 - Do not rename slugs casually after a page or article has been published, because older links may break.
 - If only Swedish content is ready, it is better to leave other language fields intentionally blank than to add misleading filler text.
 
-## When To Ask a Developer
+## When to ask for help
 
-Ask for developer help if:
+Ask the board or whoever operates your site if:
 
 - translated tabs do not appear in admin when you expect them to
 - a field that should be translated only exists once
