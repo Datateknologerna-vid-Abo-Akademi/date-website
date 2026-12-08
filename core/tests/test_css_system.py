@@ -59,7 +59,7 @@ comment differences no longer count. A ratio at or above
 ``THRESHOLD`` (0.75) means the shadow is three quarters of the shared sheet,
 which is a fork rather than a delta, so it either has to be deleted, with the
 difference expressed as palette tokens, or split into a shared core sheet plus a
-small association delta. Both routes are documented in ``docs-internal/css.md`` under
+small association delta. Both routes are documented in ``docs/internal/css.md`` under
 the legitimate ways to vary an association. A pair that is already frozen fails
 as soon as its ratio rises by more than ``DRIFT_MARGIN`` (0.02) above the frozen
 value, because that is the fork drifting further instead of being reduced. Only
@@ -172,7 +172,7 @@ KNOWN_DUPLICATE_SHADOWS: tuple[str, ...] = ()
 # delete the shadow (expressing the difference as palette tokens) or to split it
 # into a shared core sheet plus a small association delta. See rule 7 in the
 # module docstring and the legitimate ways to vary an association in
-# docs-internal/css.md.
+# docs/internal/css.md.
 THRESHOLD = 0.75
 
 # A frozen near-copy is allowed to move by this much before it counts as drift.
@@ -581,7 +581,7 @@ def build_baseline(root: Path = BASE_DIR) -> dict[str, Any]:
         raise AssertionError(
             "near-copy shadow stylesheets have no frozen reason: "
             + ", ".join(unlisted)
-            + "; fix the stylesheet as docs-internal/css.md describes, or add one reason line per pair to "
+            + "; fix the stylesheet as docs/internal/css.md describes, or add one reason line per pair to "
             "NEAR_DUPLICATE_REASONS in core/tests/test_css_system.py"
         )
     near_duplicates = {
@@ -891,7 +891,7 @@ class NearDuplicateShadowTests(SimpleTestCase):
             offenders,
             [],
             "A variant stylesheet is a near copy of the shared sheet. Delete it, express the difference as palette "
-            "tokens, or split it into a shared core sheet plus a small association delta; docs-internal/css.md documents "
+            "tokens, or split it into a shared core sheet plus a small association delta; docs/internal/css.md documents "
             "both routes",
         )
 

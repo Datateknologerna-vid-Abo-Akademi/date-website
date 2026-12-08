@@ -12,7 +12,7 @@ origin-side steps are:
    through the app) and deletes the temp object.
 
 Temporary objects that are never finalized are cleaned up by a bucket
-lifecycle rule on the tmp prefix (see docs-internal/uploads.md).
+lifecycle rule on the tmp prefix (see docs/internal/uploads.md).
 
 The signing endpoint never trusts client-provided keys or names: keys are
 always ``tmp/<32 hex>.<ext>`` and the extension is the only client-derived

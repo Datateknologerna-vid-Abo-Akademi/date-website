@@ -19,7 +19,7 @@ FEEDBACK_TEXT = "En unik text som aldrig får hamna i administrationsloggen"
 class FeedbackFormViewTests(TestCase):
     """/forms/ is a standalone feedback form, separate from the harassment
     report form at /social/harassment/ - see feedback/views.py and
-    docs-internal/feedback.md."""
+    docs/internal/feedback.md."""
 
     def test_page_renders(self):
         response = self.client.get(reverse('feedback:form'))

@@ -303,7 +303,7 @@ class UserAdmin(GDPRAdminMixin, _UserAdminBase):
         # Groups and subscriptions are matched with one EXISTS per term, not a
         # shared join. Two terms can therefore match two different related rows
         # for the same member, where the join version required one row to
-        # contain both. This widening is deliberate; docs-internal/members.md
+        # contain both. This widening is deliberate; docs/internal/members.md
         # documents it and the tests in core/tests/test_admin_perf_members.py
         # pin it.
         text_query = Q()
