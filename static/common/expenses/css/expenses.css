@@ -1,8 +1,39 @@
+/* The claim list carries more columns than the shared 800px page column, so it
+   widens that column instead of scrolling the table on a desktop. Later sheet
+   than core/css/base-core.css, so the max-width wins by order. */
+.expenses-page {
+  max-width: 1100px;
+}
+
+/* The row number is narrow and muted, so it reads as an index rather than as a
+   value; --helpText would drop to 4.35:1 on the table's dark surface, so it
+   takes the lighter half of that pair. */
+.expenses-number {
+  width: 4rem;
+  color: var(--helpTextLighter, #c7c7c7);
+}
+
+/* Tabular digits keep a column of amounts aligned, and the amount never wraps
+   away from its currency. */
+.expenses-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* On the narrowest screens the row drops its recipient column, and a long word
+   in the description must not widen the table past the card. */
+.expenses-table .expenses-description {
+  overflow-wrap: anywhere;
+}
+
 .expenses-table {
   --bs-table-striped-color: var(--textColorLightish);
   --bs-table-active-color: var(--textColorLightish);
   --bs-table-hover-color: var(--textColorLightish);
   color: var(--textColorLightish);
+  /* The card padding below the table is the page's bottom spacing; Bootstrap's
+     table margin would add a second, larger gap under it. */
+  margin-bottom: 0;
 }
 
 /* The claim form marks a control it rejected with aria-invalid, so the border
@@ -14,7 +45,26 @@ textarea[aria-invalid="true"] {
   border-color: #dc3545;
 }
 
-.expenses-receipt-thumb {
+/* Bootstrap's form text and danger colour are tuned for a white page; the claim
+   form sits on the dark content card, so both read their colour from the
+   association palette instead. */
+.expenses-form .expenses-help {
+  color: var(--helpText, #888);
+}
+
+.expenses-error,
+.expenses-required {
+  color: var(--warning, #d89992);
+}
+
+/* Back link above the claim title, with the arrow the archive detail pages use. */
+.expenses-back-link {
+  margin-bottom: 0.25rem;
+}
+
+/* The shared `.content img` rule caps every image inside a card and outranks a
+   single class, so the thumbnail rule is scoped by the receipt section to win. */
+.expenses-receipts .expenses-receipt-thumb {
   max-height: 120px;
   max-width: 180px;
   /* contain, not cover: a cropped receipt thumbnail hides the very part the
@@ -23,4 +73,45 @@ textarea[aria-invalid="true"] {
   background: #fff;
   border: 1px solid rgba(0, 0, 0, 0.175);
   border-radius: 4px;
+}
+
+/* A PDF receipt has no thumbnail, so it gets a chip of the same height that
+   says what the file is. */
+.expenses-receipt-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 3rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--primaryColorLighter, #505050);
+  border-radius: var(--defaultRadius, 5px);
+}
+
+/* A phone cannot hold the table's minimum width with Bootstrap's roomy cell
+   padding, and the card is already at its narrowest. The currency suffix and
+   the recipient column are dropped by utility classes in the template; this
+   trims the cells so the remaining columns fit without a sideways scroll. */
+@media (max-width: 767.98px) {
+  .expenses-table > :not(caption) > * > * {
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
+  }
+}
+
+/* The shared pagination sheet is scoped to django-tables2's wrapper, and this
+   list paginates itself. Bootstrap's blue page links do not belong on the dark
+   page, so they read the palette like the table does. */
+.expenses-pagination .page-link {
+  color: var(--textColorDark, #000);
+  background-color: var(--secondaryColor, #fff);
+  border-color: var(--primaryColorLight, #202020);
+}
+
+.expenses-pagination .page-link:hover {
+  color: var(--textColorDark, #000);
+  background-color: var(--secondaryColorDarker, #eaeaea);
+}
+
+.expenses-pagination .page-item.disabled .page-link {
+  color: var(--textColorMedium, #606060);
 }
