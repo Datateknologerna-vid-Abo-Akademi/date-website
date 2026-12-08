@@ -4,6 +4,11 @@
 Manage yearly functionary roles and assignments.
 
 ## Functionary Roles
+
+![The functionary role list](images/functionaries-add.png)
+
+*Add a role for each position, then add the people who held it.*
+
 1. Open **Members › Functionary Roles**.
 2. Define each position title.
 3. Mark `Styrelse` for board seats so the public listing groups them separately.

@@ -39,7 +39,13 @@ Replacing a booking in one save does not work. If you delete one booking and add
 A booking may run for at most one week. A longer one is refused with "En bokning kan vara i högst en vecka.". There is no limit on how far ahead a room may be booked.
 
 ## Managing Bookings
-Open **Booking › Bokningar**. The list opens furthest away first, so the rows at the top are the bookings still to come and the history sits below them. It has these columns:
+Open **Booking › Bokningar**. The list opens furthest away first, so the rows at the top are the bookings still to come and the history sits below them.
+
+![A booking in the list](images/booking-row.png)
+
+*A row carries the room, the times, the title and the booker.*
+
+It has these columns:
 
 - **Utrymme**: the room that was booked.
 - **Tid**: the start date and time, followed by the end time.

@@ -14,6 +14,10 @@ report is stored, and an email goes to the recipients the board has chosen.
 
 ## Recipients
 
+![The report recipient list](images/harass-add.png)
+
+*Every address here receives a mail when a report arrives.*
+
 1. Open **Social & Ads > Report Recipients**.
 2. Add or remove email addresses.
 3. Every recipient is mailed when a new report is saved.

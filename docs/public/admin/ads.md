@@ -8,6 +8,11 @@ The Ads app controls the rotating banner graphics on the public front page. Each
 2. Go to **Ads › Ad urls** (`/admin/ads/adurl/`). The list shows every banner and the link it clicks through to.
 
 ## Add a New Banner
+
+![The add banner button](images/ads-add.png)
+
+*Add ad url opens a blank banner row.*
+
 1. Click **Add ad url**.
 2. Fill in the fields:
    - **Ad url**: the direct link to the hosted banner asset (PNG/JPG/GIF). Use a full HTTPS address of an image that is already online.
@@ -15,6 +20,8 @@ The Ads app controls the rotating banner graphics on the public front page. Each
 3. Click **Save**. The banner is live immediately.
 
 ![The partner logos block on the public front page](images/ads1.png)
+
+*The partner logos block on the public front page.*
 ## Update or Hide an Existing Banner
 1. Click the banner entry from the list.
 2. Replace the **Ad url** or **Company url** as needed.

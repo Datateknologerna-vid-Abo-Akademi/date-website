@@ -13,6 +13,10 @@ Publish and organize news articles that appear on the home page and `/news/` lis
    - **Namn**: public label.
    - **Slug**: used in `/news/<slug>/` category URLs. It fills in from the name while you create the category; keep it lowercase and unique. Renaming a category does not change the slug of an existing one.
 
+![The category list](images/news-categories.png)
+
+*Add a category for each recurring section. Its slug becomes the address of its news page.*
+
 ## Create a News Post
 1. Open **News › Posts**.
 2. Click **Add post**.

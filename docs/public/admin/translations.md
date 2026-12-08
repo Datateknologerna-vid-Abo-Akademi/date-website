@@ -31,6 +31,10 @@ Some labels and proper names intentionally stay the same in every language. When
 
 1. Open the relevant model in `/admin`.
 2. If your site offers more than one language, look for language tabs or grouped fields.
+
+![The language tabs on a news post](images/news-languages.png)
+
+*Each language has its own tab. Swedish is the source; fill a translation only when the text should differ.*
 3. Treat Swedish as the source version unless the content team has explicitly decided otherwise.
 4. Fill in the non-Swedish language fields only for content that should actually vary by language.
 5. Save and preview the public page in at least one translated locale.

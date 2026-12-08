@@ -4,6 +4,11 @@
 Automate invoicing for paid events. When an attendee signs up, the Billing app can generate an invoice, assign reference numbers, and email payment instructions.
 
 ## Event Billing Configuration
+
+![The billing configuration list](images/billing-add.png)
+
+*Add a configuration before sign-ups open. Every later sign-up is invoiced.*
+
 1. Go to **Billing › Event billing configurations** (`/admin/billing/eventbillingconfiguration/`).
 2. Click **Add event billing configuration**.
 3. Fields:

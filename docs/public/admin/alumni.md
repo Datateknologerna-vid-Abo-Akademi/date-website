@@ -6,6 +6,11 @@ Alumni is an optional feature: the board of each association turns it on. If you
 Handle registrations and contact updates for the association's alumni. Submissions are stored in a Google Sheet and notification emails go to the recipients the board has chosen.
 
 ## Daily Workflow
+
+![The recipient list](images/alumni-add.png)
+
+*The recipient list decides who hears about a new signup.*
+
 1. Share the public signup form at `/alumni/signup/` with prospective alumni.
 2. Monitor your inbox for two types of messages:
    - **New member** confirmations, sent to the recipients the board has configured.

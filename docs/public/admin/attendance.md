@@ -60,6 +60,10 @@ page, and **Visa ändringarna** for this meeting's change list.
    under it, then who is present, then a feed of arrivals and departures. The
    code and the QR code rotate every **Kodens giltighetsperiod** seconds, and
    the page updates itself, so leave it on a screen or project it.
+
+![The overview page](images/attendance-overview.png)
+
+*The overview page shows the current code, the QR code and who is present.*
 3. Read the code from the screen. It is only valid for its window, so anything
    written down is stale within seconds.
 

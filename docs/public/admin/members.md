@@ -82,6 +82,10 @@ Yearly roles and who held them are managed in the functionaries app. See the
 
 ## GDPR requests
 
+![The GDPR button in the member list](images/members-gdpr.png)
+
+*The GDPR button in the member list opens the export and erasure pages.*
+
 Export and erasure live behind the **GDPR** button in the member list. Both
 pages are superuser-only, so ask the person with superuser access if you need
 one.

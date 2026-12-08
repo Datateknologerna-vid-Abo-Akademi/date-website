@@ -24,6 +24,10 @@ has its own page and its own recipients.
 
 ## The introduction text
 
+![The introduction text field](images/feedback-text.png)
+
+*The introduction is shown above the form at `/forms/`.*
+
 1. Open **Social & Ads > Feedback Settings**.
 2. Edit the text shown above the form. When your site has more than one
    language, each language has its own tab.

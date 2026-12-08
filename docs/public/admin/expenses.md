@@ -32,6 +32,10 @@ Only one signature can be active at a time, so ticking **Aktiv** on the new one 
 
 ### Approve, then sign
 
+![The status field on a claim](images/expense-status.png)
+
+*A claim stays Väntar until the board records a decision.*
+
 The two decision actions work on the checkboxes in the list. They only touch claims that are still **Väntar**; a claim that already has a decision is left alone, and the message under the table says how many were skipped, so a second click cannot overwrite the first decision:
 
 - **Godkänn valda utlägg** marks the selected claims **Godkänd** and records you as the reviewer with today's date.

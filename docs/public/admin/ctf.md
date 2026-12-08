@@ -18,6 +18,11 @@ Publish capture-the-flag competitions, manage individual flags, and review guess
 When language features are enabled, **Titel** and **Innehåll** get one tab per language. Swedish is the source version, and a language without its own value falls back to Swedish on the public page. The CTFs list shows the coverage per language, for example `sv: 2/2; en: 1/2`. Flag titles, clues and solutions stay single-language, as do post-mortem overviews.
 
 ## Add Flags to a CTF
+
+![The flags table under a CTF](images/ctf-flags.png)
+
+*Flags live under the CTF, one block per challenge.*
+
 1. In the **Flags** inline, click **Add another Flag** for each challenge.
 2. Fields include:
    - **Title**: visible name shown on the detail page.

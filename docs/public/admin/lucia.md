@@ -10,6 +10,11 @@ Showcase Lucia candidates, their bios, and the related poll links during the ann
 2. Open **Lucia › Lucian** (`/admin/lucia/candidate/`). Each row corresponds to one candidate card.
 
 ## Add or Edit a Candidate
+
+![The Lucia list](images/lucia-add.png)
+
+*Add Lucia opens a new candidate card. The list shows published and scheduled cards together.*
+
 1. Click **Add lucia** (or choose an existing entry).
 2. Populate the fields:
    - **Bild URL**: paste a publicly accessible image URL (square images look best).

@@ -13,11 +13,16 @@ public site. If you do not see it in your admin, your site does not use it.
 
 ## Moderating
 
+![The message list](images/klotter-row.png)
+
+*Each message is a row. The bin at the end deletes it.*
+
 1. Open the messages in the admin, newest first. Each row shows the pseudonym,
    the start of the message and the time.
 2. Open a message to read all of it.
-3. Delete the messages that break your house rules. There is no add button:
-   messages come from the public form only.
+3. Delete the messages that break your house rules. You can add a message from
+   here as well, but there is rarely a reason to: messages come from the public
+   form.
 
 ## Tips
 

@@ -3,6 +3,10 @@
 There is nothing to edit on the front page itself. It is assembled from the
 apps below, so you change it by changing their content.
 
+![The front page](images/front-page.png)
+
+*News and the calendar on the left, events, bookings and the lunch menu on the right.*
+
 ## What appears on the front page
 
 - **Events**: the next 31 days, plus a few selected past events.

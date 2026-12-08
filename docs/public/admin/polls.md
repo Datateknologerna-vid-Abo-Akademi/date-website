@@ -35,6 +35,10 @@ a set of choices, and an optional rule for who may answer.
 
 ## Add answer choices
 
+![The choices table](images/poll-choices.png)
+
+*Each option is a row. Add another Val adds one more.*
+
 1. In the **Choices** table at the bottom of the poll, press **Add another
    Choice** for each option.
 2. Type the visible text. When your site has more than one language, each

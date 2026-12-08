@@ -25,6 +25,10 @@ Publish downloadable PDFs or external publication links (meeting minutes, magazi
      - **Hidden**: not listed and direct links return not found.
    - **Allowed membership types**: used only for selected-membership visibility.
    - **Password** / **Clear password**: set, replace, or remove the password. The plaintext password is not shown again.
+
+![The access settings on a collection](images/publications-access.png)
+
+*Visibility is the collection's main access rule. The fields under it refine it.*
 3. Use the publications list at the bottom of the same page to add or edit publications in that collection. Click **Add another PDF file** to start a new one. Each publication is a block you open by its title. A publication needs a file or a redirect URL before it saves. Click the inline change link when you need the full publication form.
 4. Save.
 

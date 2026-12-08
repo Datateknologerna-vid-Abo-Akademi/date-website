@@ -14,6 +14,10 @@ public exam bank is protected:
 - The password is stored hashed. When you edit an existing password, keep the
   placeholder value to leave it unchanged.
 
+![The access settings](images/exambank-access.png)
+
+*Kräv inloggning asks visitors to sign in. With it off, set a password or leave the exam bank open.*
+
 ## Add an exam archive
 
 1. Open **Exam bank > Exam archives**.
