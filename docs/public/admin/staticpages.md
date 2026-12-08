@@ -17,7 +17,7 @@ There is no need to copy a slug by hand, and no way to make a page appear in the
 
 ![The category URL setting](images/static-toggle.png)
 
-*Use the category URL sends visitors straight to one address instead of showing a dropdown.*
+*Use the category URL sends visitors straight to the address below it instead of showing a dropdown.*
 
 ## Key Concepts
 - **Static Page Nav**: top-level navigation categories (e.g., "Föreningen"). Each category can optionally point visitors straight to a custom URL.

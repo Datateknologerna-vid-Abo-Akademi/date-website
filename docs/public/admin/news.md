@@ -3,9 +3,9 @@
 ## Purpose
 Publish and organize news articles that appear on the home page and `/news/` listing.
 
-![The add button on the news list](images/news-add.png)
+![Lägg till nyhet on the news list](images/news-add.png)
 
-*Add post opens a blank post form. The search and filter controls beside it narrow the list.*
+*Lägg till nyhet opens a blank post form. The search and filter controls beside it narrow the list.*
 
 ## Categories
 1. Visit **News > Categories** to add or rename sections, for example a recurring theme or a season.
@@ -15,7 +15,7 @@ Publish and organize news articles that appear on the home page and `/news/` lis
 
 ![The category list](images/news-categories.png)
 
-*Add a category for each recurring section. Its slug becomes the address of its news page.*
+*Add a category for each recurring section. The slug is set on the category form.*
 
 ## Create a News Post
 1. Open **News › Posts**.
@@ -25,7 +25,7 @@ Publish and organize news articles that appear on the home page and `/news/` lis
    - **Glanseffekt på titeln**: tick to show the headline with the gold shine on the home page, in the `/news/` list and on the article page. Leave it unticked for ordinary posts, because the effect only stands out when few posts use it. The checkbox only appears on sites that have the effect styled, and it is best saved for a few big posts.
    - **Kategori**: optional; un-categorized posts show on the home page by default.
    - **Innehåll**: the body text, with a toolbar for images, links and embeds.
-   - **Publiceras**: set the date and time when the post should become visible. Leave empty to keep it hidden as a draft; pick a future time to schedule publication.
+   - **Published time**: set the date and time when the post should become visible. Leave empty to keep it hidden as a draft; pick a future time to schedule publication.
    - **Slug**: fills in from the title while you create the post. Keep it short and readable; leave it as suggested unless you need a specific URL. The suggestion is not applied when editing an existing post, so its public URL stays stable.
 4. Save to publish, or to leave it scheduled. The created and modified times update on their own.
 
@@ -35,7 +35,7 @@ Publish and organize news articles that appear on the home page and `/news/` lis
 
 ![The slug field](images/news-slug.png)
 
-*The slug is the end of the address. It fills in from the title and is best left alone once the link has been shared.*
+*On a new post the slug fills in from the title. On an existing post it is already set, and changing it breaks links that were shared.*
 
 ## Editing Existing Posts
 - Use the list filters (by author and date) to find posts.

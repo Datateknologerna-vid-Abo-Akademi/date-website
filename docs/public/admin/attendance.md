@@ -63,7 +63,7 @@ page, and **Visa ändringarna** for this meeting's change list.
 
 ![The overview page](images/attendance-overview.png)
 
-*The overview page shows the current code, the QR code and who is present.*
+*The overview page shows the current code and the QR code. The headcount and the feed update as people check in.*
 3. Read the code from the screen. It is only valid for its window, so anything
    written down is stale within seconds.
 

@@ -13,7 +13,7 @@ Showcase Lucia candidates, their bios, and the related poll links during the ann
 
 ![The Lucia list](images/lucia-add.png)
 
-*Add Lucia opens a new candidate card. The list shows published and scheduled cards together.*
+*Add Lucia opens a new candidate card. The list shows each candidate and whether it is published.*
 
 1. Click **Add lucia** (or choose an existing entry).
 2. Populate the fields:

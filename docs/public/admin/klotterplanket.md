@@ -15,7 +15,7 @@ public site. If you do not see it in your admin, your site does not use it.
 
 ![The message list](images/klotter-row.png)
 
-*Each message is a row. The bin at the end deletes it.*
+*Each message is a row. Open one to read it in full and delete it.*
 
 1. Open the messages in the admin, newest first. Each row shows the pseudonym,
    the start of the message and the time.

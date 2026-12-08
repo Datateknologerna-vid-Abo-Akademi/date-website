@@ -58,7 +58,7 @@ The admin is the private editing side of the site. Visitors never see it.
 ![The admin front page](admin/images/admin-home.png)
 
 *The admin front page. The sidebar lists the sections you may use, and the page
-repeats them as cards.*
+shows the same sections as cards.*
 
 Nothing you do is final. You can open any row again and change it, and most
 content can be hidden again without deleting it.
@@ -69,7 +69,7 @@ content can be hidden again without deleting it.
 2. Give it a title, and write the body in the large text box. The toolbar adds
    bold text, links, lists and images.
 3. Pick a category if your association uses them.
-4. Fill in **Publiceras** with the date and time the post should appear. This
+4. Fill in **Published time** with the date and time the post should appear. This
    field is explained below.
 5. Leave **Slug** empty. It fills in from the title and becomes the end of the
    web address.
@@ -85,7 +85,7 @@ content can be hidden again without deleting it.
 
 | Field | What it does |
 | --- | --- |
-| **Publiceras** | The date and time the content becomes visible. Empty keeps it hidden. A future date waits until then. A past date shows it immediately. |
+| **Published time** | The date and time the content becomes visible. Empty keeps it hidden. A future date waits until then. A past date shows it immediately. |
 | **Slug** | The last part of the web address. It fills in from the title and is best left alone. Changing it later breaks links people have saved. |
 | **Save** | Stores your changes and returns to the list. Nothing is visible to visitors before you save. |
 | **Save and continue editing** | Stores your changes and keeps the form open. |
@@ -99,13 +99,13 @@ other places keep their shape and lose their location data.
 | What you see | What to do |
 | --- | --- |
 | "You do not have permission" | Your group does not include this section. Ask the board. |
-| A public page shows "404" or "Page not found" | The content is not published yet, or the address changed. Open the row in the admin and check **Publiceras**. |
+| A public page shows "404" or "Page not found" | The content is not published yet, or the address changed. Open the row in the admin and check **Published time**. |
 | An upload stops or fails | Try again with a smaller file, or on a stable connection. Very large files and dropped connections are the usual causes. |
 | A list is slow and long | Use search and the filters on the right. |
 | Anything else | Note the address, the time and what you clicked, and send it to whoever operates your site. |
 
 Do not delete content to fix a problem. Hide it instead by clearing
-**Publiceras**, and ask first.
+**Published time**, and ask first.
 
 ## 7. Words used in this manual
 

@@ -26,7 +26,7 @@ has its own page and its own recipients.
 
 ![The introduction text field](images/feedback-text.png)
 
-*The introduction is shown above the form at `/forms/`.*
+*The introduction is shown above the form at `/forms/`. On a single-language site the field is Introduktionstext [sv]; with more languages each has its own tab.*
 
 1. Open **Social & Ads > Feedback Settings**.
 2. Edit the text shown above the form. When your site has more than one

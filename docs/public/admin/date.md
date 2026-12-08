@@ -5,7 +5,7 @@ apps below, so you change it by changing their content.
 
 ![The front page](images/front-page.png)
 
-*News and the calendar on the left, events, bookings and the lunch menu on the right.*
+*News on the left. The calendar, bookings and the lunch menu are on the right; a highlighted event sits under the calendar.*
 
 ## What appears on the front page
 

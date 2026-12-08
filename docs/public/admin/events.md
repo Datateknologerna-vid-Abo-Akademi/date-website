@@ -26,8 +26,8 @@ Create public event pages, manage registration windows, collect attendee data, a
      - Some event templates have their own backgrounds, and the setting does not apply there.
    - **Redirect Link**: skip the internal page entirely and send visitors to another URL like another student association's event page.
 3. Publishing:
-   - Set **Publiceras** to the date and time when the event should become visible.
-   - Leave **Publiceras** empty to keep the event hidden. A future timestamp keeps it hidden until that time; a past timestamp publishes it immediately.
+   - Set **Published time** to the date and time when the event should become visible.
+   - Leave **Published time** empty to keep the event hidden. A future timestamp keeps it hidden until that time; a past timestamp publishes it immediately.
    - `Slug` can stay blank; it auto-fills from the title and becomes the URL path segment (`/events/<slug>/`), so keep it short, readable, and unique.
 4. Save to create the event and unlock the inline sections described below.
 
@@ -82,7 +82,7 @@ Participants can change or cancel their own signup from the link in the signup a
 - If the Billing app is configured for an event, invoices are created automatically when participants sign up. Coordinate due dates and price selectors with the billing team.
 
 ## Tips for successful signups
-- Always set `Anmälan öppnas` and deadline times; leaving the defaults (current timestamp) might close the form immediately.
+- Always set the two sign-up windows and the deadline; leaving the defaults (current timestamp) might close the form immediately.
 - If you tick **Avanmälning**, set `Avanmälningen stängs` at the same time, or leave it blank so cancellation follows **Anmälningen stängs**. A value in the past means participants cannot cancel at all.
 - Use the **Captcha** checkbox for high-demand events to reduce spam.
 - Before promoting the signup link, view the event page in an incognito window to confirm visibility, passcodes, and registration form behavior.
