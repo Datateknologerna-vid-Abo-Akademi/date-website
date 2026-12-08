@@ -259,3 +259,38 @@ class BridgePolicyTests(TestCase):
             self.assert_denied('permission_denied', 'news_category_delete', {'id': category.pk}, 'delete:news')
         custom.assert_not_called()
         self.assertTrue(Category.objects.filter(pk=category.pk).exists())
+
+    def test_delete_locks_base_row_without_select_for_update_on_annotated_admin_queryset(self):
+        collection = PublicationCollection.objects.create(title='Grouped collection', slug='grouped-collection')
+        model_admin = admin.site.get_model_admin(PublicationCollection)
+        original_get_queryset = model_admin.get_queryset
+
+        class NoForUpdateQuerySetProxy:
+            def __init__(self, qs):
+                self._qs = qs
+
+            def __getattr__(self, name):
+                if name == 'select_for_update':
+                    raise AssertionError('Do not apply select_for_update to annotated/joined ModelAdmin queryset')
+                attr = getattr(self._qs, name)
+                if callable(attr):
+
+                    def wrapped(*args, **kwargs):
+                        result = attr(*args, **kwargs)
+                        return NoForUpdateQuerySetProxy(result) if hasattr(result, 'select_for_update') else result
+
+                    return wrapped
+                return attr
+
+            def __iter__(self):
+                return iter(self._qs)
+
+        def guarded_get_queryset(request):
+            return NoForUpdateQuerySetProxy(original_get_queryset(request))
+
+        with patch.object(model_admin, 'get_queryset', side_effect=guarded_get_queryset):
+            payload, *_ = self.call(
+                'publications_publicationcollection_delete', {'id': collection.pk}, 'delete:publications'
+            )
+        self.assertTrue(payload['deleted'])
+        self.assertFalse(PublicationCollection.objects.filter(pk=collection.pk).exists())

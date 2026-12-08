@@ -902,6 +902,56 @@ class MCPEndpointAndAdminBridgeTests(TransactionTestCase):
         self.assertFalse(audit_admin.has_change_permission(req))
         self.assertFalse(audit_admin.has_delete_permission(req))
 
+    def test_spoofed_mcp_headers_cannot_bypass_step_up_or_forge_discover_audit(self):
+        _, raw_token = PersonalToken.mint(member=self.editor, name='Header Spoof Test', scopes=['read:staticpages'])
+        # 2025-era body calls delete (out of scope), while spoofed headers claim read list tool
+        status, headers, body = _mcp_post(
+            {
+                'jsonrpc': '2.0',
+                'id': 70,
+                'method': 'tools/call',
+                'params': {'name': 'staticpages_staticpage_delete', 'arguments': {'id': 1}},
+            },
+            token=raw_token,
+            protocol_version='2025-06-18',
+            extra_headers={
+                'mcp-method': 'tools/call',
+                'mcp-name': 'staticpages_staticpage_list',
+            },
+        )
+        self.assertEqual(status, 403)
+        self.assertIn('error="insufficient_scope"', headers['www-authenticate'])
+        self.assertIn('scope="delete:staticpages"', headers['www-authenticate'])
+        self.assertEqual(body['error']['code'], 'insufficient_scope')
+
+        # Spoofed Mcp-Method: server/discover header on a tools/list body must not log a discover event
+        AgentAuditLog.objects.filter(action=AgentAuditLog.ACTION_DISCOVER).delete()
+        status, _, _ = _mcp_post(
+            {'jsonrpc': '2.0', 'id': 71, 'method': 'tools/list', 'params': {}},
+            token=raw_token,
+            protocol_version='2025-06-18',
+            extra_headers={'mcp-method': 'server/discover'},
+        )
+        self.assertEqual(status, 200)
+        self.assertFalse(AgentAuditLog.objects.filter(action=AgentAuditLog.ACTION_DISCOVER).exists())
+
+    def test_mcp_resource_url_system_check_rejects_non_canonical_urls(self):
+        from .checks import check_mcp_configuration
+
+        for bad_url, expected_id in (
+            ('', 'agentaccess.E001'),
+            ('https://example.org/mcp/', 'agentaccess.E003'),
+            ('https://example.org/mcp?x=1', 'agentaccess.E002'),
+            ('https://example.org/mcp#frag', 'agentaccess.E002'),
+            ('https://user@example.org/mcp', 'agentaccess.E002'),
+        ):
+            with (
+                self.subTest(bad_url=bad_url),
+                override_settings(MCP_ENABLED=True, MCP_RESOURCE_URL=bad_url, DEBUG=False),
+            ):
+                errors = check_mcp_configuration(None)
+                self.assertEqual([err.id for err in errors], [expected_id])
+
     def test_cursor_pagination_caps_at_50_and_walks_pages(self):
         for i in range(55):
             AdUrl.objects.create(ad_url=f'https://example.com/ad-{i}.png', company_url=f'https://example.com/{i}')

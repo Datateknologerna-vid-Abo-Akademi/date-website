@@ -253,25 +253,30 @@ def _extract_headers(scope: Scope) -> dict[str, str]:
 
 
 def _extract_tool_call_name(headers: dict[str, str], body: bytes) -> tuple[str | None, str | None]:
-    """Return ``(method, tool_name)`` from modern routing headers or JSON-RPC body."""
+    """Return ``(method, tool_name)`` from the JSON-RPC body, falling back to routing headers.
+
+    The JSON-RPC body is authoritative so spoofed ``Mcp-Method`` / ``Mcp-Name``
+    headers on a 2025-era request cannot bypass step-up 403 checks or forge
+    ``server/discover`` audit entries.
+    """
+    if body:
+        try:
+            decoded = json.loads(body)
+        except ValueError, RecursionError:
+            decoded = None
+        if isinstance(decoded, dict):
+            body_method = decoded.get('method')
+            if isinstance(body_method, str):
+                body_tool: str | None = None
+                if body_method == 'tools/call':
+                    params = decoded.get('params')
+                    if isinstance(params, dict) and isinstance(params.get('name'), str):
+                        body_tool = params['name']
+                return body_method, body_tool
+            return None, None
+        return None, None
     method = headers.get('mcp-method')
-    tool_name = headers.get('mcp-name')
-    if method == 'tools/call' and tool_name:
-        return method, tool_name
-    if not body:
-        return method, tool_name
-    try:
-        decoded = json.loads(body)
-    except ValueError, RecursionError:
-        return method, tool_name
-    if isinstance(decoded, dict):
-        body_method = decoded.get('method')
-        if isinstance(body_method, str):
-            method = body_method
-        if method == 'tools/call':
-            params = decoded.get('params')
-            if isinstance(params, dict) and isinstance(params.get('name'), str):
-                tool_name = params['name']
+    tool_name = headers.get('mcp-name') if method == 'tools/call' else None
     return method, tool_name
 
 

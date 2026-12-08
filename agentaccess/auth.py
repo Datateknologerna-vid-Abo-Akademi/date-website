@@ -177,17 +177,12 @@ def check_token_rate_limit(rate_limit_key: str) -> tuple[bool, int]:
     now = int(time.time())
     window = now // 60
     cache_key = f'agentaccess:rl:{rate_limit_key}:{window}'
-    count = cache.get(cache_key)
-    if count is None:
-        cache.set(cache_key, 1, timeout=65)
+    if cache.add(cache_key, 1, timeout=65):
         return True, 0
-    if int(count) >= limit:
-        retry_after = max(1, 60 - (now % 60))
-        return False, retry_after
     try:
         new_count = cache.incr(cache_key)
     except ValueError:
-        cache.set(cache_key, 1, timeout=65)
+        cache.add(cache_key, 1, timeout=65)
         return True, 0
     if int(new_count) > limit:
         retry_after = max(1, 60 - (now % 60))

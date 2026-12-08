@@ -1362,10 +1362,15 @@ def _handle_generic_delete(
         raise _unsupported_delete()
     with transaction.atomic(using=using):
         try:
-            qs = model_admin.get_queryset(request).using(using).filter(pk=obj_id)
-            obj = qs.select_for_update().first()
+            # Lock the base table row directly so PostgreSQL never runs FOR UPDATE
+            # against ModelAdmin.get_queryset() annotations, DISTINCT, or outer joins.
+            locked = model._base_manager.using(using).select_for_update().filter(pk=obj_id).first()
         except (TypeError, ValueError) as exc:
             raise ToolExecutionError('validation_failed', 'Invalid id.') from exc
+        if locked is None:
+            raise ToolExecutionError('not_found', 'Object not found.')
+        qs = model_admin.get_queryset(request).using(using).filter(pk=locked.pk)
+        obj = qs.first()
         if obj is None:
             raise ToolExecutionError('not_found', 'Object not found.')
         if not model_admin.has_delete_permission(request, obj):
