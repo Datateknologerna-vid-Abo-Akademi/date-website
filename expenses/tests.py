@@ -1260,6 +1260,32 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         self.assertNotIn('KOSTNADSERSÄTTNING', text)
         self.assertNotIn('Mottagare', text)
 
+    def test_the_printed_form_embeds_its_typefaces(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='bild.png')
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        page = PdfReader(io.BytesIO(self.read_pdf(claim))).pages[0]
+        embedded = []
+        for ref in page['/Resources']['/Font'].values():
+            font = ref.get_object()
+            descriptor = font.get('/FontDescriptor')
+            if descriptor is None:
+                continue
+            descriptor = descriptor.get_object()
+            if any(key in descriptor for key in ('/FontFile', '/FontFile2', '/FontFile3')):
+                embedded.append(font)
+        # The regular and the bold face. A PDF that only names a standard font
+        # leaves the advance widths to the viewer, and a wider substitute moves
+        # the name into the mark and the label text over its rule.
+        self.assertEqual(len(embedded), 2)
+        for font in embedded:
+            with self.subTest(font=str(font.get('/BaseFont'))):
+                self.assertIn('LiberationSerif', str(font.get('/BaseFont')))
+                self.assertIsNotNone(font.get('/Widths'))
+
     def test_an_approved_claim_carries_the_decision_date(self):
         claim = make_claim(
             self.member,
