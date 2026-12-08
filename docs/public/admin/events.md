@@ -40,9 +40,14 @@ Create public event pages, manage registration windows, collect attendee data, a
 *Sign-ups close at this time. Leave the deadline realistic before you promote the event.*
 
 ## Customize the Signup Form
+
+![The sign-up questions on an event](images/event-fields.png)
+
+*Each question is a block. Add another Anmälningsfält adds one more.*
+
 Each event can have dynamic questions managed inline:
 1. Scroll to **Anmälningsfält**. Click a question's name, or focus it and press Enter or Space, to expand it.
-2. Click **Add another Event registration form** for each question.
+2. Click **Lägg till ytterligare Anmälningsfält** for each question.
 3. Fields:
    - **#**: ordering token. Values jump by 10 automatically so you can drag to reorder.
    - **Namn**: label shown to participants.
@@ -54,6 +59,11 @@ Each event can have dynamic questions managed inline:
 4. Save the event to persist form fields.
 
 ## Manage Attendees
+
+![The attendee list on an event](images/event-attendees.png)
+
+*Each row is one registration. Open it to edit the answers.*
+
 1. Use the **Deltagare** inline table to review or edit registrations. Columns include order number, name, email, anonymous flag, and timestamps. The **Svar** column shows one input per registration question, so answers are edited as normal values (text, choice or Ja/Nej).
 2. If a registration question was deleted or renamed after people signed up, its old answer still appears in the row and is marked as no longer matching a field, so it is not lost.
 3. Each inline row has a change link to the participant's own admin page, which shows the same answer fields without the rest of the event.

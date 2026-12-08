@@ -40,13 +40,9 @@ replace them.
 3. Save. The event page is at `/attendance/<slug>/` and its public list entry
    at `/attendance/`.
 
-![The code link on a meeting](images/attendance-code.png)
+![The code and report links on a meeting](images/attendance-code.png)
 
-*Visa möteskoden opens the page a meeting's readers use, with the current code.*
-
-![The report link on a meeting](images/attendance-report.png)
-
-*Rapport opens the record afterwards: attendance, peak, unique visitors and any polls.*
+*Visa möteskoden opens the page a meeting's readers use, with the current code. Rapport, next to it, opens the record afterwards.*
 
 The form also holds three links, all opening in a new tab: **Öppna
 incheckningen** for the participant page, **Visa möteskoden** for the overview
