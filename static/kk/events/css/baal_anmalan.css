@@ -119,11 +119,17 @@ div.container-text a:hover{
     hyphens: auto;
 }
 
-/* Hide scrollbar for Chrome, Safari and Opera */
-.container-signed::-webkit-scrollbar {
-    display: none;
-  }
-  
+/* Hide the scrollbar in every engine, and keep the WebKit fallback for older
+   Chromium and Safari versions that predate scrollbar-width. */
+.container-signed {
+    scrollbar-width: none;
+}
+
+@supports not (scrollbar-width: none) {
+    .container-signed::-webkit-scrollbar {
+        display: none;
+    }
+}
 
 .header {
     margin: 0;

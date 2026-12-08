@@ -122,3 +122,9 @@
         transform: scale(1.04);
     }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .album-thumb-wrapper::before {
+        animation: none;
+    }
+}

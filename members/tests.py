@@ -124,6 +124,27 @@ class UsernameValidatorTest(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('username', form.errors)
 
+    def test_signup_form_advertises_autofill_and_mobile_inputs(self):
+        form = SignUpForm()
+        expected = {
+            'username': ('text', 'username'),
+            'email': ('email', 'email'),
+            'password': ('password', 'new-password'),
+            'first_name': ('text', 'given-name'),
+            'last_name': ('text', 'family-name'),
+            'phone': ('tel', 'tel'),
+            'address': ('text', 'street-address'),
+            'zip_code': ('text', 'postal-code'),
+            'city': ('text', 'address-level2'),
+            'country': ('text', 'country-name'),
+        }
+        for name, (input_type, autocomplete) in expected.items():
+            widget = form.fields[name].widget
+            self.assertEqual(widget.input_type, input_type)
+            self.assertEqual(widget.attrs['autocomplete'], autocomplete)
+        self.assertEqual(form.fields['username'].widget.attrs['spellcheck'], 'false')
+        self.assertEqual(form.fields['email'].widget.attrs['spellcheck'], 'false')
+
     def _admin_update_data(self, member, **overrides):
         data = {
             'username': member.username,

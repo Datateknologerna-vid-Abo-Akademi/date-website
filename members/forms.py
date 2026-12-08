@@ -225,21 +225,51 @@ class SignUpForm(forms.ModelForm):
         validators=[USERNAME_VALIDATOR],
         help_text=_('detta fält är obligatoriskt'),
         label=_('Användarnamn'),
+        widget=forms.TextInput(
+            attrs={'autocomplete': 'username', 'autocapitalize': 'none', 'autocorrect': 'off', 'spellcheck': 'false'}
+        ),
     )
-    email = forms.EmailField(max_length=200, help_text=_('detta fält är obligatoriskt'), label=_('E-postadress'))
+    email = forms.EmailField(
+        max_length=200,
+        help_text=_('detta fält är obligatoriskt'),
+        label=_('E-postadress'),
+        widget=forms.EmailInput(attrs={'autocomplete': 'email', 'spellcheck': 'false'}),
+    )
     password = forms.CharField(
-        widget=forms.PasswordInput(),
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
         required=True,
         min_length=8,
         error_messages={'required': 'Password is required'},
         help_text=_('detta fält är obligatoriskt'),
         label=_('Lösenord'),
     )
-    first_name = forms.CharField(max_length=100, required=True, label=_('Förnamn'))
-    last_name = forms.CharField(max_length=100, required=True, label=_('Efternamn'))
+    first_name = forms.CharField(
+        max_length=100,
+        required=True,
+        label=_('Förnamn'),
+        widget=forms.TextInput(attrs={'autocomplete': 'given-name'}),
+    )
+    last_name = forms.CharField(
+        max_length=100,
+        required=True,
+        label=_('Efternamn'),
+        widget=forms.TextInput(attrs={'autocomplete': 'family-name'}),
+    )
     year_of_admission = forms.IntegerField(
         initial=lambda: datetime.datetime.now().year, required=False, label=_('Inskrivningsår')
     )
+
+    # Browsers only offer autofill and the right mobile keyboard when each
+    # field says what it holds. The model fields below are rendered with a
+    # plain text input unless we set this here, and the settings-driven field
+    # filtering means any of them may be absent.
+    AUTOCOMPLETE_FIELDS = {
+        'phone': ('tel', 'tel'),
+        'address': ('street-address', 'text'),
+        'zip_code': ('postal-code', 'text'),
+        'city': ('address-level2', 'text'),
+        'country': ('country-name', 'text'),
+    }
 
     class Meta:
         model = Member
@@ -276,6 +306,13 @@ class SignUpForm(forms.ModelForm):
             self.fields['city'].label = city_label
 
         apply_default_membership_initial(self)
+
+        for field_name, (autocomplete, input_type) in self.AUTOCOMPLETE_FIELDS.items():
+            field = self.fields.get(field_name)
+            if field is None:
+                continue
+            field.widget.attrs['autocomplete'] = autocomplete
+            field.widget.input_type = input_type
 
 
 class MemberEditForm(forms.ModelForm):
