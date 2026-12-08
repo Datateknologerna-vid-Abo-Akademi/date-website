@@ -1,7 +1,9 @@
-# Internal implementation notes
+# Developer notes
 
 These notes are for people changing the code: models, settings, templates, the
-deploy pipeline, and the operator runbooks. They are **not published**.
+deploy pipeline, and the operator runbooks. They are left out of the published
+site, not hidden: this repository is public, so treat every file here as public.
+Do not put credentials, member data or anything else sensitive in them.
 
 The public documentation site is built from `docs/public/` and serves the associations
 that run the platform. Keep that tree free of implementation detail. If a

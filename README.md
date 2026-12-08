@@ -164,12 +164,12 @@ If you touch translations, templates, or language-aware navigation, also smoke-t
 Two trees hold documentation:
 
 - `docs/public/`: the published editor manual at [docs.datateknologerna.org](https://docs.datateknologerna.org). It is written for board members and editors at every association, so it describes what an editor does and never how the code works.
-- `docs/internal/`: implementation notes for each app and cross-cutting system, plus the operator runbooks. Not published.
+- `docs/dev/`: implementation notes for each app and cross-cutting system, plus the operator runbooks. Left out of the published site because they are for developers, though they are still public in this repository.
 
-Any Markdown file under `docs/public/` that lands on `main` is deployed automatically. If you change behaviour in an app such as `events`, `lucia`, or `members`, update the matching `docs/internal/<app>.md`; when an editor would notice the change, update `docs/public/admin/<app>.md` too.
+Any Markdown file under `docs/public/` that lands on `main` is deployed automatically. If you change behaviour in an app such as `events`, `lucia`, or `members`, update the matching `docs/dev/<app>.md`; when an editor would notice the change, update `docs/public/admin/<app>.md` too.
 
 Use [docs/public/index.md](docs/public/index.md) as the landing page of the published site. Update it when you add a guide there.
-For translation architecture and workflow, see [docs/internal/translations.md](docs/internal/translations.md).
+For translation architecture and workflow, see [docs/dev/translations.md](docs/dev/translations.md).
 
 ## Deployment
 
@@ -188,7 +188,7 @@ an image and promote it:
 4. The operator repository pins that tag for the sites being updated; Argo CD
    rolls them out (blue-green, zero-downtime).
 
-See [`docs/internal/kubernetes.md`](docs/internal/kubernetes.md) for the full
+See [`docs/dev/kubernetes.md`](docs/dev/kubernetes.md) for the full
 deployment flow, image/tag rules, and the database-migration rules that
 apply to blue-green deploys. Cluster access details are intentionally not in
 this repository — they live in the private operator repository.
@@ -273,7 +273,7 @@ The Kubernetes deployment path uses the Helm chart in `charts/date-website/`. Th
 The example below is the **self-hosted profile**: the chart owns the Gateway
 and the backup CronJob. Production instead runs one Argo CD release per
 association with an external cluster-level backup pipeline and externally
-managed ingress (see [docs/internal/kubernetes.md](docs/internal/kubernetes.md)); only
+managed ingress (see [docs/dev/kubernetes.md](docs/dev/kubernetes.md)); only
 one authoritative backup pipeline should own each database.
 
 Use these values files together:
@@ -298,7 +298,7 @@ moving or custom tags require one.
 
 Do not commit real production bucket names, app keys, or Django secrets in values files. Create a Kubernetes Secret first and pass it through `secret.existingSecret`.
 
-For the full operator notes, required Secret keys, B2 bucket model, backup CronJob behavior, and smoke checks, see [docs/internal/kubernetes.md](docs/internal/kubernetes.md).
+For the full operator notes, required Secret keys, B2 bucket model, backup CronJob behavior, and smoke checks, see [docs/dev/kubernetes.md](docs/dev/kubernetes.md).
 
 ## Updating PostgreSQL volumes
 

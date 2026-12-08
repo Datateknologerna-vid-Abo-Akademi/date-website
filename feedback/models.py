@@ -56,7 +56,7 @@ class FeedbackFormSettings(models.Model):
     The site reads one row: the lowest pk. The row is seeded by the 0003 data
     migration, the public page reads it with a plain query (get_intro_text),
     and FeedbackFormSettingsAdmin pins its changelist to the same row, so the
-    editable row and the read row cannot diverge. See docs/internal/feedback.md."""
+    editable row and the read row cannot diverge. See docs/dev/feedback.md."""
 
     intro_text = models.CharField(
         _('Introduktionstext'),

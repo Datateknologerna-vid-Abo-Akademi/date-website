@@ -181,7 +181,7 @@ media:
     staticEnabled: false
     staticCustomDomain: ''
     # Direct browser-to-storage uploads (Uppy with presigned PUT URLs). Requires
-    # bucket CORS + a lifecycle rule on the tmp prefix (see docs/internal/uploads.md);
+    # bucket CORS + a lifecycle rule on the tmp prefix (see docs/dev/uploads.md);
     # uploads then bypass the web pods entirely.
     directUploadsEnabled: false
   persistence:
