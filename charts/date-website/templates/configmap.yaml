@@ -50,6 +50,9 @@ data:
   CF_TURNSTILE_SITE_KEY: {{ .Values.django.turnstile.siteKey | quote }}
   GITHUB_CLIENT_ID: {{ .Values.django.github.clientId | quote }}
   GITHUB_MFA_POLICY: {{ .Values.django.github.mfaPolicy | quote }}
+  MCP_ENABLED: {{ .Values.django.mcp.enabled | quote }}
+  MCP_RESOURCE_URL: {{ if .Values.django.mcp.enabled }}{{ required "django.mcp.resourceUrl is required when django.mcp.enabled=true" .Values.django.mcp.resourceUrl | quote }}{{ else }}{{ .Values.django.mcp.resourceUrl | quote }}{{ end }}
+  MCP_RATE_LIMIT_PER_MINUTE: {{ .Values.django.mcp.rateLimitPerMinute | quote }}
   {{- range $key, $value := .Values.extraEnv }}
   {{ $key }}: {{ $value | quote }}
   {{- end }}

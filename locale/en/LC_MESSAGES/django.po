@@ -4435,3 +4435,293 @@ msgstr "Open your signup"
 
 msgid "Öppna länken nedan:"
 msgstr "Open the link below:"
+
+msgid "Agent Access"
+msgstr "Agent Access"
+
+msgid "Agent Audit Log"
+msgstr "Agent Audit Log"
+
+msgid "Agent Tokens"
+msgstr "Agent Tokens"
+
+msgid "Agentåtkomst (MCP)"
+msgstr "Agent Access (MCP)"
+
+msgid "Återkalla valda agentnycklar"
+msgstr "Revoke selected agent tokens"
+
+#, python-format
+msgid "Återkallade %(count)d agentnycklar."
+msgstr "Revoked %(count)d agent token(s)."
+
+msgid "Ett beskrivande namn, till exempel Claude Code eller Cursor."
+msgstr "A descriptive name, for example Claude Code or Cursor."
+
+msgid "Giltighetstid (dagar)"
+msgstr "Expiration (days)"
+
+msgid "Standard är 90 dagar, högst 365 dagar."
+msgstr "Default is 90 days, maximum 365 days."
+
+msgid "Behörighetsområden"
+msgstr "Scopes"
+
+msgid "Välj minst ett behörighetsområde."
+msgstr "Select at least one scope."
+
+msgid "Prefix"
+msgstr "Prefix"
+
+msgid "Token-hash"
+msgstr "Token hash"
+
+msgid "Handle-nyckel"
+msgstr "Handle key"
+
+msgid "Senast använd"
+msgstr "Last used"
+
+msgid "Återkallad"
+msgstr "Revoked"
+
+msgid "personlig agentnyckel"
+msgstr "personal agent token"
+
+msgid "personliga agentnycklar"
+msgstr "personal agent tokens"
+
+msgid "OAuth-token"
+msgstr "OAuth token"
+
+msgid "OAuth handle-nyckel"
+msgstr "OAuth handle key"
+
+msgid "OAuth handle-nycklar"
+msgstr "OAuth handle keys"
+
+msgid "Personlig nyckel"
+msgstr "Personal token"
+
+msgid "Nyckelägare"
+msgstr "Token owner"
+
+msgid "Handle"
+msgstr "Handle"
+
+msgid "App"
+msgstr "App"
+
+msgid "Modell"
+msgstr "Model"
+
+msgid "Objekt-ID"
+msgstr "Object ID"
+
+msgid "Målmedlem"
+msgstr "Target member"
+
+msgid "Först sedd"
+msgstr "First seen"
+
+msgid "Senast sedd"
+msgstr "Last seen"
+
+msgid "handle-mappning"
+msgstr "handle mapping"
+
+msgid "handle-mappningar"
+msgstr "handle mappings"
+
+msgid "Läs"
+msgstr "Read"
+
+msgid "Skapa"
+msgstr "Create"
+
+msgid "Uppdatera"
+msgstr "Update"
+
+msgid "Åtgärd"
+msgstr "Action"
+
+msgid "Upptäckt"
+msgstr "Discovery"
+
+msgid "Lista verktyg"
+msgstr "List tools"
+
+msgid "Nyckel skapad"
+msgstr "Token minted"
+
+msgid "Nyckel återkallad"
+msgstr "Token revoked"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Behörighet nekad"
+msgstr "Permission denied"
+
+msgid "Otillräckligt behörighetsområde"
+msgstr "Insufficient scope"
+
+msgid "Validering misslyckades"
+msgstr "Validation failed"
+
+msgid "Hittades inte"
+msgstr "Not found"
+
+msgid "Hastighetsbegränsad"
+msgstr "Rate limited"
+
+msgid "Fel"
+msgstr "Error"
+
+msgid "Nyckel"
+msgstr "Token"
+
+msgid "Klient"
+msgstr "Client"
+
+msgid "Verktyg"
+msgstr "Tool"
+
+msgid "Objekt / Handle"
+msgstr "Object / Handle"
+
+msgid "Utfall"
+msgstr "Outcome"
+
+msgid "Argumentsammanfattning"
+msgstr "Argument summary"
+
+msgid "IP-adress"
+msgstr "IP address"
+
+msgid "agentloggpost"
+msgstr "agent audit log entry"
+
+msgid "agentloggposter"
+msgstr "agent audit log entries"
+
+msgid "Ogiltig målresurs för denna MCP-server."
+msgstr "Invalid target resource for this MCP server."
+
+msgid "Välj minst ett behörighetsområde eller klicka på Avbryt."
+msgstr "Select at least one scope or click Cancel."
+
+#, python-format
+msgid "Läs %(app)s"
+msgstr "Read %(app)s"
+
+#, python-format
+msgid "Skapa och ändra i %(app)s"
+msgstr "Create and edit in %(app)s"
+
+#, python-format
+msgid "Radera i %(app)s"
+msgstr "Delete in %(app)s"
+
+msgid "Ny agentnyckel skapad. Kopiera den nu — den visas bara en gång."
+msgstr "New agent token created. Copy it now — it is only shown once."
+
+msgid "Agentnyckeln har återkallats."
+msgstr "The agent token has been revoked."
+
+msgid "OAuth-anslutningen har återkallats."
+msgstr "The OAuth connection has been revoked."
+
+msgid "Handle-mappning"
+msgstr "Handle mapping"
+
+msgid "Här kan du slå upp vilka pseudonymiserade handles som dina nycklar har sett och vilken medlem eller post de motsvarar."
+msgstr "Look up pseudonymous handles seen by your tokens and the member or record they correspond to."
+
+msgid "Tillbaka till agentåtkomst"
+msgstr "Back to agent access"
+
+msgid "Sök handle"
+msgstr "Search handle"
+
+msgid "Alla nycklar"
+msgstr "All tokens"
+
+msgid "Sök"
+msgstr "Search"
+
+msgid "Medlem / Mål"
+msgstr "Member / Target"
+
+msgid "Inga handles matchade din sökning."
+msgstr "No handles matched your search."
+
+msgid "Här kan du skapa personliga åtkomstnycklar för AI-agenter som ansluter till webbplatsens MCP-slutpunkt. En agent kan aldrig göra mer än ditt eget konto har behörighet till i admin."
+msgstr "Mint personal access tokens for AI agents connecting to the site MCP endpoint. An agent can never do more than your own account is permitted to do in the admin."
+
+msgid "MCP-slutpunkt:"
+msgstr "MCP endpoint:"
+
+msgid "Tillbaka till profil"
+msgstr "Back to profile"
+
+msgid "Kopiera din nya nyckel nu"
+msgstr "Copy your new token now"
+
+msgid "Denna nyckel visas bara en gång och kan inte hämtas igen efter att du laddat om sidan."
+msgstr "This token is shown only once and cannot be retrieved again after you reload the page."
+
+msgid "Skapa ny personlig nyckel"
+msgstr "Create a new personal token"
+
+msgid "Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder."
+msgstr "Note: Member records are pseudonymized with per-token handles, but pseudonymized records still leave the site for your agent's model provider."
+
+msgid "Behörighetsområden per app"
+msgstr "Scopes by app"
+
+msgid "Inga behörighetsområden är förvalda. Skrivåtkomst ger aldrig raderingsåtkomst."
+msgstr "No scopes are preselected. Write access never implies delete access."
+
+msgid "Skriv"
+msgstr "Write"
+
+msgid "Skapa nyckel"
+msgstr "Create token"
+
+msgid "Dina personliga nycklar"
+msgstr "Your personal tokens"
+
+msgid "Utgången"
+msgstr "Expired"
+
+msgid "Återkalla"
+msgstr "Revoke"
+
+msgid "Du har inga personliga agentnycklar ännu."
+msgstr "You do not have any personal agent tokens yet."
+
+msgid "Anslutna OAuth-klienter"
+msgstr "Connected OAuth clients"
+
+msgid "Godkänn agentåtkomst"
+msgstr "Authorize agent access"
+
+#, python-format
+msgid "Godkänn %(app_name)s?"
+msgstr "Authorize %(app_name)s?"
+
+msgid "Klienten begär åtkomst till webbplatsens MCP-slutpunkt med ditt konto. Agenten kan aldrig göra mer än ditt konto har behörighet till i admin."
+msgstr "This client is requesting access to the site MCP endpoint under your account. The agent can never do more than your account can in the admin."
+
+msgid "Resurs:"
+msgstr "Resource:"
+
+msgid "Begärda behörighetsområden"
+msgstr "Requested scopes"
+
+msgid "Avmarkera eventuella behörighetsområden som du inte vill ge klienten. Skrivåtkomst ger aldrig raderingsåtkomst."
+msgstr "Untick any scopes you do not want to grant to the client. Write access never implies delete access."
+
+msgid "Auktoriseringsfel"
+msgstr "Authorization error"

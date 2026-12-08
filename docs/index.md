@@ -21,6 +21,7 @@ Use the sections below to jump to either editor-facing instructions or implement
 ## Admin & Content Editors
 
 - [Ads Admin Guide](admin/ads.md)
+- [Agent Access (MCP) Admin Guide](admin/agentaccess.md)
 - [Alumni Admin Guide](admin/alumni.md)
 - [Archive Admin Guide](admin/archive.md)
 - [Attendance Admin Guide](admin/attendance.md)
@@ -48,6 +49,7 @@ Use the sections below to jump to either editor-facing instructions or implement
 ## Developers
 
 - [Ads Development Notes](dev/ads.md)
+- [Agent Access (MCP) Development Notes](dev/agentaccess.md)
 - [Alumni Development Notes](dev/alumni.md)
 - [Archive Development Notes](dev/archive.md)
 - [Attendance Development Notes](dev/attendance.md)

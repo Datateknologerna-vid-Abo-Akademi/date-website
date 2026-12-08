@@ -5,12 +5,13 @@ from django.conf import settings
 from django.test import SimpleTestCase
 
 from core import routing
-from core.asgi import HttpConcurrencyLimiter, application
+from core.asgi import HttpConcurrencyLimiter, application, mcp_application
 
 
 class AsgiApplicationTests(SimpleTestCase):
     def test_asgi_wraps_the_channels_application(self):
-        self.assertIs(application.application, routing.application)
+        self.assertIs(application.application, mcp_application)
+        self.assertIs(mcp_application.fallback_app, routing.application)
         self.assertEqual(application.limit, settings.ASGI_HTTP_CONCURRENCY)
 
     async def test_http_request_served_through_the_asgi_application(self):

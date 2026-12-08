@@ -4459,3 +4459,293 @@ msgstr "Avaa ilmoittautumisesi"
 
 msgid "Öppna länken nedan:"
 msgstr "Avaa alla oleva linkki:"
+
+msgid "Agent Access"
+msgstr "Agenttipääsy"
+
+msgid "Agent Audit Log"
+msgstr "Agenttiloki"
+
+msgid "Agent Tokens"
+msgstr "Agenttiavaimet"
+
+msgid "Agentåtkomst (MCP)"
+msgstr "Agenttipääsy (MCP)"
+
+msgid "Återkalla valda agentnycklar"
+msgstr "Peruuta valitut agenttiavaimet"
+
+#, python-format
+msgid "Återkallade %(count)d agentnycklar."
+msgstr "Peruutettiin %(count)d agenttiavainta."
+
+msgid "Ett beskrivande namn, till exempel Claude Code eller Cursor."
+msgstr "Kuvaava nimi, esimerkiksi Claude Code tai Cursor."
+
+msgid "Giltighetstid (dagar)"
+msgstr "Voimassaoloaika (päivää)"
+
+msgid "Standard är 90 dagar, högst 365 dagar."
+msgstr "Oletus on 90 päivää, enintään 365 päivää."
+
+msgid "Behörighetsområden"
+msgstr "Käyttöoikeusalueet"
+
+msgid "Välj minst ett behörighetsområde."
+msgstr "Valitse vähintään yksi käyttöoikeusalue."
+
+msgid "Prefix"
+msgstr "Etuliite"
+
+msgid "Token-hash"
+msgstr "Avaimen tiiviste"
+
+msgid "Handle-nyckel"
+msgstr "Tunnisteavain"
+
+msgid "Senast använd"
+msgstr "Viimeksi käytetty"
+
+msgid "Återkallad"
+msgstr "Peruutettu"
+
+msgid "personlig agentnyckel"
+msgstr "henkilökohtainen agenttiavain"
+
+msgid "personliga agentnycklar"
+msgstr "henkilökohtaiset agenttiavaimet"
+
+msgid "OAuth-token"
+msgstr "OAuth-avain"
+
+msgid "OAuth handle-nyckel"
+msgstr "OAuth-tunnisteavain"
+
+msgid "OAuth handle-nycklar"
+msgstr "OAuth-tunnisteavaimet"
+
+msgid "Personlig nyckel"
+msgstr "Henkilökohtainen avain"
+
+msgid "Nyckelägare"
+msgstr "Avaimen omistaja"
+
+msgid "Handle"
+msgstr "Tunniste"
+
+msgid "App"
+msgstr "Sovellus"
+
+msgid "Modell"
+msgstr "Malli"
+
+msgid "Objekt-ID"
+msgstr "Objektin tunnus"
+
+msgid "Målmedlem"
+msgstr "Kohdejäsen"
+
+msgid "Först sedd"
+msgstr "Ensimmäisen kerran nähty"
+
+msgid "Senast sedd"
+msgstr "Viimeksi nähty"
+
+msgid "handle-mappning"
+msgstr "tunnistevastaavuus"
+
+msgid "handle-mappningar"
+msgstr "tunnistevastaavuudet"
+
+msgid "Läs"
+msgstr "Luku"
+
+msgid "Skapa"
+msgstr "Luo"
+
+msgid "Uppdatera"
+msgstr "Päivitä"
+
+msgid "Åtgärd"
+msgstr "Toiminto"
+
+msgid "Upptäckt"
+msgstr "Löytäminen"
+
+msgid "Lista verktyg"
+msgstr "Listaa työkalut"
+
+msgid "Nyckel skapad"
+msgstr "Avain luotu"
+
+msgid "Nyckel återkallad"
+msgstr "Avain peruutettu"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Behörighet nekad"
+msgstr "Käyttö estetty"
+
+msgid "Otillräckligt behörighetsområde"
+msgstr "Riittämätön käyttöoikeusalue"
+
+msgid "Validering misslyckades"
+msgstr "Tarkistus epäonnistui"
+
+msgid "Hittades inte"
+msgstr "Ei löytynyt"
+
+msgid "Hastighetsbegränsad"
+msgstr "Nopeusrajoitettu"
+
+msgid "Fel"
+msgstr "Virhe"
+
+msgid "Nyckel"
+msgstr "Avain"
+
+msgid "Klient"
+msgstr "Asiakas"
+
+msgid "Verktyg"
+msgstr "Työkalu"
+
+msgid "Objekt / Handle"
+msgstr "Objekti / Tunniste"
+
+msgid "Utfall"
+msgstr "Tulos"
+
+msgid "Argumentsammanfattning"
+msgstr "Argumenttien yhteenveto"
+
+msgid "IP-adress"
+msgstr "IP-osoite"
+
+msgid "agentloggpost"
+msgstr "agenttilokimerkintä"
+
+msgid "agentloggposter"
+msgstr "agenttilokimerkinnät"
+
+msgid "Ogiltig målresurs för denna MCP-server."
+msgstr "Virheellinen kohderesurssi tälle MCP-palvelimelle."
+
+msgid "Välj minst ett behörighetsområde eller klicka på Avbryt."
+msgstr "Valitse vähintään yksi käyttöoikeusalue tai napsauta Peruuta."
+
+#, python-format
+msgid "Läs %(app)s"
+msgstr "Lue %(app)s"
+
+#, python-format
+msgid "Skapa och ändra i %(app)s"
+msgstr "Luo ja muokkaa kohteessa %(app)s"
+
+#, python-format
+msgid "Radera i %(app)s"
+msgstr "Poista kohteesta %(app)s"
+
+msgid "Ny agentnyckel skapad. Kopiera den nu — den visas bara en gång."
+msgstr "Uusi agenttiavain luotu. Kopioi se nyt — se näytetään vain kerran."
+
+msgid "Agentnyckeln har återkallats."
+msgstr "Agenttiavain on peruutettu."
+
+msgid "OAuth-anslutningen har återkallats."
+msgstr "OAuth-yhteys on peruutettu."
+
+msgid "Handle-mappning"
+msgstr "Tunnistevastaavuudet"
+
+msgid "Här kan du slå upp vilka pseudonymiserade handles som dina nycklar har sett och vilken medlem eller post de motsvarar."
+msgstr "Täällä voit tarkistaa avaimiesi näkemät pseudonymisoidut tunnisteet ja niitä vastaavat jäsenet tai tietueet."
+
+msgid "Tillbaka till agentåtkomst"
+msgstr "Takaisin agenttipääsyyn"
+
+msgid "Sök handle"
+msgstr "Hae tunniste"
+
+msgid "Alla nycklar"
+msgstr "Kaikki avaimet"
+
+msgid "Sök"
+msgstr "Hae"
+
+msgid "Medlem / Mål"
+msgstr "Jäsen / Kohde"
+
+msgid "Inga handles matchade din sökning."
+msgstr "Yksikään tunniste ei vastannut hakuasi."
+
+msgid "Här kan du skapa personliga åtkomstnycklar för AI-agenter som ansluter till webbplatsens MCP-slutpunkt. En agent kan aldrig göra mer än ditt eget konto har behörighet till i admin."
+msgstr "Täällä voit luoda henkilökohtaisia käyttöavaimia sivuston MCP-rajapintaan yhdistäville tekoälyagenteille. Agentti ei voi koskaan tehdä enempää kuin omalla tililläsi on oikeuksia hallintapaneelissa."
+
+msgid "MCP-slutpunkt:"
+msgstr "MCP-päätepiste:"
+
+msgid "Tillbaka till profil"
+msgstr "Takaisin profiiliin"
+
+msgid "Kopiera din nya nyckel nu"
+msgstr "Kopioi uusi avaimesi nyt"
+
+msgid "Denna nyckel visas bara en gång och kan inte hämtas igen efter att du laddat om sidan."
+msgstr "Tämä avain näytetään vain kerran eikä sitä voi hakea uudelleen sivun lataamisen jälkeen."
+
+msgid "Skapa ny personlig nyckel"
+msgstr "Luo uusi henkilökohtainen avain"
+
+msgid "Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder."
+msgstr "Huomaa: Jäsentiedot pseudonymisoidaan avainkohtaisilla tunnisteilla, mutta pseudonymisoidut tietueet lähetetään silti agenttisi käyttämälle mallipalveluntarjoajalle."
+
+msgid "Behörighetsområden per app"
+msgstr "Käyttöoikeusalueet sovelluksittain"
+
+msgid "Inga behörighetsområden är förvalda. Skrivåtkomst ger aldrig raderingsåtkomst."
+msgstr "Mitään käyttöoikeusaluetta ei ole esivalittu. Kirjoitusoikeus ei koskaan sisällä poisto-oikeutta."
+
+msgid "Skriv"
+msgstr "Kirjoitus"
+
+msgid "Skapa nyckel"
+msgstr "Luo avain"
+
+msgid "Dina personliga nycklar"
+msgstr "Henkilökohtaiset avaimesi"
+
+msgid "Utgången"
+msgstr "Vanhentunut"
+
+msgid "Återkalla"
+msgstr "Peruuta"
+
+msgid "Du har inga personliga agentnycklar ännu."
+msgstr "Sinulla ei ole vielä henkilökohtaisia agenttiavaimia."
+
+msgid "Anslutna OAuth-klienter"
+msgstr "Yhdistetyt OAuth-asiakkaat"
+
+msgid "Godkänn agentåtkomst"
+msgstr "Hyväksy agenttipääsy"
+
+#, python-format
+msgid "Godkänn %(app_name)s?"
+msgstr "Hyväksy %(app_name)s?"
+
+msgid "Klienten begär åtkomst till webbplatsens MCP-slutpunkt med ditt konto. Agenten kan aldrig göra mer än ditt konto har behörighet till i admin."
+msgstr "Tämä asiakas pyytää pääsyä sivuston MCP-päätepisteeseen tililläsi. Agentti ei voi koskaan tehdä enempää kuin tilisi voi hallintapaneelissa."
+
+msgid "Resurs:"
+msgstr "Resurssi:"
+
+msgid "Begärda behörighetsområden"
+msgstr "Pyydetyt käyttöoikeusalueet"
+
+msgid "Avmarkera eventuella behörighetsområden som du inte vill ge klienten. Skrivåtkomst ger aldrig raderingsåtkomst."
+msgstr "Poista valinta kaikista käyttöoikeusalueista, joita et halua myöntää asiakkaalle. Kirjoitusoikeus ei koskaan sisällä poisto-oikeutta."
+
+msgid "Auktoriseringsfel"
+msgstr "Valtuutusvirhe"

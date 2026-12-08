@@ -60,6 +60,13 @@ django:
     clientId: ''
     clientSecret: ''
     mfaPolicy: enrolled
+  # Model Context Protocol (MCP) agent access. Ships dark by default; enable
+  # per association site with an explicit resourceUrl (https://<host>/mcp,
+  # no trailing slash). Each association deployment has its own issuer.
+  mcp:
+    enabled: false
+    resourceUrl: ''
+    rateLimitPerMinute: 60
 database:
   name: postgres
   username: postgres
@@ -343,6 +350,10 @@ ingress:
   enabled: true
   className: traefik
   annotations: {}
+  # Dedicated ingress tuning for /mcp when django.mcp.enabled=true.
+  mcp:
+    proxyReadTimeoutSeconds: 300
+    annotations: {}
   hosts:
   - host: datateknologerna.org
     paths:

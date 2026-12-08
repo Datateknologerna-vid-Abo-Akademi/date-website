@@ -12,6 +12,7 @@ import asyncio
 
 from django.conf import settings
 
+from agentaccess.mcp_server import MCPASGIApplication
 from core import routing
 
 
@@ -33,9 +34,11 @@ class HttpConcurrencyLimiter:
             return await self.application(scope, receive, send)
 
 
+mcp_application = MCPASGIApplication(routing.application, mount_path="/mcp")
+
 application = HttpConcurrencyLimiter(
-    routing.application,
+    mcp_application,
     settings.ASGI_HTTP_CONCURRENCY,  # type: ignore[misc]  # Custom Django setting.
 )
 
-__all__ = ['HttpConcurrencyLimiter', 'application']
+__all__ = ['HttpConcurrencyLimiter', 'application', 'mcp_application']

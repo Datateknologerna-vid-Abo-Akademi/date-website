@@ -1,0 +1,83 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block title %}
+  {% trans 'Handle-mappning' %}
+{% endblock %}
+{% block content %}
+  <div class="container-md min-vh-100 container-margin-top">
+    <div class="container-size">
+      <div class="content">
+        <h3>{% trans 'Handle-mappning' %}</h3>
+        <p>
+          {% trans 'Här kan du slå upp vilka pseudonymiserade handles som dina nycklar har sett och vilken medlem eller post de motsvarar.' %}
+        </p>
+        <div class="mb-3">
+          <a href="{% url 'agentaccess:tokens' %}" class="theme-button">{% trans 'Tillbaka till agentåtkomst' %}</a>
+        </div>
+        <form method="get" class="row g-2 mb-4">
+          <div class="col-md-5">
+            <label for="handle-search" class="form-label">{% trans 'Sök handle' %}</label>
+            <input id="handle-search"
+                   type="search"
+                   name="q"
+                   value="{{ query }}"
+                   placeholder="m_..."
+                   class="form-control">
+          </div>
+          <div class="col-md-5">
+            <label for="token-filter" class="form-label">{% trans 'Nyckel' %}</label>
+            <select id="token-filter" name="token" class="form-select">
+              <option value="">{% trans 'Alla nycklar' %}</option>
+              {% for val, label in token_choices %}
+                <option value="{{ val }}" {% if token_filter == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <button type="submit" class="theme-button w-100">{% trans 'Sök' %}</button>
+          </div>
+        </form>
+        {% if mappings %}
+          <table class="table table-striped">
+            <thead>
+              <tr>
+                <th>{% trans 'Handle' %}</th>
+                <th>{% trans 'Medlem / Mål' %}</th>
+                <th>{% trans 'Nyckel' %}</th>
+                <th>{% trans 'Senast sedd' %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for mapping in mappings %}
+                <tr>
+                  <td>
+                    <code>{{ mapping.handle }}</code>
+                  </td>
+                  <td>
+                    {% if mapping.target_member %}
+                      {{ mapping.target_member }} ({{ mapping.target_member.username }})
+                    {% else %}
+                      {{ mapping.target_app_label }}.{{ mapping.target_model_name }} #{{ mapping.target_pk }}
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if mapping.personal_token %}
+                      {{ mapping.personal_token.name }} (<code>{{ mapping.personal_token.prefix }}…</code>)
+                    {% elif mapping.oauth_token %}
+                      OAuth: {{ mapping.oauth_token.application.name|default:mapping.oauth_token.application.client_id }}
+                    {% else %}
+                      -
+                    {% endif %}
+                  </td>
+                  <td>{{ mapping.last_seen_at|date:"Y-m-d H:i" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p>{% trans 'Inga handles matchade din sökning.' %}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}
