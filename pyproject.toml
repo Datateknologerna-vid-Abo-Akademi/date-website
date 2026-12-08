@@ -5,7 +5,7 @@ license = "AGPL-3.0-or-later"
 requires-python = ">=3.14"
 dependencies = [
     "Django~=6.1",
-    "django-unfold>=0.108.0,<0.109",
+    "django-unfold>=0.111.0,<0.112",
     "asgiref",
     "django-ckeditor-5",
     "requests",
@@ -42,7 +42,7 @@ dependencies = [
     "django-otp-webauthn==0.10.3",
     "reportlab>=5.1.0",
     "pypdf>=6.21.4",
-    "schwifty>=2026.10.1",
+    "schwifty>=2026.11.4",
 ]
 
 [project.optional-dependencies]
@@ -63,7 +63,7 @@ dev = [
     "types-requests>=2.33.0.20260518",
     # Used directly by scripts/css_regression.py, which drives Chrome over the
     # DevTools Protocol. uvicorn[standard] already pulls it in for the runtime.
-    "websockets>=17.1",
+    "websockets>=17.4",
 ]
 
 [tool.ruff]

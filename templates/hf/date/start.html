@@ -1,0 +1,39 @@
+{% extends 'date/start.html' %}
+{% load i18n %}
+{% load static %}
+{% comment %}
+HF extends DaTe's homepage, which supplies the shared shell, so this file only
+carries what differs: two extra mobile type rules, the calendar script moved
+below the content, and the right-hand column, where the calendar, the Annat
+panel and the partner logos share one column.
+{% endcomment %}
+{% block extra_head %}
+  {{ block.super }}
+  <style>
+    @media screen and (max-width: 550px) {
+      .hero-text-box .text h1 {
+        font-size: clamp(1.4rem, 1.1rem + 1.7vw, 1.9rem);
+      }
+
+      .hero-text-box .text h3 {
+        font-size: 0.95rem;
+        letter-spacing: -0.01em;
+      }
+    }
+  </style>
+{% endblock %}
+{# The calendar script loads after the content here, as on the other homepages. #}
+{% block homepage_head_scripts %}{% endblock %}
+{# Date's own page renders its about section here; HF has none. #}
+{% block homepage_about %}{% endblock %}
+{% block homepage_sections %}
+  {% include "date/components/news.html" %}
+  <div class="sidebar-container">
+    {% include "date/components/events.html" %}
+    {% include "date/components/extras.html" %}
+    {% include "date/components/partners.html" %}
+  </div>
+{% endblock %}
+{% block homepage_body_scripts %}
+  <script src="{% static 'date/js/vanilla-calendar.min.js' %}"></script>
+{% endblock %}

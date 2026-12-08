@@ -9,88 +9,85 @@
   <link rel="stylesheet" href="{% static 'expenses/css/expenses.css' %}">
 {% endblock extra_head %}
 {% block content %}
-  <div class="container container-margin-top">
-    <div class="row justify-content-center">
-      <div class="col-md-8">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h1 class="h3 mb-0">{% translate "Kostnadsersättning" %} #{{ claim.pk }}</h1>
-          <a href="{% url 'expenses:list' %}"
-             class="btn btn-outline-secondary btn-sm">{% translate "Tillbaka till listan" %}</a>
+  <div class="container-md min-vh-100 container-margin-top">
+    <div class="container-size">
+      <div class="content">
+        <a class="expenses-back-link" href="{% url 'expenses:list' %}"><i class="fas fa-chevron-left" aria-hidden="true"></i> {% translate "Tillbaka till listan" %}</a>
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-2 mb-3">
+          <h1 class="mb-0">{% translate "Kostnadsersättning" %} #{{ claim.pk }}</h1>
+          {% include 'expenses/partials/status_badge.html' with claim=claim %}
         </div>
-        <dl class="row">
-          <dt class="col-sm-4">{% translate "Mottagare" %}</dt>
+        <dl class="row mb-0">
+          <dt class="col-sm-4 fw-semibold">{% translate "Mottagare" %}</dt>
           <dd class="col-sm-8">
             {{ claim.recipient_name }}
           </dd>
-          <dt class="col-sm-4">{% translate "Beskrivning" %}</dt>
+          <dt class="col-sm-4 fw-semibold">{% translate "Beskrivning" %}</dt>
           <dd class="col-sm-8">
             {{ claim.description|linebreaksbr }}
           </dd>
-          <dt class="col-sm-4">{% translate "Belopp" %}</dt>
-          <dd class="col-sm-8">
+          <dt class="col-sm-4 fw-semibold">{% translate "Belopp" %}</dt>
+          <dd class="col-sm-8 expenses-amount">
             {{ claim.amount }} EUR
           </dd>
-          <dt class="col-sm-4">{% translate "Betalningsmetod" %}</dt>
+          <dt class="col-sm-4 fw-semibold">{% translate "Betalningsmetod" %}</dt>
           <dd class="col-sm-8">
             {{ claim.get_payment_method_display }}
           </dd>
           {% if claim.bank_account %}
-            <dt class="col-sm-4">{% translate "Bankkonto" %}</dt>
+            <dt class="col-sm-4 fw-semibold">{% translate "Bankkonto" %}</dt>
             <dd class="col-sm-8">
               {{ claim.bank_account }}
             </dd>
           {% endif %}
-          <dt class="col-sm-4">{% translate "Inskickad" %}</dt>
+          <dt class="col-sm-4 fw-semibold">{% translate "Inskickad" %}</dt>
           <dd class="col-sm-8">
             {{ claim.submitted_at|date:"d.m.Y H:i" }}
           </dd>
           {% if can_review %}
-            <dt class="col-sm-4">{% translate "Inskickad av" %}</dt>
+            <dt class="col-sm-4 fw-semibold">{% translate "Inskickad av" %}</dt>
             <dd class="col-sm-8">
               {{ claim.submitted_by }}
             </dd>
           {% endif %}
-          <dt class="col-sm-4">{% translate "Status" %}</dt>
-          <dd class="col-sm-8">
-            {% include 'expenses/partials/status_badge.html' with claim=claim %}
-          </dd>
           {% if claim.reviewed_by %}
-            <dt class="col-sm-4">{% translate "Behandlad av" %}</dt>
+            <dt class="col-sm-4 fw-semibold">{% translate "Behandlad av" %}</dt>
             <dd class="col-sm-8">
               {{ claim.reviewed_by }}{% if claim.reviewed_at %}, {{ claim.reviewed_at|date:"d.m.Y" }}{% endif %}
             </dd>
           {% endif %}
-          {% with receipts=claim.receipts.all %}
-            {% if receipts %}
-              <dt class="col-sm-4">{% translate "Kvitton" %}</dt>
-              <dd class="col-sm-8">
-                <div class="d-flex flex-wrap gap-2">
-                  {% for receipt in receipts %}
-                    <a href="{% url 'expenses:receipt' receipt.pk %}"
-                       target="_blank"
-                       rel="noopener">
-                      {% if receipt.is_pdf %}
-                        <span class="btn btn-outline-secondary btn-sm">{% translate "Kvitto" %} {{ forloop.counter }} (PDF)</span>
-                      {% else %}
-                        <img src="{% url 'expenses:receipt' receipt.pk %}"
-                             class="expenses-receipt-thumb"
-                             alt="{% translate 'Kvitto' %} {{ forloop.counter }}">
-                      {% endif %}
-                    </a>
-                  {% endfor %}
-                </div>
-              </dd>
-            {% endif %}
-          {% endwith %}
         </dl>
+        {% with receipts=claim.receipts.all %}
+          {% if receipts %}
+            <section class="expenses-receipts mt-4"
+                     aria-labelledby="expenses-receipts-heading">
+              <h2 class="h5" id="expenses-receipts-heading">{% translate "Kvitton" %}</h2>
+              <div class="d-flex flex-wrap align-items-start gap-3">
+                {% for receipt in receipts %}
+                  <a href="{% url 'expenses:receipt' receipt.pk %}"
+                     target="_blank"
+                     rel="noopener">
+                    {% if receipt.is_pdf %}
+                      <span class="expenses-receipt-file"><i class="fas fa-file-pdf" aria-hidden="true"></i> {% translate "Kvitto" %} {{ forloop.counter }} (PDF)</span>
+                    {% else %}
+                      <img src="{% url 'expenses:receipt' receipt.pk %}"
+                           class="expenses-receipt-thumb"
+                           alt="{% translate 'Kvitto' %} {{ forloop.counter }}">
+                    {% endif %}
+                  </a>
+                {% endfor %}
+              </div>
+            </section>
+          {% endif %}
+        {% endwith %}
         {% if can_review %}
-          <div class="mt-3">
+          <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
             {% if claim.pdf_is_current %}
               <a href="{% url 'expenses:pdf' claim.pk %}" class="btn btn-primary">{% translate "Ladda ned PDF" %}</a>
             {% elif claim.pdf %}
-              <span class="text-muted fst-italic">{% translate "PDF:en är inte uppdaterad än." %}</span>
+              <span class="help-text fst-italic">{% translate "PDF:en är inte uppdaterad än." %}</span>
             {% else %}
-              <span class="text-muted fst-italic">{% translate "PDF:en har inte genererats än." %}</span>
+              <span class="help-text fst-italic">{% translate "PDF:en har inte genererats än." %}</span>
             {% endif %}
           </div>
         {% endif %}

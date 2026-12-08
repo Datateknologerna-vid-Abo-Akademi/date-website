@@ -2,6 +2,7 @@ import importlib
 import re
 import time
 import unittest
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -49,6 +50,7 @@ ASSOCIATION_SETTINGS_MODULES = {
     "pulterit": "core.settings.pulterit",
     "sf": "core.settings.sf",
     "impuls": "core.settings.impuls",
+    "hf": "core.settings.hf",
 }
 
 # The Font Awesome compatible build of Line Awesome. Shared templates use fa-* /
@@ -784,6 +786,33 @@ class LanguageSelectionTests(TestCase):
         self.assertEqual(response["Location"], "/")
         self.assertEqual(response.cookies[settings.LANGUAGE_COOKIE_NAME].value, "sv")
 
+    def test_set_language_falls_back_to_homepage_when_referer_has_no_path(self):
+        response = self.client.post(
+            reverse("set_lang"),
+            {"lang": "fi"},
+            HTTP_REFERER="https://datateknologerna.org",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/")
+        self.assertEqual(response.cookies[settings.LANGUAGE_COOKIE_NAME].value, "fi")
+
+    def test_set_language_keeps_query_when_referer_has_no_path(self):
+        response = self.client.post(
+            reverse("set_lang"),
+            {"lang": "fi"},
+            HTTP_REFERER="https://datateknologerna.org?page=2",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/?page=2")
+
+    def test_set_language_head_with_pathless_referer_does_not_crash(self):
+        response = self.client.head(
+            reverse("set_lang"),
+            HTTP_REFERER="https://datateknologerna.org",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/")
+
     def test_homepage_uses_cookie_language_on_non_prefixed_url(self):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
         response = self.client.get("/")
@@ -1159,17 +1188,30 @@ class AssociationHomepageSmokeTests(TestCase):
         clear_url_caches()
         set_urlconf(None)
 
-    def _get_association_homepage(self, association, **extra_overrides):
+    @contextmanager
+    def _association_settings(self, association, **extra_overrides):
+        """Apply one association's settings, restoring the admin registries after.
+
+        Overriding INSTALLED_APPS repopulates the app registry, which re-runs
+        every AppConfig.ready(). Unfold's ready() assigns a fresh, empty
+        UnfoldAdminSite to admin.site, so the registrations captured at startup
+        are gone unless they are put back. Every override in this class has to go
+        through here, or the rest of the run sees an empty admin registry.
+        """
         default_admin_registry = admin.site._registry.copy()
         custom_admin_registry = admin_site._registry.copy()
         with override_settings(**self._association_overrides(association), **extra_overrides):
             self._clear_routing_caches()
             try:
-                return self.client.get("/")
+                yield
             finally:
                 admin.site._registry = default_admin_registry
                 admin_site._registry = custom_admin_registry
                 self._clear_routing_caches()
+
+    def _get_association_homepage(self, association, **extra_overrides):
+        with self._association_settings(association, **extra_overrides):
+            return self.client.get("/")
 
     def test_association_homepages_render(self):
         for association in self.association_settings_modules:
@@ -1208,6 +1250,98 @@ class AssociationHomepageSmokeTests(TestCase):
         self.assertContains(response, "English")
         self.assertNotContains(response, "Suomi")
         self.assertNotContains(response, 'value="fi"')
+
+    def test_hf_homepage_offers_swedish_and_english_only(self):
+        hf_settings = importlib.import_module("core.settings.hf")
+        cache.clear()
+        response = self._get_association_homepage(
+            "hf",
+            ENABLE_LANGUAGE_FEATURES=True,
+            LANGUAGES=hf_settings.DATE_LANGUAGES,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'action="/set_lang/"')
+        self.assertContains(response, 'name="lang"')
+        self.assertContains(response, "Svenska")
+        self.assertContains(response, "English")
+        self.assertNotContains(response, "Suomi")
+        self.assertNotContains(response, 'value="fi"')
+
+    def test_hf_homepage_renders_english_copy(self):
+        hf_settings = importlib.import_module("core.settings.hf")
+        cache.clear()
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
+
+        response = self._get_association_homepage(
+            "hf",
+            ENABLE_LANGUAGE_FEATURES=True,
+            LANGUAGES=hf_settings.DATE_LANGUAGES,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "If you encounter harassment")
+        self.assertNotContains(response, "Om du upplever trakasserier")
+
+    def test_hf_homepage_drops_the_joke_and_shares_one_sidebar(self):
+        hf_settings = importlib.import_module("core.settings.hf")
+        cache.clear()
+        response = self._get_association_homepage(
+            "hf",
+            ENABLE_LANGUAGE_FEATURES=True,
+            LANGUAGES=hf_settings.DATE_LANGUAGES,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        # DaTe's joke block is dropped, so the shared script's guard stays shut.
+        self.assertNotContains(response, 'id="joke-header"')
+        self.assertNotContains(response, 'id="joke-string"')
+        # The calendar, the Annat panel and the partner logos share one column.
+        self.assertContains(response, 'class="sidebar-container"')
+        # The partner section keeps the logos but loses its call to action.
+        self.assertContains(response, "Samarbetspartners")
+        self.assertNotContains(response, "Vill du samarbeta med HF?")
+        self.assertNotContains(response, "foretagssamarbete")
+        # The footer mark is the hero artwork itself, inlined and aria-hidden.
+        self.assertContains(response, 'class="footer-logo" aria-hidden="true"')
+
+    def test_association_overrides_leave_the_admin_registry_intact(self):
+        # Overriding INSTALLED_APPS repopulates the apps and let unfold assign a
+        # fresh admin site with no registrations, which then broke every later
+        # test that reads admin.site._registry.
+        before = set(admin.site._registry)
+        with self._association_settings("hf"):
+            pass
+        self.assertEqual(set(admin.site._registry), before)
+        self.assertIn(Event, admin.site._registry)
+
+    def test_hf_homepage_credits_date_in_the_footer(self):
+        cache.clear()
+        response = self._get_association_homepage("hf")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Hemsidan är utvecklad och upprätthålls av")
+        self.assertContains(response, 'class="footer-credit-link"')
+        self.assertContains(response, "https://datateknologerna.org/")
+        self.assertContains(response, "core/images/Sp_Albin.png")
+
+    def test_footer_address_skips_an_empty_second_line(self):
+        cache.clear()
+        hf_response = self._get_association_homepage("hf")
+
+        self.assertEqual(hf_response.status_code, 200)
+        self.assertContains(hf_response, "Fabriksgatan 2")
+        self.assertContains(hf_response, "20500 Åbo")
+        # hf is the only association without a second address line, which used
+        # to render as a blank line between the street and the postal code.
+        self.assertNotRegex(
+            hf_response.content.decode(),
+            r"Fabriksgatan 2\s*<br\s*/?>\s*<br\s*/?>",
+        )
+
+        # A variant that does have a second line still renders it.
+        biocum_response = self._get_association_homepage("biocum")
+        self.assertContains(biocum_response, "Artillerigatan 6")
 
     @patch("date.views.timezone.localdate", return_value=date(2026, 4, 1))
     @patch("date.views.secrets.randbelow", return_value=0)

@@ -9,73 +9,91 @@
   <link rel="stylesheet" href="{% static 'expenses/css/expenses.css' %}">
 {% endblock extra_head %}
 {% block content %}
-  <div class="container container-margin-top">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <h1 class="h3 mb-0">{% translate "Kostnadsersättningar" %}</h1>
-      <a href="{% url 'expenses:create' %}" class="btn btn-primary">{% translate "Skicka in ny kostnadsersättning" %}</a>
-    </div>
-    <p class="text-muted">
-      {% translate "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen." %}
-    </p>
-    {% if claims %}
-      <div class="table-responsive">
-        <table class="table table-hover expenses-table">
-          <thead class="table-dark">
-            <tr>
-              <th scope="col">#</th>
-              <th scope="col">{% translate "Mottagare" %}</th>
-              <th scope="col">{% translate "Beskrivning" %}</th>
-              <th scope="col">{% translate "Belopp" %}</th>
-              <th scope="col">{% translate "Betalningsmetod" %}</th>
-              <th scope="col">{% translate "Status" %}</th>
-              <th scope="col">{% translate "Inskickad" %}</th>
-              {% if can_review %}
-                <th scope="col">{% translate "Inskickad av" %}</th>
-              {% endif %}
-              <th scope="col"><span class="visually-hidden">{% translate "Åtgärder" %}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for claim in claims %}
-              <tr>
-                <td>{{ claim.pk }}</td>
-                <td>{{ claim.recipient_name }}</td>
-                <td title="{{ claim.description }}">{{ claim.description|truncatechars:60 }}</td>
-                <td>{{ claim.amount }} EUR</td>
-                <td>{{ claim.get_payment_method_display }}</td>
-                <td>{% include 'expenses/partials/status_badge.html' with claim=claim %}</td>
-                <td>{{ claim.submitted_at|date:"d.m.Y" }}</td>
-                {% if can_review %}<td>{{ claim.submitted_by }}</td>{% endif %}
-                <td>
-                  <a href="{% url 'expenses:detail' claim.pk %}"
-                     class="btn btn-outline-primary btn-sm">{% translate "Visa" %}</a>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+  <div class="container-md min-vh-100 container-margin-top">
+    <div class="container-size expenses-page">
+      <div class="content">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+          <div>
+            <h1 class="mb-2">{% translate "Kostnadsersättningar" %}</h1>
+            <p class="help-text mb-0">
+              {% translate "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen." %}
+            </p>
+          </div>
+          <a href="{% url 'expenses:create' %}"
+             class="btn btn-primary flex-shrink-0">{% translate "Skicka in ny kostnadsersättning" %}</a>
+        </div>
+        {% if claims %}
+          <div class="table-responsive mt-4">
+            <table class="table table-hover expenses-table align-middle">
+              <thead>
+                <tr>
+                  <th scope="col" class="expenses-number d-none d-sm-table-cell">#</th>
+                  <th scope="col" class="d-none d-sm-table-cell text-nowrap">{% translate "Mottagare" %}</th>
+                  <th scope="col">{% translate "Beskrivning" %}</th>
+                  <th scope="col" class="text-end">{% translate "Belopp" %}</th>
+                  <th scope="col" class="d-none d-md-table-cell text-nowrap">{% translate "Betalningsmetod" %}</th>
+                  <th scope="col">{% translate "Status" %}</th>
+                  <th scope="col" class="d-none d-lg-table-cell text-nowrap">{% translate "Inskickad" %}</th>
+                  {% if can_review %}
+                    <th scope="col" class="d-none d-lg-table-cell text-nowrap">{% translate "Inskickad av" %}</th>
+                  {% endif %}
+                  <th scope="col"><span class="visually-hidden">{% translate "Åtgärder" %}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for claim in claims %}
+                  <tr>
+                    <td class="expenses-number d-none d-sm-table-cell">{{ claim.pk }}</td>
+                    <td class="d-none d-sm-table-cell text-nowrap">{{ claim.recipient_name }}</td>
+                    <td title="{{ claim.description }}" class="expenses-description">{{ claim.description|truncatechars:60 }}</td>
+                    <td class="text-end expenses-amount">{{ claim.amount }}<span class="d-none d-sm-inline"> EUR</span></td>
+                    <td class="d-none d-md-table-cell text-nowrap">{{ claim.get_payment_method_display }}</td>
+                    <td>{% include 'expenses/partials/status_badge.html' with claim=claim %}</td>
+                    <td class="d-none d-lg-table-cell text-nowrap">{{ claim.submitted_at|date:"d.m.Y" }}</td>
+                    {% if can_review %}<td class="d-none d-lg-table-cell text-nowrap">{{ claim.submitted_by }}</td>{% endif %}
+                    <td class="text-end">
+                      <a href="{% url 'expenses:detail' claim.pk %}"
+                         aria-label="{% translate 'Kostnadsersättning' %} #{{ claim.pk }}: {% translate 'Visa' %}">{% translate "Visa" %}</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if claims.paginator.num_pages > 1 %}
+            <nav class="expenses-pagination mt-4"
+                 aria-label="{% translate 'Sidnavigering' %}">
+              <ul class="pagination justify-content-center mb-0">
+                <li class="page-item {% if not claims.has_previous %}disabled{% endif %}">
+                  {% if claims.has_previous %}
+                    <a class="page-link"
+                       href="?page={{ claims.previous_page_number }}"
+                       rel="prev"
+                       aria-label="{% translate 'Föregående sida' %}">&laquo;</a>
+                  {% else %}
+                    <span class="page-link" aria-hidden="true">&laquo;</span>
+                  {% endif %}
+                </li>
+                <li class="page-item disabled">
+                  <span class="page-link">{{ claims.number }} / {{ claims.paginator.num_pages }}</span>
+                </li>
+                <li class="page-item {% if not claims.has_next %}disabled{% endif %}">
+                  {% if claims.has_next %}
+                    <a class="page-link"
+                       href="?page={{ claims.next_page_number }}"
+                       rel="next"
+                       aria-label="{% translate 'Nästa sida' %}">&raquo;</a>
+                  {% else %}
+                    <span class="page-link" aria-hidden="true">&raquo;</span>
+                  {% endif %}
+                </li>
+              </ul>
+            </nav>
+          {% endif %}
+        {% else %}
+          <p class="help-text mt-4 mb-0">{% translate "Inga kostnadsersättningar hittades." %}</p>
+        {% endif %}
       </div>
-      {% if claims.paginator.num_pages > 1 %}
-        <nav aria-label="{% translate 'Sidnavigering' %}">
-          <ul class="pagination">
-            {% if claims.has_previous %}
-              <li class="page-item">
-                <a class="page-link" href="?page={{ claims.previous_page_number }}">&laquo;</a>
-              </li>
-            {% endif %}
-            <li class="page-item disabled">
-              <span class="page-link">{{ claims.number }} / {{ claims.paginator.num_pages }}</span>
-            </li>
-            {% if claims.has_next %}
-              <li class="page-item">
-                <a class="page-link" href="?page={{ claims.next_page_number }}">&raquo;</a>
-              </li>
-            {% endif %}
-          </ul>
-        </nav>
-      {% endif %}
-    {% else %}
-      <p class="text-muted">{% translate "Inga kostnadsersättningar hittades." %}</p>
-    {% endif %}
+    </div>
   </div>
 {% endblock content %}

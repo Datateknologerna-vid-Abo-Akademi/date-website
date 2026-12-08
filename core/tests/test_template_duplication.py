@@ -43,7 +43,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = BASE_DIR / "templates"
 BASELINE_PATH = Path(__file__).with_name("template_near_copy_baseline.json")
 
-ASSOCIATIONS = ("date", "kk", "biocum", "pulterit", "sf", "impuls")
+ASSOCIATIONS = ("date", "kk", "biocum", "pulterit", "sf", "impuls", "hf")
 SHARED = "common"
 
 # Two copies at 0.70 or above, with both sides at least this long, are treated as
