@@ -3,7 +3,9 @@
 ## Purpose
 Publish and organize news articles that appear on the home page and `/news/` listing.
 
-![The news list, newest first](images/news-list.png)
+![The add button on the news list](images/news-add.png)
+
+*Add post opens a blank post form. The search and filter controls beside it narrow the list.*
 
 ## Categories
 1. Visit **News > Categories** to add or rename sections, for example a recurring theme or a season.
@@ -23,7 +25,13 @@ Publish and organize news articles that appear on the home page and `/news/` lis
    - **Slug**: fills in from the title while you create the post. Keep it short and readable; leave it as suggested unless you need a specific URL. The suggestion is not applied when editing an existing post, so its public URL stays stable.
 4. Save to publish, or to leave it scheduled. The created and modified times update on their own.
 
-![The post form, with the title, body, category, publication time and slug](images/news-form.png)
+![The publication time field](images/news-publication.png)
+
+*Set when the post appears. Empty keeps it hidden.*
+
+![The slug field](images/news-slug.png)
+
+*The slug is the end of the address. It fills in from the title and is best left alone once the link has been shared.*
 
 ## Editing Existing Posts
 - Use the list filters (by author and date) to find posts.

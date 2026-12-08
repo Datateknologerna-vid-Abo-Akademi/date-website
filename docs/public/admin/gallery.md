@@ -17,7 +17,9 @@ own pages in the [Archive](archive.md) and the [Exam bank](exambank.md).
 4. Save. Large photos are shrunk automatically, and iPhone photos are converted
    to JPEG.
 
-![An album, with the upload fields and the photo table](images/gallery-album.png)
+![Uploading photos to an album](images/gallery-upload.png)
+
+*Upload photos here, one or many at a time.*
 
 ## Notes
 

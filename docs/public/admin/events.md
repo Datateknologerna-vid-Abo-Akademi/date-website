@@ -31,7 +31,13 @@ Create public event pages, manage registration windows, collect attendee data, a
    - `Slug` can stay blank; it auto-fills from the title and becomes the URL path segment (`/events/<slug>/`), so keep it short, readable, and unique.
 4. Save to create the event and unlock the inline sections described below.
 
-![The event form, with the sign-up fields below the description](images/event-form.png)
+![The sign-up settings on an event](images/event-signup.png)
+
+*Anmälning turns sign-ups on. The fields under it set the seat limit and the two sign-up windows.*
+
+![The sign-up deadline](images/event-deadline.png)
+
+*Sign-ups close at this time. Leave the deadline realistic before you promote the event.*
 
 ## Customize the Signup Form
 Each event can have dynamic questions managed inline:

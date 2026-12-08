@@ -23,7 +23,9 @@ member may do: see an archive, vote in a poll, and so on.
    payment behind it.
 4. Use the **Activate** action on the list to let the member sign in.
 
-![The member list, with the filters on the right](images/members-list.png)
+![The add member button](images/members-add.png)
+
+*Add member creates an account for somebody else. Most members sign up themselves.*
 
 Deactivate a member instead of deleting when you only mean to take away access.
 Deleting erases the account and the history attached to it, and it cannot be
@@ -42,7 +44,9 @@ undone.
 - Deleting a member also deletes the rows that belong to them: payments, votes,
   signups and authored content. Deactivate when you only want to revoke access.
 
-![A member page, with the contact fields and the membership type](images/member-form.png)
+![The membership type on a member page](images/member-type.png)
+
+*The membership type decides the member's access and the price of the membership.*
 
 ## Two-factor authentication and passkeys
 

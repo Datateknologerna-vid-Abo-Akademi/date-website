@@ -25,7 +25,13 @@ a set of choices, and an optional rule for who may answer.
    - **Avsluta röstande**: close the poll to new votes.
 3. Save to add the choices.
 
-![A poll in the admin, with the rules at the top and the choices below](images/poll-form.png)
+![The audience setting on a poll](images/poll-audience.png)
+
+*Who may vote. The restricted options leave out members without voting rights.*
+
+![The publication time on a poll](images/poll-publish.png)
+
+*Set when the poll appears. Empty keeps it hidden.*
 
 ## Add answer choices
 

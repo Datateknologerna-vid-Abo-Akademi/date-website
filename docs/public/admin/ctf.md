@@ -29,7 +29,9 @@ When language features are enabled, **Titel** and **Innehåll** get one tab per 
    - **Solution**: the written solution narrative shown on the post-mortem page once the event has ended.
 3. Save the CTF to persist flag entries.
 
-![The CTF list](images/ctf-list.png)
+![The add button on the CTF list](images/ctf-add.png)
+
+*Add ctf starts a new competition.*
 
 ## Review Guesses
 - Open **Ctf › Ctfs**, then use **All guesses** to see every submitted attempt. Use filters by CTF, flag, user, timestamp, or correctness.

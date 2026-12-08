@@ -15,7 +15,9 @@ appear to visitors under `/archive/`.
    field.
 4. Save.
 
-![A document collection and its files](images/archive-collection.png)
+![Uploading files to a document collection](images/archive-upload.png)
+
+*Upload files here, one or many at a time.*
 
 ## Public files
 

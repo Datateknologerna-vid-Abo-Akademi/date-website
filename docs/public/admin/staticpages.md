@@ -11,7 +11,13 @@ Manage the informational pages and the navigation links that sit under headings 
 
 There is no need to copy a slug by hand, and no way to make a page appear in the menu without that second step.
 
-![A navigation category, with its links in the table below](images/static-nav.png)
+![Adding a link to a menu category](images/static-add-link.png)
+
+*Add another Static url adds a link to this menu category.*
+
+![The category URL setting](images/static-toggle.png)
+
+*Use the category URL sends visitors straight to one address instead of showing a dropdown.*
 
 ## Key Concepts
 - **Static Page Nav**: top-level navigation categories (e.g., "Föreningen"). Each category can optionally point visitors straight to a custom URL.

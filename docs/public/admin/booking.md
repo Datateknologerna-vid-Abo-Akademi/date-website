@@ -15,7 +15,9 @@ Room booking lets the association publish the rooms it lends out and lets anyone
 3. Save. The room appears on the public booking page immediately.
 4. The room page also contains a table of that room's bookings, so you can add or adjust a booking without leaving the room.
 
-![The room list, with each room's bookable hours and current code](images/booking-rooms.png)
+![The booking code column](images/booking-code.png)
+
+*Each room's current code is in this column. Read it here when a booker asks.*
 
 The room name and the description are public. The list shows the first 30 words of the description and the room page shows all of it, so do not put internal notes there.
 

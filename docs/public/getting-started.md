@@ -6,6 +6,10 @@ Every other guide in this manual assumes you have read this page.
 
 You do not need to install anything. The editor is a web page in your browser.
 
+The screenshots in this manual come from a demo association site. A red box
+marks the control to use, and an arrow points out a button that is easy to
+miss.
+
 ## 1. Get an account
 
 Your association's website has its own accounts, so a login for one association
@@ -28,7 +32,9 @@ around it.
 3. If you set up two-factor authentication, enter the code from your
    authenticator app, or approve the sign-in with your passkey.
 
-![The sign-in page, reached by adding /admin to the site address](admin/images/admin-login.png)
+![The sign-in page](admin/images/admin-login.png)
+
+*The sign-in page. Adding `/admin` to your site's address takes you here.*
 
 Two-factor authentication is optional but recommended, especially for board
 members. If you lose your phone, the board can turn two-factor authentication
@@ -49,7 +55,10 @@ The admin is the private editing side of the site. Visitors never see it.
   and sign-up questions. They save together with the form around them, so press
   Save once, at the bottom of the page.
 
-![The admin front page, with the sections this account may use in the sidebar](admin/images/admin-home.png)
+![The admin front page](admin/images/admin-home.png)
+
+*The admin front page. The sidebar lists the sections you may use, and the page
+repeats them as cards.*
 
 Nothing you do is final. You can open any row again and change it, and most
 content can be hidden again without deleting it.
@@ -68,7 +77,9 @@ content can be hidden again without deleting it.
 7. Open the news page of the public site and check that the post looks right.
    If it does not, open the post again and fix it.
 
-![A news post in the admin, with Publiceras and Slug at the bottom](admin/images/news-form.png)
+![The publication time field on a news post](admin/images/news-publication.png)
+
+*Set when the post appears. Leaving it empty keeps the post hidden.*
 
 ## 5. Fields you meet on almost every page
 
