@@ -30,14 +30,19 @@ BODY_FONT = "Times-Roman"
 BOLD_FONT = "Times-Bold"
 BODY_SIZE = 14
 NAME_SIZE = 22
+NAME_MIN_SIZE = 14
 TITLE_SIZE = 18
 
-# The mark and the title sit high on the page, with the mark behind the name.
+# The mark sits to the right of the name, with its visible edge (not the
+# transparent padding in the image) aligned to the content margin. The name is
+# fitted into the room that leaves, so a long association name and the mark can
+# no longer be drawn on top of each other.
 FORM_LOGO = "core/images/expense-form-logo.png"
-LOGO_LEFT = 414.0
 LOGO_BOTTOM = 649.2
 LOGO_WIDTH = 113.7
 LOGO_HEIGHT = 111.6
+HEADER_GAP = 12.0
+LOGO_MIN_WIDTH = 36.0
 NAME_BASELINE = 674.7
 TITLE_BASELINE = 649.9
 
@@ -58,12 +63,13 @@ CHECKBOX_GAP = 16.1
 CHECKBOX_TEXT_X = 217.6
 EURO_X = 236.5
 
-# The decision and signing rows. The gaps are the form's own, so the block lands
-# in the same place once the four field rows are filled in.
+# The decision and signing rows. The gaps are the form's own, but the date row
+# needs to stand clear of the signature rule above it: at the measured 18.65 the
+# two rows read as one line.
 DECISION_GAP = 63.85
 SIGNATURE_GAP = 53.3
-DATE_GAP = 18.65
-RULE_GAP = 3.5
+DATE_GAP = 32.0
+RULE_GAP = 6.0
 RULE_DROP = 1.8
 DATE_RULE_LENGTH = 119.0
 SIGNATURE_RULE_END = 461.5
@@ -246,16 +252,16 @@ def _draw_label(canvas_, x: float, y: float, label: str, limit: float) -> int:
     the rule it introduces off the page.
     """
     label = _sanitize(label)
-    size = _fit_size(canvas_, label, BOLD_FONT, BODY_SIZE, 8, max(1.0, limit - x))
+    size = _fit_size(label, BOLD_FONT, BODY_SIZE, 8, max(1.0, limit - x))
     canvas_.setFont(BOLD_FONT, size)
     canvas_.drawString(x, y, label)
     return size
 
 
-def _fit_size(canvas_, text, font: str, start: int, minimum: int, max_width: float) -> int:
+def _fit_size(text, font: str, start: int, minimum: int, max_width: float) -> int:
     """Shrink a heading rather than let it run off the page."""
     size = start
-    while size > minimum and canvas_.stringWidth(_sanitize(text), font, size) > max_width:
+    while size > minimum and stringWidth(_sanitize(text), font, size) > max_width:
         size -= 1
     return size
 
@@ -273,6 +279,62 @@ def _logo_path() -> str | None:
         return path
     fallback = str(settings.CONTENT_VARIABLES.get("EVENT_TEMPLATE_LOGO", "") or "")
     return finders.find(fallback) if fallback else None
+
+
+def _logo_geometry(path: str) -> tuple[int, int, tuple[int, int, int, int]] | None:
+    """The image size and the pixels of it that are not transparent.
+
+    The PNG carries padding around the drawn mark, and only the drawn part may
+    count when the mark is placed against the name and the right margin.
+    """
+    try:
+        with Image.open(path) as opened:
+            picture = opened.convert("RGBA")
+            bounds = picture.getchannel("A").getbbox()
+            width, height = picture.size
+    except Exception:
+        logger.exception("Could not read the association logo on an expense claim")
+        return None
+    return width, height, bounds or (0, 0, width, height)
+
+
+def _header_layout(association_name: str) -> tuple[int, tuple[float, float, float, float] | None]:
+    """The name size and the mark's box, fitted against each other.
+
+    The mark keeps the form's size while the name can shrink to fit beside it.
+    Only a name that cannot shrink enough takes room from the mark, and a mark
+    with no room left is dropped instead of being drawn over the name.
+    """
+    name = _sanitize(association_name)
+    name_size = _fit_size(name, BOLD_FONT, NAME_SIZE, NAME_MIN_SIZE, CONTENT_WIDTH) if name else NAME_SIZE
+    logo = _logo_path()
+    geometry = _logo_geometry(logo) if logo else None
+    if geometry is None:
+        return name_size, None
+    image_width, image_height, (left, _top, right, _bottom) = geometry
+    # Fit the image inside the form's mark box the way drawImage will, so a
+    # wordmark that is not the form's square fallback is still aligned by what
+    # it actually draws rather than by an empty part of the box.
+    draw_width = LOGO_WIDTH
+    draw_height = LOGO_WIDTH * image_height / image_width
+    if draw_height > LOGO_HEIGHT:
+        draw_height = LOGO_HEIGHT
+        draw_width = LOGO_HEIGHT * image_width / image_height
+    visible_width = (right - left) / image_width * draw_width
+    # Leave the mark its natural place at the right margin while the name fits.
+    room = CONTENT_WIDTH - visible_width - HEADER_GAP
+    if name:
+        name_size = _fit_size(name, BOLD_FONT, NAME_SIZE, NAME_MIN_SIZE, max(1.0, room))
+    name_width = stringWidth(name, BOLD_FONT, name_size) if name else 0.0
+    if name and MARGIN + name_width + HEADER_GAP + visible_width > PAGE_WIDTH - MARGIN:
+        # The name could not shrink enough: give the mark only what is left.
+        room = CONTENT_WIDTH - name_width - HEADER_GAP
+        if room < LOGO_MIN_WIDTH:
+            return name_size, None
+        scale = room / visible_width
+        draw_width, draw_height = draw_width * scale, draw_height * scale
+    logo_left = PAGE_WIDTH - MARGIN - right / image_width * draw_width
+    return name_size, (logo_left, LOGO_BOTTOM, draw_width, draw_height)
 
 
 def _build_document(expense) -> bytes:
@@ -313,28 +375,30 @@ def _build_document(expense) -> bytes:
 
 def _draw_form_header(canvas_) -> None:
     """The form's mark and its two title lines, on the first page only."""
-    _draw_logo(canvas_)
-    association_name = settings.CONTENT_VARIABLES.get("ASSOCIATION_NAME_FULL", "")
+    association_name = str(settings.CONTENT_VARIABLES.get("ASSOCIATION_NAME_FULL", "") or "")
+    name_size, logo_box = _header_layout(association_name)
+    if logo_box is not None:
+        _draw_logo(canvas_, logo_box)
     if association_name:
-        size = _fit_size(canvas_, association_name, BOLD_FONT, NAME_SIZE, 14, CONTENT_WIDTH)
-        canvas_.setFont(BOLD_FONT, size)
+        canvas_.setFont(BOLD_FONT, name_size)
         canvas_.drawString(MARGIN, NAME_BASELINE, _sanitize(association_name))
     title = _pdf_text()["title"]
-    canvas_.setFont(BOLD_FONT, _fit_size(canvas_, title, BOLD_FONT, TITLE_SIZE, 12, CONTENT_WIDTH))
+    canvas_.setFont(BOLD_FONT, _fit_size(title, BOLD_FONT, TITLE_SIZE, 12, CONTENT_WIDTH))
     canvas_.drawString(MARGIN, TITLE_BASELINE, _sanitize(title))
 
 
-def _draw_logo(canvas_) -> None:
+def _draw_logo(canvas_, box: tuple[float, float, float, float]) -> None:
     logo = _logo_path()
     if not logo:
         return
+    left, bottom, width, height = box
     try:
         canvas_.drawImage(
             ImageReader(logo),
-            LOGO_LEFT,
-            LOGO_BOTTOM,
-            width=LOGO_WIDTH,
-            height=LOGO_HEIGHT,
+            left,
+            bottom,
+            width=width,
+            height=height,
             preserveAspectRatio=True,
             anchor="sw",
             mask="auto",

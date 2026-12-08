@@ -22,6 +22,7 @@ from django.utils.datastructures import MultiValueDict
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import A4
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
 from members.models import Member
@@ -38,12 +39,21 @@ from .models import MAX_RECEIPT_BYTES, ExpenseClaim, ExpenseReceipt, ExpenseSign
 from .pdf_state import render_state, state_digest
 from .tasks import (
     BODY_SIZE,
+    BOLD_FONT,
+    HEADER_GAP,
     LABEL_X,
+    LOGO_WIDTH,
     MARGIN,
+    NAME_MIN_SIZE,
+    NAME_SIZE,
+    PAGE_WIDTH,
     VALUE_WIDTH,
     VALUE_X,
     _build_document,
     _draw_label,
+    _header_layout,
+    _logo_geometry,
+    _logo_path,
     _receipt_image,
     _store_pdf,
     _wrap,
@@ -1265,6 +1275,20 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         self.assertIn('Beslutsdatum:', text)
         self.assertIn('10.03.2026', text)
 
+    def test_the_date_row_stands_clear_of_the_signature_rule(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='bild.png')
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        positions = text_positions(self.read_pdf(claim))
+        signature_y = next(y for text, _x, y, _size in positions if text == 'Skattmästarens underskrift:')
+        date_y = next(y for text, _x, y, _size in positions if text == 'Datum:')
+        # The two rows used to sit 18.65 pt apart, which read as one line. The
+        # date keeps the signature rule and the signature image above it apart.
+        self.assertGreaterEqual(signature_y - date_y, 28.0)
+
     def test_pdf_is_stored_under_a_random_name_in_the_pdf_directory(self):
         generate_expense_pdf(self.claim.pk)
 
@@ -1392,6 +1416,53 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
 
         claim.refresh_from_db()
         self.assertTrue(self.read_pdf(claim).startswith(b'%PDF-'))
+
+
+class PdfHeaderLayoutTests(SimpleTestCase):
+    """The association mark and the name have to share the header without touching."""
+
+    def visible_left(self, box):
+        logo = _logo_path()
+        self.assertIsNotNone(logo)
+        image_width, _image_height, (left, _top, _right, _bottom) = _logo_geometry(logo)
+        return box[0] + left / image_width * box[2]
+
+    def visible_right(self, box):
+        logo = _logo_path()
+        self.assertIsNotNone(logo)
+        image_width, _image_height, (_left, _top, right, _bottom) = _logo_geometry(logo)
+        return box[0] + right / image_width * box[2]
+
+    def test_the_name_stops_before_the_mark(self):
+        name = settings.CONTENT_VARIABLES['ASSOCIATION_NAME_FULL']
+
+        size, box = _header_layout(name)
+
+        self.assertIsNotNone(box)
+        name_right = MARGIN + stringWidth(name, BOLD_FONT, size)
+        self.assertLessEqual(name_right + HEADER_GAP, self.visible_left(box) + 0.01)
+        self.assertLess(size, NAME_SIZE)
+
+    def test_the_mark_is_aligned_to_the_right_content_margin(self):
+        _size, box = _header_layout(settings.CONTENT_VARIABLES['ASSOCIATION_NAME_FULL'])
+
+        self.assertAlmostEqual(self.visible_right(box), PAGE_WIDTH - MARGIN, places=2)
+
+    def test_a_long_name_shrinks_the_mark_instead_of_touching_it(self):
+        name = 'W' * 28
+
+        size, box = _header_layout(name)
+
+        self.assertIsNotNone(box)
+        self.assertLess(box[2], LOGO_WIDTH)
+        name_right = MARGIN + stringWidth(name, BOLD_FONT, size)
+        self.assertLessEqual(name_right + HEADER_GAP, self.visible_left(box) + 0.01)
+
+    def test_a_name_with_no_room_left_drops_the_mark(self):
+        size, box = _header_layout('W' * 200)
+
+        self.assertEqual(size, NAME_MIN_SIZE)
+        self.assertIsNone(box)
 
 
 class SignedExpensePdfTests(TemporaryMediaMixin, TestCase):
