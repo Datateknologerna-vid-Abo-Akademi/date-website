@@ -184,7 +184,7 @@ class MemberQuotedSearchTests(MemberAdminTestCase):
         # Each term gets its own EXISTS, so one term may match a group and the
         # next a different group. Django's shared join required a single row to
         # contain both and returned nothing here. Pinned as the intended
-        # behaviour; docs/dev/members.md documents the widening.
+        # behaviour; docs-internal/members.md documents the widening.
         self.member.groups.add(Group.objects.create(name=f"Finance {RUN_ID}"))
 
         _, results = self.member_search(f'"Board alumni {RUN_ID}" Finance')

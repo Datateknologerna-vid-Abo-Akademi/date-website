@@ -39,7 +39,7 @@ The page and the vote check share one definition of the attachment. `attendance_
 
 `templates/common/polls/detail.html` draws the prompt above the vote form, in the place the error message occupies, and it has three cases:
 
-- A signed-in member who is not in the room reads the meeting's name and the explanation "Den här frågan får bara besvaras av dem som är på plats på <meeting>.", and gets exactly one action: a link "Ange koden och checka in" pointing at `{% raw %}{% url 'attendance-event-view' attendance_requirement.event.slug %}?next={% url 'polls:detail' question.id %}{% endraw %}`. The check-in page honours that `next` and returns the member to the poll (see `docs/dev/attendance.md`).
+- A signed-in member who is not in the room reads the meeting's name and the explanation "Den här frågan får bara besvaras av dem som är på plats på <meeting>.", and gets exactly one action: a link "Ange koden och checka in" pointing at `{% raw %}{% url 'attendance-event-view' attendance_requirement.event.slug %}?next={% url 'polls:detail' question.id %}{% endraw %}`. The check-in page honours that `next` and returns the member to the poll (see `docs-internal/attendance.md`).
 - A signed-in member the meeting counts as present reads "Du är närvarande på <meeting>." and gets no action; the vote form is rendered under the confirmation.
 - A visitor who is not signed in reads "Röstningen kräver att du är inloggad medlem och att du är på plats i mötet." and gets exactly one action: a link "Logga in" to `{% raw %}{% url 'members:login' %}?next={% url 'polls:detail' question.id %}{% endraw %}`. A guest cannot vote however many times they check in, because the meeting's changes are keyed on a member.
 

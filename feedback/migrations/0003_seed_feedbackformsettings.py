@@ -4,7 +4,7 @@ from django.db import migrations
 # live model module, whose constant can drift from the schema this migration
 # runs against. The seed fills the Swedish column only; the en/fi columns stay
 # at the field default ('') so modeltranslation falls back to sv until an
-# editor translates them. See docs/dev/feedback.md.
+# editor translates them. See docs-internal/feedback.md.
 DEFAULT_INTRO_TEXT = 'Har du synpunkter eller feedback? Skriv gärna till oss här.'
 
 

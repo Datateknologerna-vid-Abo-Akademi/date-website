@@ -81,7 +81,7 @@ BOOKING_ENABLED = env('BOOKING_ENABLED', bool, True)
 # Reimbursement claims are live for DaTe only. Another association turns them on
 # in its own settings module, after adding the app, the route key and its form
 # mark; this flag is what mounts the public pages, so a release can hide them
-# without touching the installed app list. See docs/dev/expenses.md.
+# without touching the installed app list. See docs-internal/expenses.md.
 EXPENSES_ENABLED = env('EXPENSES_ENABLED', bool, True)
 # The lunchmenu.fi student lunch widget is on by default for DaTe. Other
 # associations keep the shared default from core/settings/common.py (off) until

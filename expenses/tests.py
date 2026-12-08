@@ -315,7 +315,7 @@ class ExpenseClaimHelperTests(SimpleTestCase):
 
 class ExpenseClaimCleanTests(SimpleTestCase):
     """The IBAN rule lives in clean(), which both the site form and the admin
-    change form run through model validation - see docs/dev/expenses.md."""
+    change form run through model validation - see docs-internal/expenses.md."""
 
     @staticmethod
     def claim(**overrides):

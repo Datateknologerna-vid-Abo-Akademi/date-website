@@ -200,7 +200,7 @@ The repository's environment template is `.env.example`, the file contributors c
 3. Set the `BOOKING_ENABLED` capability for that variant, either directly in the settings module or from an environment variable the module reads.
 4. Run that variant's migrations so the `booking` tables exist.
 
-The public templates under `templates/common/booking/` and `static/common/booking/css/booking.css` are shared, so nothing else is required. An association-specific override follows the usual `templates/<association>/` rules described in `docs/dev/templates.md`.
+The public templates under `templates/common/booking/` and `static/common/booking/css/booking.css` are shared, so nothing else is required. An association-specific override follows the usual `templates/<association>/` rules described in `docs-internal/templates.md`.
 
 ## Admin surface (`booking/admin.py`)
 - `RoomAdmin` lists name, bookable hours, the current code, when it was rotated and a booking count, searches by name, and carries a `BookingInline` plus a `ClosureInline` limited to periods that have not ended, so a room's bookings and closures can be managed from the room page.

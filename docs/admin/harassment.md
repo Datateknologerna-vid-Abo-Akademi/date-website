@@ -20,7 +20,7 @@ Review harassment reports submitted through the public form and maintain the not
 
 ## Privacy
 - Report text is readable in the report itself, under **Social & Ads › Harassment Reports**, and nowhere else in the admin. Notification emails carry a link to the report, not its text.
-- Admin log entries for reports show a label such as `Trakasserianmälan #12`: the log records that a report was added, changed, or removed, never what it said. Entries written by earlier releases stored the beginning of the report text instead, and the release that introduced the label replaced those entries. A deploy can leave one such entry behind, written by the previous release while the new one rolls out; running `python manage.py redact_harassment_logs` afterwards replaces it (see `docs/dev/operations.md`).
+- Admin log entries for reports show a label such as `Trakasserianmälan #12`: the log records that a report was added, changed, or removed, never what it said. Entries written by earlier releases stored the beginning of the report text instead, and the release that introduced the label replaced those entries. A deploy can leave one such entry behind, written by the previous release while the new one rolls out; ask the person who operates your site to run `redact_harassment_logs`, which replaces it.
 
 ## Tips
 - For privacy, never add reporter comments to public channels.

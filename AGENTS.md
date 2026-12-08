@@ -16,15 +16,15 @@ Mainline development happens on `main`. QA and production are promoted image env
 - `CONTRIBUTING.md`: branch, review, docs, and squash-merge expectations.
 - GitHub Releases: notable changes and release history.
 - `docs/index.md`: published documentation index.
-- `docs/dev/*.md`: implementation notes for each app and cross-cutting system.
+- `docs-internal/*.md`: implementation notes for each app and cross-cutting system.
 - `docs/admin/*.md`: editor/admin behavior that code changes must preserve.
-- `docs/dev/operations.md`: maintenance scripts, fixture reset, backups, multi-association stack, and operator checklist.
-- `docs/dev/translations.md`: translation architecture and workflow.
-- `docs/dev/templates.md`: association-specific template override rules.
-- `docs/dev/css.md`: shared stylesheet layout, association palettes, and the `!important`, breakpoint and `z-index` policies.
-- `docs/dev/kubernetes.md`: Helm/k3s deployment notes.
+- `docs-internal/operations.md`: maintenance scripts, fixture reset, backups, multi-association stack, and operator checklist.
+- `docs-internal/translations.md`: translation architecture and workflow.
+- `docs-internal/templates.md`: association-specific template override rules.
+- `docs-internal/css.md`: shared stylesheet layout, association palettes, and the `!important`, breakpoint and `z-index` policies.
+- `docs-internal/kubernetes.md`: Helm/k3s deployment notes.
 
-If you change app behavior, update the matching `docs/dev/<app>.md` and, when admin/editor workflows change, the matching `docs/admin/<app>.md`. If you add or rename docs, update `docs/index.md`.
+If you change app behavior, update the matching `docs-internal/<app>.md` and, when admin/editor workflows change, the matching `docs/admin/<app>.md`. If you add or rename docs, update `docs/index.md`.
 
 ## Local Workflow
 
@@ -124,7 +124,7 @@ Do not commit real secrets, production bucket names, API keys, or filled product
 - URLconfs also differ by association. For example, `pulterit` disables archive routes via `ARCHIVE_ENABLED=False`, and signup visibility can depend on `MEMBERS_SIGNUP_ENABLED`.
 - `templates/common/` contains shared templates. `templates/<association>/` overrides blocks by extending the same logical template path.
 - `biocum` looks in `templates/biocum`, then `templates/date`, then common templates. Other associations generally go straight from their own template directory to common templates.
-- Static assets are split by association under `static/<association>/` and shared assets under `static/common/`. An association file at the same logical path replaces the shared one rather than extending it, and static dirs do not inherit parent variants; see `docs/dev/css.md`.
+- Static assets are split by association under `static/<association>/` and shared assets under `static/common/`. An association file at the same logical path replaces the shared one rather than extending it, and static dirs do not inherit parent variants; see `docs-internal/css.md`.
 - Media storage can be local or S3-compatible; archive/publication public files expect the storage backend behavior documented in their guides.
 - Celery remains the production background task backend. When tasks depend on saved database rows, enqueue after transaction commit.
 - The Django admin is intentionally custom. `date.apps.DateAdminConfig` installs `core.admin.FixedLanguageAdminSite`, preserves optional 2FA enforcement, and re-installs that site when Unfold would otherwise replace it. Register admin models through normal `admin.site` imports after that setup has run.
@@ -137,7 +137,7 @@ Do not commit real secrets, production bucket names, API keys, or filled product
 - `core.fields.PublicFileField` picks public S3 storage only when `USE_S3=True`; otherwise it behaves like a normal file field.
 - Public/archive/publication file deletion logic has local-vs-S3 branches. Check the app guide before changing delete behavior.
 - Do not run `seed_gallery` with `USE_S3=True`; the command refuses because it would upload fake images to S3.
-- Forms that accept uploads (gallery, exam bank, archive) can use `core.upload_widgets.DirectUploadField` to PUT files straight to S3-compatible storage via a presigned URL instead of routing the body through the web process; it degrades to a classic file input when direct uploads are disabled or the Uppy bundle fails to load. See `docs/dev/uploads.md` before changing upload forms or the `core.uploads` signing/finalize endpoints.
+- Forms that accept uploads (gallery, exam bank, archive) can use `core.upload_widgets.DirectUploadField` to PUT files straight to S3-compatible storage via a presigned URL instead of routing the body through the web process; it degrades to a classic file input when direct uploads are disabled or the Uppy bundle fails to load. See `docs-internal/uploads.md` before changing upload forms or the `core.uploads` signing/finalize endpoints.
 
 ## Translations
 
@@ -188,7 +188,7 @@ django-admin compilemessages
 - `social`: compatibility routes for legacy social URLs.
 - `staticpages`: CKEditor pages, dropdown navigation, stored internal URLs.
 
-Read the corresponding `docs/dev/<app>.md` before changing app internals.
+Read the corresponding `docs-internal/<app>.md` before changing app internals.
 
 ## Safety Rules
 
@@ -211,7 +211,7 @@ the chart — deploys happen in the operator repository. Image/tag rules:
 `main` → `<sha>` + `qa`; SemVer tag or `promote_production` → `prod` /
 `latest`. Blue-green deploys with shared databases: additive (expand-contract)
 migrations are zero-downtime safe; destructive migrations must ship as two
-releases (expand, then contract). Full flow: `docs/dev/kubernetes.md`.
+releases (expand, then contract). Full flow: `docs-internal/kubernetes.md`.
 
 `docker-compose.prod.yml` remains the self-hosted / standalone option
 (compose + `DATE_IMG_TAG`; prefer immutable SHA or release tags — `qa`,

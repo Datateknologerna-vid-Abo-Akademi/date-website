@@ -57,7 +57,7 @@ GDPR export and erasure live under **Members › Members**, accessible via the *
 - **Förhandsgranska radering**: shows what would be anonymized or deleted without changing anything.
 - **Bekräfta och radera data**: applies the erasure. Only appears after a preview was shown. The member row is anonymized (not deleted), attendee rows are anonymized, and CTF guesses/2FA devices/alumni tokens are deleted.
 
-Verify the requester's identity, review the export for third-party data, use a secure transfer restricted to the requester, and delete working copies after delivery. See [GDPR Requests](../dev/operations.md#gdpr-requests) for the detailed procedure and erasure policy.
+Verify the requester's identity, review the export for third-party data, use a secure transfer restricted to the requester, and delete working copies after delivery. Erasure is final, so take the preview first and agree it with the board before you confirm.
 
 ## Front-Facing Pages
 - `/members/login/`: custom auth view using the `Member` model.

@@ -16,7 +16,7 @@ authoritative source; keep this file in sync with it when the flow changes.
 Use this together with:
 
 - `charts/date-website/` — the Helm chart this repository publishes
-- `docs/dev/operations.md` — day-to-day app operations
+- `docs-internal/operations.md` — day-to-day app operations
 - `README.md` — local development and Docker Compose workflows
 
 ## Environment model

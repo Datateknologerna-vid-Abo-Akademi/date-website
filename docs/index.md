@@ -1,87 +1,107 @@
-# DaTe Website Documentation
+# Association website manual
 
-This directory is published via a GitHub Pages workflow. Push a change under `docs/` to the `main` branch and the public documentation site refreshes automatically.
+This is the manual for the association websites built on the Datateknologerna
+platform. Datateknologerna, Kemistklubben, Biocum, Pulterit, SF, Impuls and HF
+all run the same website code, so a guide here applies to your association too.
+What differs between associations is the content you publish and the features
+your board has turned on.
 
-Use the sections below to jump to either editor-facing instructions or implementation notes.
+You do not need to write code to use this manual. Everything described happens
+in the admin at `/admin` on your association's site.
 
-## Start Here
+## Start here
 
-- Working on local setup, Docker, migrations, translations, or deployments? Start with the repository root `README.md`.
-- Editing content in Django admin? Use the `Admin & Content Editors` guides below.
-- Changing code, templates, models, or routing? Use the `Developers` guides below.
-- Adding a new app or major feature? Update both the relevant app guide and this index so the published docs stay navigable.
+- **New to the admin?** Read [Getting started](getting-started.md). It explains
+  how to sign in, what the editing screens are, and how to publish a news post.
+- **Looking for one job?** Find it in the table below.
+- **Missing a section?** Some features are turned on per association. If you
+  cannot find Booking, Attendance or another section in your admin, your site
+  does not use it.
 
-## Project-wide Notes
+## Common tasks
 
-- The project can run multiple association/site variants via `PROJECT_NAME`.
-- Language switching and multilingual content are controlled by `ENABLE_LANGUAGE_FEATURES`.
-- The Django admin theme is controlled by `USE_UNFOLD`; false uses classic admin, true enables Unfold.
-- The public docs are meant to complement the README, not replace it. Keep operational commands in the README and app-specific behavior in these guides.
+| I want to | Read |
+| --- | --- |
+| Publish a news post | [News](admin/news.md) |
+| Create an event with sign-up | [Events](admin/events.md) |
+| Edit a page or the menu | [Static pages](admin/staticpages.md) |
+| Upload photos to an album | [Gallery](admin/gallery.md) |
+| Publish documents or a photo collection | [Archive](admin/archive.md) |
+| Publish old exams | [Exam bank](admin/exambank.md) |
+| Publish a PDF publication | [Publications](admin/publications.md) |
+| Add a banner or a partner logo | [Ads](admin/ads.md) |
+| Update the front page | [Front page](admin/date.md) |
+| Manage members and memberships | [Members](admin/members.md) |
+| Record a membership payment | [Billing](admin/billing.md) |
+| Update the board and functionaries | [Functionaries](admin/functionaries.md) |
+| Handle a harassment report | [Harassment](admin/harassment.md) |
+| Take in feedback | [Feedback](admin/feedback.md) |
+| Run a meeting with a headcount and votes | [Attendance](admin/attendance.md) and [Polls](admin/polls.md) |
+| Handle a reimbursement claim | [Expenses](admin/expenses.md) |
+| Translate content | [Translation editor](admin/translations.md) |
+| Book a room | [Booking](admin/booking.md) |
 
-## Admin & Content Editors
+## All guides
 
-- [Ads Admin Guide](admin/ads.md)
-- [Alumni Admin Guide](admin/alumni.md)
-- [Archive Admin Guide](admin/archive.md)
-- [Attendance Admin Guide](admin/attendance.md)
-- [Billing Admin Guide](admin/billing.md)
-- [Booking Admin Guide](admin/booking.md)
-- [CTF Admin Guide](admin/ctf.md)
-- [Site Shell (date app) Admin Guide](admin/date.md)
-- [Events Admin Guide](admin/events.md)
-- [Exam Bank Admin Guide](admin/exambank.md)
-- [Expenses Admin Guide](admin/expenses.md)
-- [Feedback Admin Guide](admin/feedback.md)
-- [Functionaries Admin Guide](admin/functionaries.md)
-- [Gallery Admin Guide](admin/gallery.md)
-- [Harassment Admin Guide](admin/harassment.md)
-- [Instagram Admin Guide](admin/instagram.md)
-- [Lucia Admin Guide](admin/lucia.md)
-- [Members Admin Guide](admin/members.md)
-- [News Admin Guide](admin/news.md)
-- [Polls Admin Guide](admin/polls.md)
-- [Publications Admin Guide](admin/publications.md)
-- [Social Admin Guide](admin/social.md)
-- [Static Pages Admin Guide](admin/staticpages.md)
-- [Translation Editor Guide](admin/translations.md)
+**Content**
 
-## Developers
+- [News](admin/news.md)
+- [Static pages](admin/staticpages.md)
+- [Gallery](admin/gallery.md)
+- [Archive](admin/archive.md)
+- [Exam bank](admin/exambank.md)
+- [Publications](admin/publications.md)
+- [Ads](admin/ads.md)
+- [Front page](admin/date.md)
+- [Instagram](admin/instagram.md)
+- [Social links](admin/social.md)
 
-- [Ads Development Notes](dev/ads.md)
-- [Alumni Development Notes](dev/alumni.md)
-- [Archive Development Notes](dev/archive.md)
-- [Attendance Development Notes](dev/attendance.md)
-- [Billing Development Notes](dev/billing.md)
-- [Booking Development Notes](dev/booking.md)
-- [Shared CSS & Association Overrides](dev/css.md)
-- [CTF Development Notes](dev/ctf.md)
-- [Site Shell (date app) Development Notes](dev/date.md)
-- [Events Development Notes](dev/events.md)
-- [Exam Bank Development Notes](dev/exambank.md)
-- [Expenses Development Notes](dev/expenses.md)
-- [Feedback Development Notes](dev/feedback.md)
-- [Functionaries Development Notes](dev/functionaries.md)
-- [Gallery Development Notes](dev/gallery.md)
-- [Harassment Development Notes](dev/harassment.md)
-- [Instagram Development Notes](dev/instagram.md)
-- [Klotterplanket Development Notes](dev/klotterplanket.md)
-- [Lucia Development Notes](dev/lucia.md)
-- [Members Development Notes](dev/members.md)
-- [News Development Notes](dev/news.md)
-- [Operations & Maintenance Notes](dev/operations.md)
-- [Kubernetes and k3s Deployment Notes](dev/kubernetes.md)
-- [Polls Development Notes](dev/polls.md)
-- [Publications Development Notes](dev/publications.md)
-- [Social Development Notes](dev/social.md)
-- [Static Pages Development Notes](dev/staticpages.md)
-- [Template System & Association Overrides](dev/templates.md)
-- [Translation System Notes](dev/translations.md)
-- [Direct-to-Storage Uploads (Uppy)](dev/uploads.md)
+**The association year**
 
-## Maintenance
+- [Events](admin/events.md)
+- [Attendance](admin/attendance.md)
+- [Polls](admin/polls.md)
+- [Functionaries](admin/functionaries.md)
+- [Alumni](admin/alumni.md)
+- [Lucia](admin/lucia.md)
+- [CTF](admin/ctf.md)
+- [Klotterplanket](admin/klotterplanket.md)
 
-- Try to keep app guides focused on responsibilities, data model expectations, important admin behavior, and extension gotchas.
-- When routing, language handling, or deployment behavior changes, it usually helps to update the README and any affected development guide in the same branch.
-- If a guide becomes mostly obsolete, a rewrite is usually clearer than layering more historical notes on top.
+**Members and money**
 
-Need to add or update a guide? Create or edit the Markdown file in the appropriate subfolder, then commit and push to `main`. GitHub Pages redeploys when `docs/` changes.
+- [Members](admin/members.md)
+- [Billing](admin/billing.md)
+- [Expenses](admin/expenses.md)
+- [Booking](admin/booking.md)
+
+**Forms and reports**
+
+- [Feedback](admin/feedback.md)
+- [Harassment](admin/harassment.md)
+
+**Site settings**
+
+- [Translations](admin/translations.md)
+
+## Optional features
+
+Every association gets the same core: news, pages, events, galleries, the
+archive, publications and members. The following are turned on by the board of
+each association, so they only appear where they are in use: Alumni, Attendance,
+Booking, CTF, Expenses, Klotterplanket and Lucia. A missing section is normal.
+
+## When something does not work
+
+- A public page that shows an error: check whether the content is published
+  before you change anything. See [Getting started](getting-started.md).
+- A section you cannot open: your group does not include it. Ask the board.
+- Anything else: note the address, the time and what you clicked, and send it to
+  whoever operates your site.
+- Do not delete content to fix a problem. Hide it instead, and ask first.
+
+## About this manual
+
+This manual describes what an editor or board member does. Notes about the
+implementation, hosting and deployment are kept with the code and are not
+published here. If a page is wrong or unclear, tell the board so it can be
+fixed.
