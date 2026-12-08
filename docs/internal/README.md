@@ -11,3 +11,13 @@ behaviour changes, update the matching note here and the editor-facing page in
 `docs/public/admin/` follows the same app names as the app directories, so
 `docs/public/admin/events.md` is the editor guide and this file's neighbour
 `events.md` is the implementation note for the same app.
+
+## Published screenshots
+
+The images under `docs/public/admin/images/` are captured from a local instance
+loaded with the demo fixtures, so no real member, editor or booker appears in
+them. Keep it that way when replacing one.
+
+Capture the admin at 1440 pixels wide with the Unfold theme on, crop to the
+control the guide describes, and outline that control with a single red box. Put
+the explanation in the text under the image, not in the image.
