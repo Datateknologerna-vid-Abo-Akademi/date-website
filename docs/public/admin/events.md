@@ -91,6 +91,12 @@ Participants can change or cancel their own signup from the link in the signup a
 ## When Billing Is Enabled
 - If the Billing app is configured for an event, invoices are created automatically when participants sign up. Coordinate due dates and price selectors with the billing team.
 
+## What visitors see
+
+![A normal event page](images/event-public.png)
+
+*A normal event page: the description, the sign-up deadline and the form visitors fill in.*
+
 ## Tips for successful signups
 - Always set the two sign-up windows and the deadline; leaving the defaults (current timestamp) might close the form immediately.
 - If you tick **Avanmälning**, set `Avanmälningen stängs` at the same time, or leave it blank so cancellation follows **Anmälningen stängs**. A value in the past means participants cannot cancel at all.

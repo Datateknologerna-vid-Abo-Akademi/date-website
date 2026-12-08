@@ -80,6 +80,12 @@ The **Innehåll** field uses a rich text editor, which offers:
 
 Uploads accept jpg, jpeg, png, gif, bmp, webp and tiff. An image you add with **Insert image** is a block image, which is what the resize list works on: it keeps the size you pick, and one you leave alone is capped to a share of the viewport height so a single large photo cannot dominate the page. An image that arrives inline from pasted content is not resized by that list, because the site caps those at their natural size. Delete it and add it again with **Insert image** to get a resizable one. A table wider than the screen scrolls sideways on a phone instead of shifting the whole page.
 
+## What visitors see
+
+![A static page on the site](images/static-page-public.png)
+
+*A static page on the site, with its heading and body.*
+
 ## Tips
 - If a page should be linked from navigation, create the Static Page first, then add a Static URL entry and pick the page from the URL suggestions; there is no need to copy the slug by hand.
 - If translation features are enabled, category names and link labels can have per-language values. Check the translated fields before publishing multilingual navigation changes.

@@ -3,6 +3,12 @@
 Photo albums appear under `/archive/pictures/`. Documents and exams have their
 own pages in the [Archive](archive.md) and the [Exam bank](exambank.md).
 
+## What visitors see
+
+![The picture archive on the site](images/gallery-public.png)
+
+*The picture archive, grouped by year.*
+
 ## Create an album
 
 1. Open **Gallery > Albums** and press **Add album**.

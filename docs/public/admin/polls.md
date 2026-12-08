@@ -81,6 +81,12 @@ The meeting report lists each attached poll with its choices, votes and share,
 and can be downloaded as CSV (see [Attendance](attendance.md)). A poll without a
 meeting keeps its own result page.
 
+## What visitors see
+
+![A poll on the site](images/poll-public.png)
+
+*A poll on the site: the question, the choices and the vote button.*
+
 ## Tips
 
 - Keep polls short. A long explanation belongs on the page that links to it.

@@ -3,6 +3,12 @@
 ## Purpose
 The Ads app controls the rotating banner graphics on the public front page. Each entry links a banner image to an optional company landing page.
 
+## What visitors see
+
+![The partner logos on the front page](images/ads-partners.png)
+
+*The partner logos on the front page are the ads. Each logo links to the address in Company url.*
+
 ## Access
 1. Sign in to the Django admin (`/admin`).
 2. Go to **Ads › Ad urls** (`/admin/ads/adurl/`). The list shows every banner and the link it clicks through to.

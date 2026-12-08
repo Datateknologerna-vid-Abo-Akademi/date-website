@@ -5,6 +5,12 @@ CTF is an optional feature: the board of each association turns it on. If you do
 ## Purpose
 Publish capture-the-flag competitions, manage individual flags, and review guesses submitted by members.
 
+## What visitors see
+
+![The public CTF list](images/ctf-public.png)
+
+*The public CTF list, with one card per competition.*
+
 ## Manage CTF Events
 1. Go to **Ctf › Ctfs** in `/admin`.
 2. Click **Add ctf** or edit an existing entry.

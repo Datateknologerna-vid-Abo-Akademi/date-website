@@ -6,6 +6,12 @@ you do not see **Booking** in your admin, your site does not use it.
 ## Purpose
 Room booking lets the association publish the rooms it lends out and lets anyone see them and book one. The room list and each room's page are open to visitors. People who have an account on the website can book straight away; people who do not must unlock the booking form with a shared code. Upcoming bookings also appear in a block on the front page. The board manages the rooms, the bookings and the code in the Django admin.
 
+## What visitors see
+
+![The public room list](images/booking-public.png)
+
+*The public room list, with each room and its upcoming bookings.*
+
 ## Managing Rooms
 1. Open **Booking › Utrymmen** in `/admin`. The list shows each room's name, its bookable hours, its current booking code and how many bookings it has. Use the search box to find a room by name.
 2. Use the add button above the list and fill in:

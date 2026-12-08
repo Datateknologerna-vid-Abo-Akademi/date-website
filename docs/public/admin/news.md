@@ -42,6 +42,11 @@ Publish and organize news articles that appear on the home page and `/news/` lis
 - Click a row, adjust content, and save. The `Modifierad` timestamp updates so you can track revisions.
 
 ## What visitors see
+
+![A published news post on the site](images/news-public.png)
+
+*A published post on the site: the headline, the date and author, and the body.*
+
 - `/news/` shows a paginated feed (10 posts per page) of published, un-categorized posts sorted by most recent.
 - `/news/<category>/` limits the feed to one category.
 - `/news/articles/<slug>/` renders an uncategorized post. Categorized posts must be opened via `/news/<category>/<slug>/`. Changing the slug later will break whichever URL applies, so avoid edits once a link has been shared.
