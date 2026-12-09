@@ -1,0 +1,112 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block title %}
+  {% trans 'Godkänn agentåtkomst' %}
+{% endblock %}
+{% block content %}
+  <div class="container-md min-vh-100 container-margin-top">
+    <div class="container-size">
+      <div class="content">
+        {% if not error %}
+          <h3>{% blocktrans with app_name=application.name|default:application.client_id %}Godkänn {{ app_name }}?{% endblocktrans %}</h3>
+          <p>
+            {% trans 'Klienten begär åtkomst till webbplatsens MCP-slutpunkt med ditt konto. Agenten kan aldrig göra mer än ditt konto har behörighet till i admin.' %}
+          </p>
+          {% if mcp_resource_url %}
+            <p>
+              <strong>{% trans 'Resurs:' %}</strong> <code>{{ mcp_resource_url }}</code>
+            </p>
+          {% endif %}
+          <div class="alert alert-info" role="note">
+            {% trans 'Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder.' %}
+          </div>
+          <form id="authorizationForm"
+                method="post"
+                action="{% url 'oauth2_provider:authorize' %}">
+            {% csrf_token %}
+            <input type="hidden" name="consent_id" value="{{ consent_id }}">
+            {% if validation_error %}<div class="alert alert-danger" role="alert">{{ validation_error }}</div>{% endif %}
+            {% if scope_groups %}
+              <fieldset class="mb-3">
+                <legend class="h5">{% trans 'Begärda behörighetsområden' %}</legend>
+                <p class="form-text">
+                  {% trans 'Avmarkera eventuella behörighetsområden som du inte vill ge klienten. Skrivåtkomst ger aldrig raderingsåtkomst.' %}
+                </p>
+                <table class="table table-sm table-striped">
+                  <thead>
+                    <tr>
+                      <th>{% trans 'App' %}</th>
+                      <th>{% trans 'Läs' %}</th>
+                      <th>{% trans 'Skriv' %}</th>
+                      <th>{% trans 'Radera' %}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for group in scope_groups %}
+                      <tr>
+                        <td>
+                          <strong>{{ group.verbose_name }}</strong>
+                          <small class="text-muted">({{ group.app_label }})</small>
+                        </td>
+                        <td>
+                          {% if group.read_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="approved_scopes"
+                                     value="{{ group.read_scope }}"
+                                     {% if group.read_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.read_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                        <td>
+                          {% if group.write_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="approved_scopes"
+                                     value="{{ group.write_scope }}"
+                                     {% if group.write_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.write_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                        <td>
+                          {% if group.delete_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="approved_scopes"
+                                     value="{{ group.delete_scope }}"
+                                     {% if group.delete_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.delete_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </fieldset>
+            {% else %}
+              <p>{% trans 'Du kan inte ge klienten något av de begärda behörighetsområdena.' %}</p>
+            {% endif %}
+            <div class="d-flex gap-2">
+              {% if scope_groups %}
+                <button type="submit" name="allow" value="true" class="theme-button">{% trans 'Godkänn' %}</button>
+              {% endif %}
+              <button type="submit" class="theme-button">{% trans 'Avbryt' %}</button>
+            </div>
+          </form>
+        {% else %}
+          <h3>{% trans 'Auktoriseringsfel' %}: {{ error.error }}</h3>
+          <p>{{ error.description }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

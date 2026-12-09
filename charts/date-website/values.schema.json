@@ -125,6 +125,21 @@
         "alumniSettingsSecretName": {
           "type": "string",
           "default": ""
+        },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "resourceUrl": {
+              "type": "string"
+            },
+            "rateLimitPerMinute": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       }
     },

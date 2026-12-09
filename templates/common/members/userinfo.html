@@ -180,6 +180,12 @@
                    class="theme-button d-block h-100">{% trans 'Disable two-factor authentication' %}<i class="fas fa-chevron-right"></i></a>
               </div>
             {% endif %}
+            {% if mcp_enabled and user.is_staff %}
+              <div class="col-6">
+                <a href="{% url 'agentaccess:tokens' %}"
+                   class="theme-button d-block h-100">{% trans 'Agentåtkomst (MCP)' %}<i class="fas fa-chevron-right"></i></a>
+              </div>
+            {% endif %}
           </div>
           {% if GITHUB_CLIENT_ID %}
             <div class="userinfo-subsection">

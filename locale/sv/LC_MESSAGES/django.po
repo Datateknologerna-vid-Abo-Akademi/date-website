@@ -4391,3 +4391,303 @@ msgstr "Öppna din anmälan"
 
 msgid "Öppna länken nedan:"
 msgstr "Öppna länken nedan:"
+
+msgid "Agent Access"
+msgstr "Agentåtkomst"
+
+msgid "Agent Audit Log"
+msgstr "Agentlogg"
+
+msgid "Agent Tokens"
+msgstr "Agentnycklar"
+
+msgid "Agentåtkomst (MCP)"
+msgstr "Agentåtkomst (MCP)"
+
+msgid "Återkalla valda agentnycklar"
+msgstr "Återkalla valda agentnycklar"
+
+#, python-format
+msgid "Återkallade %(count)d agentnycklar."
+msgstr "Återkallade %(count)d agentnycklar."
+
+msgid "Ett beskrivande namn, till exempel Claude Code eller Cursor."
+msgstr "Ett beskrivande namn, till exempel Claude Code eller Cursor."
+
+msgid "Giltighetstid (dagar)"
+msgstr "Giltighetstid (dagar)"
+
+#, python-brace-format
+msgid "Standard är {default_days} dagar, högst {max_days} dagar."
+msgstr "Standard är {default_days} dagar, högst {max_days} dagar."
+
+msgid "Behörighetsområden"
+msgstr "Behörighetsområden"
+
+msgid "Välj minst ett behörighetsområde."
+msgstr "Välj minst ett behörighetsområde."
+
+msgid "Prefix"
+msgstr "Prefix"
+
+msgid "Token-hash"
+msgstr "Token-hash"
+
+msgid "Handle-nyckel"
+msgstr "Handle-nyckel"
+
+msgid "Senast använd"
+msgstr "Senast använd"
+
+msgid "Återkallad"
+msgstr "Återkallad"
+
+msgid "personlig agentnyckel"
+msgstr "personlig agentnyckel"
+
+msgid "personliga agentnycklar"
+msgstr "personliga agentnycklar"
+
+msgid "OAuth-token"
+msgstr "OAuth-token"
+
+msgid "OAuth handle-nyckel"
+msgstr "OAuth handle-nyckel"
+
+msgid "OAuth handle-nycklar"
+msgstr "OAuth handle-nycklar"
+
+msgid "Personlig nyckel"
+msgstr "Personlig nyckel"
+
+msgid "Nyckelägare"
+msgstr "Nyckelägare"
+
+msgid "Handle"
+msgstr "Handle"
+
+msgid "App"
+msgstr "App"
+
+msgid "Modell"
+msgstr "Modell"
+
+msgid "Objekt-ID"
+msgstr "Objekt-ID"
+
+msgid "Målmedlem"
+msgstr "Målmedlem"
+
+msgid "Först sedd"
+msgstr "Först sedd"
+
+msgid "Senast sedd"
+msgstr "Senast sedd"
+
+msgid "handle-mappning"
+msgstr "handle-mappning"
+
+msgid "handle-mappningar"
+msgstr "handle-mappningar"
+
+msgid "Läs"
+msgstr "Läs"
+
+msgid "Skapa"
+msgstr "Skapa"
+
+msgid "Uppdatera"
+msgstr "Uppdatera"
+
+msgid "Åtgärd"
+msgstr "Åtgärd"
+
+msgid "Upptäckt"
+msgstr "Upptäckt"
+
+msgid "Lista verktyg"
+msgstr "Lista verktyg"
+
+msgid "Nyckel skapad"
+msgstr "Nyckel skapad"
+
+msgid "Nyckel återkallad"
+msgstr "Nyckel återkallad"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Behörighet nekad"
+msgstr "Behörighet nekad"
+
+msgid "Otillräckligt behörighetsområde"
+msgstr "Otillräckligt behörighetsområde"
+
+msgid "Validering misslyckades"
+msgstr "Validering misslyckades"
+
+msgid "Hittades inte"
+msgstr "Hittades inte"
+
+msgid "Hastighetsbegränsad"
+msgstr "Hastighetsbegränsad"
+
+msgid "Fel"
+msgstr "Fel"
+
+msgid "Nyckel"
+msgstr "Nyckel"
+
+msgid "Klient"
+msgstr "Klient"
+
+msgid "Verktyg"
+msgstr "Verktyg"
+
+msgid "Objekt / Handle"
+msgstr "Objekt / Handle"
+
+msgid "Utfall"
+msgstr "Utfall"
+
+msgid "Argumentsammanfattning"
+msgstr "Argumentsammanfattning"
+
+msgid "IP-adress"
+msgstr "IP-adress"
+
+msgid "agentloggpost"
+msgstr "agentloggpost"
+
+msgid "agentloggposter"
+msgstr "agentloggposter"
+
+msgid "Ogiltig målresurs för denna MCP-server."
+msgstr "Ogiltig målresurs för denna MCP-server."
+
+msgid "Välj minst ett behörighetsområde eller klicka på Avbryt."
+msgstr "Välj minst ett behörighetsområde eller klicka på Avbryt."
+
+msgid "Du kan inte ge alla valda behörighetsområden. Välj bland alternativen som visas."
+msgstr "Du kan inte ge alla valda behörighetsområden. Välj bland alternativen som visas."
+
+msgid "Ditt konto har inga behörighetsområden som du kan ge en agent."
+msgstr "Ditt konto har inga behörighetsområden som du kan ge en agent."
+
+msgid "Du kan inte ge klienten något av de begärda behörighetsområdena."
+msgstr "Du kan inte ge klienten något av de begärda behörighetsområdena."
+
+#, python-format
+msgid "Läs %(app)s"
+msgstr "Läs %(app)s"
+
+#, python-format
+msgid "Skapa och ändra i %(app)s"
+msgstr "Skapa och ändra i %(app)s"
+
+#, python-format
+msgid "Radera i %(app)s"
+msgstr "Radera i %(app)s"
+
+msgid "Ny agentnyckel skapad. Kopiera den nu — den visas bara en gång."
+msgstr "Ny agentnyckel skapad. Kopiera den nu — den visas bara en gång."
+
+msgid "Agentnyckeln har återkallats."
+msgstr "Agentnyckeln har återkallats."
+
+msgid "OAuth-anslutningen har återkallats."
+msgstr "OAuth-anslutningen har återkallats."
+
+msgid "Handle-mappning"
+msgstr "Handle-mappning"
+
+msgid "Här kan du slå upp vilka pseudonymiserade handles som dina nycklar har sett och vilken medlem eller post de motsvarar."
+msgstr "Här kan du slå upp vilka pseudonymiserade handles som dina nycklar har sett och vilken medlem eller post de motsvarar."
+
+msgid "Tillbaka till agentåtkomst"
+msgstr "Tillbaka till agentåtkomst"
+
+msgid "Sök handle"
+msgstr "Sök handle"
+
+msgid "Alla nycklar"
+msgstr "Alla nycklar"
+
+msgid "Sök"
+msgstr "Sök"
+
+msgid "Medlem / Mål"
+msgstr "Medlem / Mål"
+
+msgid "Inga handles matchade din sökning."
+msgstr "Inga handles matchade din sökning."
+
+msgid "Här kan du skapa personliga åtkomstnycklar för AI-agenter som ansluter till webbplatsens MCP-slutpunkt. En agent kan aldrig göra mer än ditt eget konto har behörighet till i admin."
+msgstr "Här kan du skapa personliga åtkomstnycklar för AI-agenter som ansluter till webbplatsens MCP-slutpunkt. En agent kan aldrig göra mer än ditt eget konto har behörighet till i admin."
+
+msgid "MCP-slutpunkt:"
+msgstr "MCP-slutpunkt:"
+
+msgid "Tillbaka till profil"
+msgstr "Tillbaka till profil"
+
+msgid "Kopiera din nya nyckel nu"
+msgstr "Kopiera din nya nyckel nu"
+
+msgid "Denna nyckel visas bara en gång och kan inte hämtas igen efter att du laddat om sidan."
+msgstr "Denna nyckel visas bara en gång och kan inte hämtas igen efter att du laddat om sidan."
+
+msgid "Skapa ny personlig nyckel"
+msgstr "Skapa ny personlig nyckel"
+
+msgid "Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder."
+msgstr "Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder."
+
+msgid "Behörighetsområden per app"
+msgstr "Behörighetsområden per app"
+
+msgid "Inga behörighetsområden är förvalda. Skrivåtkomst ger aldrig raderingsåtkomst."
+msgstr "Inga behörighetsområden är förvalda. Skrivåtkomst ger aldrig raderingsåtkomst."
+
+msgid "Skriv"
+msgstr "Skriv"
+
+msgid "Skapa nyckel"
+msgstr "Skapa nyckel"
+
+msgid "Dina personliga nycklar"
+msgstr "Dina personliga nycklar"
+
+msgid "Utgången"
+msgstr "Utgången"
+
+msgid "Återkalla"
+msgstr "Återkalla"
+
+msgid "Du har inga personliga agentnycklar ännu."
+msgstr "Du har inga personliga agentnycklar ännu."
+
+msgid "Anslutna OAuth-klienter"
+msgstr "Anslutna OAuth-klienter"
+
+msgid "Godkänn agentåtkomst"
+msgstr "Godkänn agentåtkomst"
+
+#, python-format
+msgid "Godkänn %(app_name)s?"
+msgstr "Godkänn %(app_name)s?"
+
+msgid "Klienten begär åtkomst till webbplatsens MCP-slutpunkt med ditt konto. Agenten kan aldrig göra mer än ditt konto har behörighet till i admin."
+msgstr "Klienten begär åtkomst till webbplatsens MCP-slutpunkt med ditt konto. Agenten kan aldrig göra mer än ditt konto har behörighet till i admin."
+
+msgid "Resurs:"
+msgstr "Resurs:"
+
+msgid "Begärda behörighetsområden"
+msgstr "Begärda behörighetsområden"
+
+msgid "Avmarkera eventuella behörighetsområden som du inte vill ge klienten. Skrivåtkomst ger aldrig raderingsåtkomst."
+msgstr "Avmarkera eventuella behörighetsområden som du inte vill ge klienten. Skrivåtkomst ger aldrig raderingsåtkomst."
+
+msgid "Auktoriseringsfel"
+msgstr "Auktoriseringsfel"

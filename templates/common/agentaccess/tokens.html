@@ -1,0 +1,214 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+{% block title %}
+  {% trans 'Agentåtkomst (MCP)' %}
+{% endblock %}
+{% block content %}
+  <div class="container-md min-vh-100 container-margin-top">
+    <div class="container-size">
+      <div class="content">
+        <h3>{% trans 'Agentåtkomst (MCP)' %}</h3>
+        <p>
+          {% trans 'Här kan du skapa personliga åtkomstnycklar för AI-agenter som ansluter till webbplatsens MCP-slutpunkt. En agent kan aldrig göra mer än ditt eget konto har behörighet till i admin.' %}
+        </p>
+        {% if mcp_resource_url %}
+          <p>
+            <strong>{% trans 'MCP-slutpunkt:' %}</strong> <code>{{ mcp_resource_url }}</code>
+          </p>
+        {% endif %}
+        <div class="mb-3">
+          <a href="{% url 'agentaccess:handles' %}" class="theme-button">{% trans 'Handle-mappning' %}</a>
+          <a href="{% url 'members:info' %}" class="theme-button">{% trans 'Tillbaka till profil' %}</a>
+        </div>
+        {% if minted_token %}
+          <div class="alert alert-warning" role="alert">
+            <h5 id="minted-token-title">{% trans 'Kopiera din nya nyckel nu' %}</h5>
+            <p>{% trans 'Denna nyckel visas bara en gång och kan inte hämtas igen efter att du laddat om sidan.' %}</p>
+            <pre class="p-2 bg-light border"
+                 role="region"
+                 aria-labelledby="minted-token-title"
+                 tabindex="0"><code>{{ minted_token }}</code></pre>
+          </div>
+        {% endif %}
+        <section class="mt-4">
+          <h4 id="create-agent-token-title">{% trans 'Skapa ny personlig nyckel' %}</h4>
+          {% if scope_groups %}
+            <div class="alert alert-info" role="note">
+              {% trans 'Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder.' %}
+            </div>
+            <form method="post" aria-labelledby="create-agent-token-title">
+              {% csrf_token %}
+              {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+              <div class="mb-3">
+                <label for="{{ form.name.id_for_label }}" class="form-label">{{ form.name.label }}</label>
+                {{ form.name }}
+                {% if form.name.help_text %}<div class="form-text">{{ form.name.help_text }}</div>{% endif %}
+                {% if form.name.errors %}<div class="text-danger">{{ form.name.errors }}</div>{% endif %}
+              </div>
+              <div class="mb-3">
+                <label for="{{ form.ttl_days.id_for_label }}" class="form-label">{{ form.ttl_days.label }}</label>
+                {{ form.ttl_days }}
+                {% if form.ttl_days.help_text %}<div class="form-text">{{ form.ttl_days.help_text }}</div>{% endif %}
+                {% if form.ttl_days.errors %}<div class="text-danger">{{ form.ttl_days.errors }}</div>{% endif %}
+              </div>
+              <fieldset class="mb-3">
+                <legend class="h5">{% trans 'Behörighetsområden per app' %}</legend>
+                <p class="form-text">{% trans 'Inga behörighetsområden är förvalda. Skrivåtkomst ger aldrig raderingsåtkomst.' %}</p>
+                {% if form.scopes.errors %}<div class="text-danger mb-2" role="alert">{{ form.scopes.errors }}</div>{% endif %}
+                <table class="table table-sm table-striped">
+                  <thead>
+                    <tr>
+                      <th>{% trans 'App' %}</th>
+                      <th>{% trans 'Läs' %}</th>
+                      <th>{% trans 'Skriv' %}</th>
+                      <th>{% trans 'Radera' %}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for group in scope_groups %}
+                      <tr>
+                        <td>
+                          <strong>{{ group.verbose_name }}</strong>
+                          <small class="text-muted">({{ group.app_label }})</small>
+                        </td>
+                        <td>
+                          {% if group.read_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="scopes"
+                                     value="{{ group.read_scope }}"
+                                     {% if group.read_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.read_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                        <td>
+                          {% if group.write_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="scopes"
+                                     value="{{ group.write_scope }}"
+                                     {% if group.write_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.write_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                        <td>
+                          {% if group.delete_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="scopes"
+                                     value="{{ group.delete_scope }}"
+                                     {% if group.delete_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.delete_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </fieldset>
+              <button type="submit" class="theme-button">{% trans 'Skapa nyckel' %}</button>
+            </form>
+          {% else %}
+            <p>{% trans 'Ditt konto har inga behörighetsområden som du kan ge en agent.' %}</p>
+          {% endif %}
+        </section>
+        <section class="mt-5">
+          <h4>{% trans 'Dina personliga nycklar' %}</h4>
+          {% if personal_tokens %}
+            <table class="table table-striped">
+              <thead>
+                <tr>
+                  <th>{% trans 'Namn' %}</th>
+                  <th>{% trans 'Prefix' %}</th>
+                  <th>{% trans 'Behörighetsområden' %}</th>
+                  <th>{% trans 'Upphör' %}</th>
+                  <th>{% trans 'Senast använd' %}</th>
+                  <th>{% trans 'Status' %}</th>
+                  <th>{% trans 'Åtgärd' %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for token in personal_tokens %}
+                  <tr>
+                    <td>{{ token.name }}</td>
+                    <td>
+                      <code>{{ token.prefix }}…</code>
+                    </td>
+                    <td>
+                      <code>{{ token.scopes }}</code>
+                    </td>
+                    <td>{{ token.expires_at|date:"Y-m-d H:i" }}</td>
+                    <td>{{ token.last_used_at|date:"Y-m-d H:i"|default:"-" }}</td>
+                    <td>
+                      {% if token.is_revoked %}
+                        {% trans 'Återkallad' %}
+                      {% elif token.is_expired %}
+                        {% trans 'Utgången' %}
+                      {% else %}
+                        {% trans 'Aktiv' %}
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if not token.is_revoked %}
+                        <form method="post" action="{% url 'agentaccess:token_revoke' token.pk %}">
+                          {% csrf_token %}
+                          <button type="submit" class="theme-button">{% trans 'Återkalla' %}</button>
+                        </form>
+                      {% else %}
+                        -
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <p>{% trans 'Du har inga personliga agentnycklar ännu.' %}</p>
+          {% endif %}
+        </section>
+        {% if oauth_tokens %}
+          <section class="mt-5">
+            <h4>{% trans 'Anslutna OAuth-klienter' %}</h4>
+            <table class="table table-striped">
+              <thead>
+                <tr>
+                  <th>{% trans 'Klient' %}</th>
+                  <th>{% trans 'Behörighetsområden' %}</th>
+                  <th>{% trans 'Upphör' %}</th>
+                  <th>{% trans 'Åtgärd' %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ot in oauth_tokens %}
+                  <tr>
+                    <td>{{ ot.application.name|default:ot.application.client_id }}</td>
+                    <td>
+                      <code>{{ ot.scope }}</code>
+                    </td>
+                    <td>{{ ot.expires|date:"Y-m-d H:i" }}</td>
+                    <td>
+                      <form method="post"
+                            action="{% url 'agentaccess:oauth_token_revoke' ot.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="theme-button">{% trans 'Återkalla' %}</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </section>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

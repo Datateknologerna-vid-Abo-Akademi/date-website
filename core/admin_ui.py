@@ -326,6 +326,18 @@ SIDEBAR_NAVIGATION = (
                 permission='admin.view_logentry',
             ),
             AdminLink(
+                _('Agent Audit Log'),
+                icon='smart_toy',
+                url_name='admin:agentaccess_agentauditlog_changelist',
+                permission='agentaccess.view_agentauditlog',
+            ),
+            AdminLink(
+                _('Agent Tokens'),
+                icon='vpn_key',
+                url_name='admin:agentaccess_personaltoken_changelist',
+                permission='agentaccess.view_personaltoken',
+            ),
+            AdminLink(
                 _('Permissions'),
                 icon='lock',
                 url_name='admin:auth_permission_changelist',
