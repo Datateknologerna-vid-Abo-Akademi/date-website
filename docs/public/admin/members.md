@@ -109,6 +109,7 @@ board.
 - `/members/login/`: sign in.
 - `/members/signup/`: the signup form, if your association has it open.
 - `/members/info/`: the member's own profile.
+- `/members/agent-access/`: personal keys and connected AI assistants, for staff.
 - `/members/functionaries/`: the public list of functionaries.
 
 ## Tips

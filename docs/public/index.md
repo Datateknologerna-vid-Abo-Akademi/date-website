@@ -32,6 +32,7 @@ in the admin at `/admin` on your association's site.
 | Add a banner or a partner logo | [Ads](admin/ads.md) |
 | Update the front page | [Front page](admin/date.md) |
 | Manage members and memberships | [Members](admin/members.md) |
+| Connect an AI assistant to the site | [Agent access](admin/agentaccess.md) |
 | Record a membership payment | [Billing](admin/billing.md) |
 | Update the board and functionaries | [Functionaries](admin/functionaries.md) |
 | Handle a harassment report | [Harassment](admin/harassment.md) |
@@ -69,6 +70,7 @@ in the admin at `/admin` on your association's site.
 **Members and money**
 
 - [Members](admin/members.md)
+- [Agent access](admin/agentaccess.md)
 - [Billing](admin/billing.md)
 - [Expenses](admin/expenses.md)
 - [Booking](admin/booking.md)
@@ -87,7 +89,8 @@ in the admin at `/admin` on your association's site.
 Every association gets the same core: news, pages, events, galleries, the
 archive, publications and members. The following are turned on by the board of
 each association, so they only appear where they are in use: Alumni, Attendance,
-Booking, CTF, Expenses, Klotterplanket and Lucia. A missing section is normal.
+Agent access, Booking, CTF, Expenses, Klotterplanket and Lucia. A missing
+section is normal.
 
 ## When something does not work
 
