@@ -15,16 +15,16 @@ Mainline development happens on `main`. QA and production are promoted image env
 - `README.md`: local setup, helper aliases, Compose workflow, tests, deployment, backups, PostgreSQL upgrades, and i18n.
 - `CONTRIBUTING.md`: branch, review, docs, and squash-merge expectations.
 - GitHub Releases: notable changes and release history.
-- `docs/index.md`: published documentation index.
+- `docs/public/index.md`: published documentation index.
 - `docs/dev/*.md`: implementation notes for each app and cross-cutting system.
-- `docs/admin/*.md`: editor/admin behavior that code changes must preserve.
+- `docs/public/admin/*.md`: editor/admin behavior that code changes must preserve.
 - `docs/dev/operations.md`: maintenance scripts, fixture reset, backups, multi-association stack, and operator checklist.
 - `docs/dev/translations.md`: translation architecture and workflow.
 - `docs/dev/templates.md`: association-specific template override rules.
 - `docs/dev/css.md`: shared stylesheet layout, association palettes, and the `!important`, breakpoint and `z-index` policies.
 - `docs/dev/kubernetes.md`: Helm/k3s deployment notes.
 
-If you change app behavior, update the matching `docs/dev/<app>.md` and, when admin/editor workflows change, the matching `docs/admin/<app>.md`. If you add or rename docs, update `docs/index.md`.
+If you change app behavior, update the matching `docs/dev/<app>.md` and, when admin/editor workflows change, the matching `docs/public/admin/<app>.md`. If you add or rename docs, update `docs/public/index.md`.
 
 ## Local Workflow
 

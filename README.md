@@ -161,9 +161,14 @@ If you touch translations, templates, or language-aware navigation, also smoke-t
 
 ## Documentation & app guides
 
-The `docs/` directory contains both developer notes (`docs/dev/*.md`) and content-editor guides (`docs/admin/*.md`). The folder is published via GitHub Pages, so any Markdown file you update on `main` is deployed automatically after merging. If you change behavior in an app such as `events`, `lucia`, or `members`, update the matching guide in the same branch while the details are still fresh.
+Two trees hold documentation:
 
-Use [docs/index.md](docs/index.md) as the landing page for the published documentation site. Update it when you add a new app guide or rename an existing one.
+- `docs/public/`: the published editor manual at [docs.datateknologerna.org](https://docs.datateknologerna.org). It is written for board members and editors at every association, so it describes what an editor does and never how the code works.
+- `docs/dev/`: implementation notes for each app and cross-cutting system, plus the operator runbooks. Left out of the published site because they are for developers, though they are still public in this repository.
+
+Any Markdown file under `docs/public/` that lands on `main` is deployed automatically. If you change behaviour in an app such as `events`, `lucia`, or `members`, update the matching `docs/dev/<app>.md`; when an editor would notice the change, update `docs/public/admin/<app>.md` too.
+
+Use [docs/public/index.md](docs/public/index.md) as the landing page of the published site. Update it when you add a guide there.
 For translation architecture and workflow, see [docs/dev/translations.md](docs/dev/translations.md).
 
 ## Deployment

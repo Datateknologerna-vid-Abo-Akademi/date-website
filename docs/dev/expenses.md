@@ -145,7 +145,7 @@ Admin links to the site views are resolved through a helper that returns `None` 
 
 The image field uses `expenses.admin.PrivateSignatureWidget`, a `core.admin_widgets.SafeAdminFileWidget` whose `is_initial` is false. With Unfold on, that is Unfold's own file widget, so the field has the same border and upload control as the other apps instead of a bare browser file input, and a stored file whose URL cannot resolve does not break the page. It never renders the stored file's URL: the image lives in private storage, where that URL is either unsigned or a presigned S3 link that outlives the permission check, so the field shows only the upload control and the authenticated preview beside it is what displays the current signature.
 
-The editor-facing workflow is in `docs/admin/expenses.md`.
+The editor-facing workflow is in `docs/public/admin/expenses.md`.
 
 ## Templates and static files
 
