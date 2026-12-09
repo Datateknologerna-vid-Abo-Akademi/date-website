@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-DEFAULT_TOKEN_TTL_DAYS = 90
+DEFAULT_TOKEN_TTL_DAYS = 10
 MAX_TOKEN_TTL_DAYS = 365
 TOKEN_PREFIX_TAG = 'mcp_'  # noqa: S105
 

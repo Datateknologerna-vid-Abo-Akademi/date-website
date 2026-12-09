@@ -12,7 +12,7 @@ Use personal access tokens for CLI and desktop clients (such as Claude Code or C
 
 1. Sign in to the website. If your account has two-factor authentication (TOTP or passkey), your session must be 2FA-verified — the same requirement as `/admin`.
 2. Open your profile (`/members/info/`) and select **Agentåtkomst (MCP)** (`/members/agent-access/`).
-3. Enter a descriptive **Name** (for example `Claude Code`), choose an expiry between 1 and 365 days (default: 90 days), and tick only the scopes the task needs. Only scopes you can grant are shown:
+3. Enter a descriptive **Name** (for example `Claude Code`), choose an expiry between 1 and 365 days (default: 10 days), and tick only the scopes the task needs. Only scopes you can grant are shown:
    - `read:<app>` — view records in that app.
    - `write:<app>` — create and edit records in that app. **Write never implies delete.**
    - `delete:<app>` — delete records in that app.

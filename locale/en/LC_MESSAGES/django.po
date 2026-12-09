@@ -4461,8 +4461,9 @@ msgstr "A descriptive name, for example Claude Code or Cursor."
 msgid "Giltighetstid (dagar)"
 msgstr "Expiration (days)"
 
-msgid "Standard är 90 dagar, högst 365 dagar."
-msgstr "Default is 90 days, maximum 365 days."
+#, python-brace-format
+msgid "Standard är {default_days} dagar, högst {max_days} dagar."
+msgstr "Default is {default_days} days, maximum {max_days} days."
 
 msgid "Behörighetsområden"
 msgstr "Scopes"

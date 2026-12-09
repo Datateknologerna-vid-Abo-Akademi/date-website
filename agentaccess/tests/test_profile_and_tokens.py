@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.conf import settings
@@ -66,6 +67,18 @@ class PersonalTokenProfileUITests(TestCase):
         self.assertContains(page, 'Ditt konto har inga behörighetsområden')
         self.assertNotContains(page, 'name="scopes"')
         self.assertNotContains(page, 'name="ttl_days"')
+
+    def test_personal_token_defaults_to_ten_days(self):
+        self.client.force_login(self.staff)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = 'en'
+        page = self.client.get(reverse('agentaccess:tokens'))
+        self.assertContains(page, 'Default is 10 days, maximum 365 days.')
+        self.assertIn('value="10"', str(page.context['form']['ttl_days']))
+
+        token, _ = PersonalToken.mint(member=self.staff, name='Default expiry', scopes=['read:staticpages'])
+        self.assertAlmostEqual(
+            (token.expires_at - token.created_at).total_seconds(), timedelta(days=10).total_seconds(), delta=1
+        )
 
     def test_mint_show_once_revoke_and_audit(self):
         self.client.force_login(self.staff)

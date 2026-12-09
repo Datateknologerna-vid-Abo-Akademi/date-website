@@ -1,4 +1,5 @@
 from django import forms
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from .models import DEFAULT_TOKEN_TTL_DAYS, MAX_TOKEN_TTL_DAYS
@@ -15,7 +16,11 @@ class PersonalTokenCreateForm(forms.Form):
         min_value=1,
         max_value=MAX_TOKEN_TTL_DAYS,
         initial=DEFAULT_TOKEN_TTL_DAYS,
-        help_text=_('Standard är 90 dagar, högst 365 dagar.'),
+        help_text=format_lazy(
+            _('Standard är {default_days} dagar, högst {max_days} dagar.'),
+            default_days=DEFAULT_TOKEN_TTL_DAYS,
+            max_days=MAX_TOKEN_TTL_DAYS,
+        ),
     )
     scopes = forms.MultipleChoiceField(
         label=_('Behörighetsområden'),

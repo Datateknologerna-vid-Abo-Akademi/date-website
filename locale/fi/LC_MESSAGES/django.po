@@ -4485,8 +4485,9 @@ msgstr "Kuvaava nimi, esimerkiksi Claude Code tai Cursor."
 msgid "Giltighetstid (dagar)"
 msgstr "Voimassaoloaika (päivää)"
 
-msgid "Standard är 90 dagar, högst 365 dagar."
-msgstr "Oletus on 90 päivää, enintään 365 päivää."
+#, python-brace-format
+msgid "Standard är {default_days} dagar, högst {max_days} dagar."
+msgstr "Oletus on {default_days} päivää, enintään {max_days} päivää."
 
 msgid "Behörighetsområden"
 msgstr "Käyttöoikeusalueet"
