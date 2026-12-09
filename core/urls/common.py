@@ -79,6 +79,8 @@ def build_urlpatterns(*routes):
 
     urlpatterns += [
         path("members/webauthn/", include("members.webauthn_urls", namespace="otp_webauthn")),
+        path("members/agent-access/", include("agentaccess.urls", namespace="agentaccess")),
+        path("", include("agentaccess.oauth_urls", namespace="oauth2_provider")),
         path("set_lang/", date_views.set_language, name="set_lang"),
         path("jsi18n/", JavaScriptCatalog.as_view(), name="javascript-catalog"),
         path("_uploads/sign/", uploads_views.sign_upload, name="direct-upload-sign"),

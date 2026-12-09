@@ -22,6 +22,17 @@ TURNSTILE_SECRET_KEY = ""
 # .env. Tests that need the capability off use @override_settings.
 BOOKING_ENABLED = True
 EXPENSES_ENABLED = True
+MCP_ENABLED = True
+MCP_RESOURCE_URL = "https://testserver/mcp"
+MCP_RATE_LIMIT_PER_MINUTE = 60
+MCP_MAX_REQUEST_BODY_BYTES = 256 * 1024
+OAUTH2_PROVIDER = {
+    **OAUTH2_PROVIDER,
+    "OAUTH2_PROTECTED_RESOURCE_IDENTIFIER": MCP_RESOURCE_URL,
+    "OAUTH2_PROTECTED_RESOURCE_AUTHORIZATION_SERVERS": ["https://testserver"],
+    "OIDC_ISS_ENDPOINT": "https://testserver",
+    "ALWAYS_RELOAD_OAUTHLIB_CORE": True,
+}
 
 # Use in-memory sqlite database for tests
 DATABASES = {

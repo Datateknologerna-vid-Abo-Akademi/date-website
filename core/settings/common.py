@@ -160,6 +160,7 @@ def get_installed_apps(proj_apps):
         'members.apps.MemberConfig',
         'functionaries',
         *proj_apps,
+        'agentaccess.apps.AgentAccessConfig',
         'modeltranslation',
         *(['unfold', 'unfold.contrib.filters', 'unfold.contrib.forms', 'unfold.contrib.inlines'] if USE_UNFOLD else []),
         'date.apps.DateAdminConfig',
@@ -173,6 +174,7 @@ def get_installed_apps(proj_apps):
         'django_otp.plugins.otp_totp',
         'django_otp_webauthn',
         'two_factor',
+        'oauth2_provider',
         'admin_ordering',
         'django_ckeditor_5',
         'channels',
@@ -624,6 +626,63 @@ ALUMNI_SETTINGS = os.environ.get("ALUMNI_SETTINGS", '')
 GITHUB_CLIENT_ID = env('GITHUB_CLIENT_ID', str, '')
 GITHUB_CLIENT_SECRET = env('GITHUB_CLIENT_SECRET', str, '')
 GITHUB_MFA_POLICY = env('GITHUB_MFA_POLICY', str, 'enrolled').lower()
+
+# Model Context Protocol (MCP) & Agent Access (OAuth 2.1 + Personal Access Tokens)
+# Ships dark by default; enable per association site together with an explicit
+# MCP_RESOURCE_URL (https://<host>/mcp, no trailing slash).
+MCP_ENABLED = env('MCP_ENABLED', bool, False)
+MCP_RESOURCE_URL = env('MCP_RESOURCE_URL', str, '').rstrip('/')
+MCP_RATE_LIMIT_PER_MINUTE = env('MCP_RATE_LIMIT_PER_MINUTE', int, 60)
+MCP_MAX_REQUEST_BODY_BYTES = env('MCP_MAX_REQUEST_BODY_BYTES', int, 256 * 1024)
+
+_mcp_issuer_url = ''
+if MCP_RESOURCE_URL:
+    from urllib.parse import urlsplit as _urlsplit
+
+    _mcp_parsed = _urlsplit(MCP_RESOURCE_URL)
+    if _mcp_parsed.scheme and _mcp_parsed.netloc:
+        _mcp_issuer_url = f'{_mcp_parsed.scheme}://{_mcp_parsed.netloc}'
+
+OAUTH2_PROVIDER_ACCESS_TOKEN_MODEL = 'oauth2_provider.AccessToken'  # noqa: S105
+OAUTH2_PROVIDER = {
+    'SCOPES_BACKEND_CLASS': 'agentaccess.scopes.AgentAccessScopes',
+    'OAUTH2_VALIDATOR_CLASS': 'agentaccess.oauth.AgentOAuth2Validator',
+    'APPLICATION_ADMIN_CLASS': 'agentaccess.oauth_admin.OAuthApplicationAdmin',
+    'ACCESS_TOKEN_ADMIN_CLASS': 'agentaccess.oauth_admin.OAuthAccessTokenAdmin',
+    'GRANT_ADMIN_CLASS': 'agentaccess.oauth_admin.OAuthGrantAdmin',
+    'ID_TOKEN_ADMIN_CLASS': 'agentaccess.oauth_admin.OAuthIDTokenAdmin',
+    'REFRESH_TOKEN_ADMIN_CLASS': 'agentaccess.oauth_admin.OAuthRefreshTokenAdmin',
+    'PKCE_REQUIRED': True,
+    'COMPLIANT_BCP_RFC9700_IMPLICIT_GRANT': True,
+    'COMPLIANT_BCP_RFC9700_PASSWORD_GRANT': True,
+    'COMPLIANT_BCP_RFC9700_PKCE_METHOD': True,
+    'COMPLIANT_BCP_RFC9700_ACCESS_TOKEN_TRANSPORT': True,
+    'COMPLIANT_BCP_RFC9700_AUTHZ_RESPONSE_ISS': True,
+    'COMPLIANT_BCP_RFC9700_TOKEN_STORAGE': True,
+    'COMPLIANT_BCP_RFC9700_REFRESH_TOKEN': True,
+    'COMPLIANT_BCP_RFC9700_REDIRECT_URI_SCHEME': True,
+    'COMPLIANT_BCP_RFC9700_REDIRECT_URI_MATCHING': True,
+    'COMPLIANT_BCP_RFC9700_PKCE_REQUIRED': True,
+    'REFRESH_TOKEN_REUSE_PROTECTION': True,
+    'ROTATE_REFRESH_TOKEN': True,
+    'REFRESH_TOKEN_GRACE_PERIOD_SECONDS': 0,
+    'ALLOWED_REDIRECT_URI_SCHEMES': ['https'],
+    'ALLOW_LOCALHOST_LOOPBACK': True,
+    'ALLOW_URI_WILDCARDS': False,
+    'REQUEST_APPROVAL_PROMPT': 'force',
+    'ACCESS_TOKEN_EXPIRE_SECONDS': 3600,
+    'REFRESH_TOKEN_EXPIRE_SECONDS': 86400 * 30,
+    'CIMD_ENABLED': True,
+    'DCR_ENABLED': True,
+    'DCR_REGISTRATION_PERMISSION_CLASSES': ('agentaccess.oauth.MCPEnabledDCRPermission',),
+    'OAUTH2_RESPONSE_TYPES_SUPPORTED': ['code'],
+    'OAUTH2_GRANT_TYPES_SUPPORTED': ['authorization_code', 'refresh_token'],
+    'OAUTH2_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED': ['none', 'client_secret_post', 'client_secret_basic'],
+    'OAUTH2_PROTECTED_RESOURCE_IDENTIFIER': MCP_RESOURCE_URL,
+    'OAUTH2_PROTECTED_RESOURCE_AUTHORIZATION_SERVERS': [_mcp_issuer_url] if _mcp_issuer_url else [],
+    'OAUTH2_PROTECTED_RESOURCE_BEARER_METHODS_SUPPORTED': ['header'],
+    'OIDC_ISS_ENDPOINT': _mcp_issuer_url,
+}
 
 # Passkeys (django-otp-webauthn). The RP ID is pinned rather than derived from
 # the request host: changing it later invalidates every registered passkey.

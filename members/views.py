@@ -35,6 +35,7 @@ class UserinfoView(View):
         context = {
             "user": user,
             "form": form,
+            "mcp_enabled": getattr(settings, "MCP_ENABLED", False),
             **two_factor_context(user),
         }
         return render(request, 'members/userinfo.html', context)
@@ -50,6 +51,7 @@ class UserinfoView(View):
         context = {
             "user": user,
             "form": form,
+            "mcp_enabled": getattr(settings, "MCP_ENABLED", False),
             **two_factor_context(user),
         }
         return render(request, 'members/userinfo.html', context)
