@@ -136,10 +136,10 @@ def _audit_failed_tool_sync(
     ip_address: str | None,
     outcome: str,
 ) -> None:
-    from .admin_bridge import resolve_tool_spec_by_name
+    from .admin_bridge import resolve_tool_meta_by_name
 
     # Failure records are written outside the rolled-back tool transaction.
-    spec = resolve_tool_spec_by_name(tool_name)
+    spec = resolve_tool_meta_by_name(tool_name)
     record_audit_event(
         action=spec.audit_action if spec is not None else AgentAuditLog.ACTION_ACTION,
         outcome=outcome,
@@ -462,7 +462,9 @@ class MCPASGIApplication:
         return resolved
 
     async def _enforce_rate_limit(self, resolved: ResolvedToken, client_ip: str | None, send: Send) -> bool:
-        allowed, retry_after = await _run_db(check_token_rate_limit, resolved.rate_limit_key)
+        allowed, retry_after = await sync_to_async(check_token_rate_limit, thread_sensitive=False)(
+            resolved.rate_limit_key
+        )
         if not allowed:
             await _run_db(
                 record_audit_event,
@@ -513,9 +515,9 @@ class MCPASGIApplication:
         if rpc_method != 'tools/call' or not tool_name:
             return True
 
-        from .admin_bridge import resolve_tool_spec_by_name
+        from .admin_bridge import resolve_tool_meta_by_name
 
-        spec = await _run_db(resolve_tool_spec_by_name, tool_name)
+        spec = resolve_tool_meta_by_name(tool_name)
         if spec is None or spec.required_scope in resolved.scopes:
             return True
 

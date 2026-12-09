@@ -20,6 +20,7 @@ from .bridge.common import (
     MAX_PAGE_SIZE,
     MessageSink,
     ToolExecutionError,
+    ToolMeta,
     ToolSpec,
     build_synthetic_request,
     member_has_tool_permission,
@@ -35,6 +36,7 @@ from .bridge.reads import handle_get, handle_list
 from .bridge.schemas import (
     build_all_tool_specs,
     list_visible_tools_for_token,
+    resolve_tool_meta_by_name,
     resolve_tool_spec_by_name,
 )
 from .bridge.writes import (
@@ -53,12 +55,14 @@ __all__ = [
     'MessageSink',
     'SUPPORTED_ON_DELETE',
     'ToolExecutionError',
+    'ToolMeta',
     'ToolSpec',
     'build_all_tool_specs',
     'build_synthetic_request',
     'check_delete_signals',
     'execute_tool_sync',
     'list_visible_tools_for_token',
+    'resolve_tool_meta_by_name',
     'resolve_tool_spec_by_name',
 ]
 
@@ -74,7 +78,7 @@ def execute_tool_sync(
     Returns ``(result_payload, app_label, model_name, object_pk_or_handle, audit_action)``.
     Raises ``ToolExecutionError`` on permission, scope, validation, or not-found errors.
     """
-    spec = resolve_tool_spec_by_name(tool_name)
+    spec = resolve_tool_meta_by_name(tool_name)
     if spec is None or spec.model is None or spec.model not in admin.site._registry:
         raise ToolExecutionError('not_found', 'Unknown tool.')
 

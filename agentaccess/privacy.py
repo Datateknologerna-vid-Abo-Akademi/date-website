@@ -65,12 +65,17 @@ def _is_file_field(field: models.Field) -> bool:
 def _serialize_member(member: Any, handle_ctx: HandleContext) -> dict[str, Any]:
     handle = handle_ctx.derive_for_member(member)
     membership_type = getattr(member, 'membership_type', None)
+    has_active_sub = (
+        bool(member._mcp_has_active_sub)
+        if hasattr(member, '_mcp_has_active_sub')
+        else member.active_payment is not None
+    )
     return {
         'handle': handle,
         'membership_type': membership_type.name if membership_type is not None else None,
         'is_active': bool(member.is_active),
-        'has_active_subscription': member.active_payment is not None,
-        'groups': sorted(member.groups.values_list('name', flat=True)),
+        'has_active_subscription': has_active_sub,
+        'groups': sorted(group.name for group in member.groups.all()),
         'year_of_admission': member.year_of_admission,
         'archive_access_eligible': bool(member.archive_access_eligible),
     }

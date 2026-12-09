@@ -2,23 +2,32 @@ from __future__ import annotations
 
 import json
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.admin.models import LogEntry
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from ads.models import AdUrl
-from agentaccess.admin_bridge import ToolExecutionError, build_all_tool_specs, execute_tool_sync
-from agentaccess.auth import ResolvedToken
-from agentaccess.models import PersonalToken
+from agentaccess.admin_bridge import (
+    ToolExecutionError,
+    build_all_tool_specs,
+    execute_tool_sync,
+    resolve_tool_meta_by_name,
+)
+from agentaccess.auth import ResolvedToken, verify_bearer_token_sync
+from agentaccess.models import PersonalToken, TokenHandleMapping
 from agentaccess.privacy import HandleContext, sanitize_arguments_for_audit, serialize_instance
 from attendance.models import AttendanceChange, AttendanceEvent, AttendancePoll
 from booking.models import Booking, Room
 from ctf.models import Ctf, Flag
 from events.models import Event
-from members.models import Member, MembershipType
+from expenses.models import ExpenseClaim
+from members.models import Member, MembershipType, Subscription, SubscriptionPayment
 from news.models import Category, Post
 from polls.models import Question, Vote
 from publications.models import PublicationCollection
@@ -295,3 +304,73 @@ class BridgePolicyTests(TestCase):
             )
         self.assertTrue(payload['deleted'])
         self.assertFalse(PublicationCollection.objects.filter(pk=collection.pk).exists())
+
+    def test_resolve_tool_meta_matches_full_catalog_without_drift(self):
+        all_specs = build_all_tool_specs()
+        for name, spec in all_specs.items():
+            meta = resolve_tool_meta_by_name(name)
+            self.assertIsNotNone(meta, name)
+            assert meta is not None
+            self.assertEqual(meta.name, spec.name)
+            self.assertEqual(meta.app_label, spec.app_label)
+            self.assertEqual(meta.model_name, spec.model_name)
+            self.assertEqual(meta.scope_action, spec.scope_action)
+            self.assertEqual(meta.audit_action, spec.audit_action)
+            self.assertEqual(meta.handler_kind, spec.handler_kind)
+            self.assertIs(meta.model, spec.model)
+        for absent in ('ctf_flag_create', 'events_event_update', 'members_member_delete', 'harassment_report_list'):
+            self.assertIsNone(resolve_tool_meta_by_name(absent), absent)
+
+    def test_personal_data_list_queries_stay_constant_and_batch_handle_mappings(self):
+        kind = self.actor.membership_type
+        sub = Subscription.objects.create(
+            name='Yearly', does_expire=True, renewal_scale='year', renewal_period=1, price=Decimal('10.00')
+        )
+        created_members = [
+            Member.objects.create(username=f'bulk-member-{i}', membership_type=kind, is_active=True) for i in range(25)
+        ]
+        SubscriptionPayment.objects.create(
+            member=created_members[0],
+            subscription=sub,
+            date_paid=timezone.now(),
+            date_expires=timezone.now() + timedelta(days=30),
+            amount_paid=Decimal('10.00'),
+        )
+        for member in created_members:
+            ExpenseClaim.objects.create(
+                recipient_name='Synthetic',
+                description='Synthetic',
+                amount=Decimal('5.00'),
+                payment_method=ExpenseClaim.PAYMENT_CASH,
+                submitted_by=member,
+            )
+
+        with CaptureQueriesContext(connection) as member_cold_queries:
+            member_result, *_ = self.call('members_member_list', {'limit': 50}, 'read:members')
+        self.assertLessEqual(len(member_cold_queries), 6)
+        self.assertGreaterEqual(member_result['count'], 25)
+        self.assertTrue(any(item['has_active_subscription'] for item in member_result['items']))
+        self.assertGreaterEqual(TokenHandleMapping.objects.filter(personal_token=self.token).count(), 25)
+
+        with CaptureQueriesContext(connection) as member_warm_queries:
+            self.call('members_member_list', {'limit': 50}, 'read:members')
+        self.assertLessEqual(len(member_warm_queries), 6)
+
+        with CaptureQueriesContext(connection) as expense_queries:
+            expense_result, *_ = self.call('expenses_expenseclaim_list', {'limit': 50}, 'read:expenses')
+        self.assertLessEqual(len(expense_queries), 6)
+        self.assertEqual(expense_result['count'], 25)
+
+    def test_warm_pat_auth_throttles_last_used_at_writes(self):
+        tok, raw = PersonalToken.mint(member=self.actor, name='Warm PAT', scopes=['read:ads'])
+        self.assertIsNone(tok.last_used_at)
+        self.assertIsNotNone(verify_bearer_token_sync(raw))
+        tok.refresh_from_db()
+        first_seen = tok.last_used_at
+        self.assertIsNotNone(first_seen)
+
+        with CaptureQueriesContext(connection) as warm_queries:
+            self.assertIsNotNone(verify_bearer_token_sync(raw))
+        self.assertEqual(len(warm_queries), 1)
+        tok.refresh_from_db()
+        self.assertEqual(tok.last_used_at, first_seen)

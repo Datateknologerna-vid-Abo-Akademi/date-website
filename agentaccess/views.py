@@ -211,9 +211,11 @@ class HandleMappingListView(StaffAgentAccessMixin, View):
         if query:
             qs = qs.filter(handle__icontains=query)
 
-        user_tokens = PersonalToken.objects.filter(member=request.user).order_by('-created_at')
+        user_tokens = (
+            PersonalToken.objects.filter(member=request.user).only('id', 'name', 'prefix').order_by('-created_at')
+        )
         if request.user.is_superuser:
-            user_tokens = PersonalToken.objects.select_related('member').order_by('-created_at')[:100]
+            user_tokens = PersonalToken.objects.only('id', 'name', 'prefix').order_by('-created_at')[:100]
 
         token_choices = [(f'pt:{tok.pk}', f'{tok.name} ({tok.prefix}…)') for tok in user_tokens]
 

@@ -6,7 +6,7 @@ from typing import Any
 from django.conf import settings
 
 from .models import AgentAuditLog, PersonalToken
-from .privacy import sanitize_arguments_for_audit
+from .privacy_policy import sanitize_arguments_for_audit
 
 
 def _normalize_ip(value: str | None) -> str | None:

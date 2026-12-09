@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import time
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -12,10 +13,11 @@ from django.core.cache import cache
 from django.utils import timezone
 from oauth2_provider.models import get_access_token_model
 
-from .models import PersonalToken
-from .privacy import HandleContext, get_oauth_token_handle_key
+from .handles import HandleContext, get_oauth_token_handle_key
+from .models import TOKEN_PREFIX_TAG, PersonalToken
 
 MemberModel = get_user_model()
+LAST_USED_AT_UPDATE_INTERVAL = timedelta(seconds=60)
 
 
 @dataclass
@@ -74,15 +76,14 @@ def token_matches_mcp_resource(resources: object) -> bool:
     )
 
 
+def _is_active_staff_member(member: Any | None) -> bool:
+    return bool(member is not None and member.is_active and member.is_staff)
+
+
 def load_active_staff_member(member_id: int) -> Any | None:
     """Re-fetch member from DB so active/staff/group changes apply on the next call."""
     member = MemberModel.objects.filter(pk=member_id).first()
-    if member is None:
-        return None
-    if not member.is_active:
-        return None
-    # Clear cached_property if ever reused, and evaluate freshly against DB groups.
-    if not member.is_staff:
+    if not _is_active_staff_member(member):
         return None
     return member
 
@@ -90,7 +91,7 @@ def load_active_staff_member(member_id: int) -> Any | None:
 def verify_bearer_token_sync(raw_token: str) -> ResolvedToken | None:
     """Verify either a PersonalToken or an OAuth 2.1 AccessToken.
 
-    Always reloads the owning Member from the database and enforces:
+    Always loads a fresh owning Member from the database and enforces:
     - token exists, is not revoked, and is not expired
     - OAuth tokens are strictly audience-bound to MCP_RESOURCE_URL
     - owning Member is active and currently staff (STAFF_GROUPS or superuser)
@@ -103,12 +104,16 @@ def verify_bearer_token_sync(raw_token: str) -> ResolvedToken | None:
         return None
 
     # 1. Personal access token path (mcp_<prefix>.<secret>)
-    personal = PersonalToken.verify_raw_token(raw_token)
-    if personal is not None:
-        member = load_active_staff_member(personal.member_id)
-        if member is None:
+    if raw_token.startswith(TOKEN_PREFIX_TAG):
+        personal = PersonalToken.verify_raw_token(raw_token)
+        if personal is None:
             return None
-        PersonalToken.objects.filter(pk=personal.pk).update(last_used_at=timezone.now())
+        member = personal.member
+        if not _is_active_staff_member(member):
+            return None
+        now = timezone.now()
+        if personal.last_used_at is None or now - personal.last_used_at >= LAST_USED_AT_UPDATE_INTERVAL:
+            PersonalToken.objects.filter(pk=personal.pk).update(last_used_at=now)
         handle_ctx = HandleContext(
             handle_key=personal.handle_key,
             owner_member=member,
@@ -128,8 +133,12 @@ def verify_bearer_token_sync(raw_token: str) -> ResolvedToken | None:
 
     # 2. OAuth 2.1 access token path (django-oauth-toolkit, lookup by SHA-256 checksum)
     AccessToken = get_access_token_model()
-    checksum = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
-    oauth_token = AccessToken.objects.select_related('application', 'user').filter(token_checksum=checksum).first()
+    checksum = hashlib.sha256(raw_token.encode()).hexdigest()
+    oauth_token = (
+        AccessToken.objects.select_related('application', 'user', 'handle_key_record')
+        .filter(token_checksum=checksum)
+        .first()
+    )
     if oauth_token is None:
         return None
     if oauth_token.is_expired():
@@ -139,8 +148,8 @@ def verify_bearer_token_sync(raw_token: str) -> ResolvedToken | None:
     if not token_matches_mcp_resource(oauth_token.resource):
         return None
 
-    member = load_active_staff_member(oauth_token.user_id)
-    if member is None:
+    member = oauth_token.user
+    if not _is_active_staff_member(member):
         return None
 
     client_name = ''

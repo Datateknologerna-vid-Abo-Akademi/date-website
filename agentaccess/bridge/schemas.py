@@ -20,6 +20,7 @@ from .common import (
     GENERIC_WRITE_FIELDS,
     MAX_PAGE_SIZE,
     MemberModel,
+    ToolMeta,
     ToolSpec,
     build_synthetic_request,
     get_admin_form,
@@ -273,49 +274,54 @@ def _add_curated_staticpage_tools(
     model: type[models.Model],
     model_admin: admin.ModelAdmin,
     schema_request: HttpRequest,
+    *,
+    include_create: bool = True,
+    include_update: bool = True,
 ) -> None:
-    specs['staticpages_staticpage_create'] = ToolSpec(
-        name='staticpages_staticpage_create',
-        app_label='staticpages',
-        model_name='staticpage',
-        scope_action='write',
-        audit_action=AgentAuditLog.ACTION_CREATE,
-        model=model,
-        handler_kind='staticpage_create',
-        tool=types.Tool(
+    if include_create:
+        specs['staticpages_staticpage_create'] = ToolSpec(
             name='staticpages_staticpage_create',
-            description='Create a static page by slug with enabled language fields and members_only.',
-            input_schema=_staticpage_write_input_schema(model, model_admin, schema_request, is_update=False),
-            output_schema=_staticpage_output_schema(),
-            annotations=types.ToolAnnotations(
-                read_only_hint=False,
-                destructive_hint=False,
-                idempotent_hint=False,
-                open_world_hint=False,
+            app_label='staticpages',
+            model_name='staticpage',
+            scope_action='write',
+            audit_action=AgentAuditLog.ACTION_CREATE,
+            model=model,
+            handler_kind='staticpage_create',
+            tool=types.Tool(
+                name='staticpages_staticpage_create',
+                description='Create a static page by slug with enabled language fields and members_only.',
+                input_schema=_staticpage_write_input_schema(model, model_admin, schema_request, is_update=False),
+                output_schema=_staticpage_output_schema(),
+                annotations=types.ToolAnnotations(
+                    read_only_hint=False,
+                    destructive_hint=False,
+                    idempotent_hint=False,
+                    open_world_hint=False,
+                ),
             ),
-        ),
-    )
-    specs['staticpages_staticpage_update'] = ToolSpec(
-        name='staticpages_staticpage_update',
-        app_label='staticpages',
-        model_name='staticpage',
-        scope_action='write',
-        audit_action=AgentAuditLog.ACTION_UPDATE,
-        model=model,
-        handler_kind='staticpage_update',
-        tool=types.Tool(
+        )
+    if include_update:
+        specs['staticpages_staticpage_update'] = ToolSpec(
             name='staticpages_staticpage_update',
-            description='Update an existing static page by slug with enabled language fields and members_only.',
-            input_schema=_staticpage_write_input_schema(model, model_admin, schema_request, is_update=True),
-            output_schema=_staticpage_output_schema(),
-            annotations=types.ToolAnnotations(
-                read_only_hint=False,
-                destructive_hint=False,
-                idempotent_hint=True,
-                open_world_hint=False,
+            app_label='staticpages',
+            model_name='staticpage',
+            scope_action='write',
+            audit_action=AgentAuditLog.ACTION_UPDATE,
+            model=model,
+            handler_kind='staticpage_update',
+            tool=types.Tool(
+                name='staticpages_staticpage_update',
+                description='Update an existing static page by slug with enabled language fields and members_only.',
+                input_schema=_staticpage_write_input_schema(model, model_admin, schema_request, is_update=True),
+                output_schema=_staticpage_output_schema(),
+                annotations=types.ToolAnnotations(
+                    read_only_hint=False,
+                    destructive_hint=False,
+                    idempotent_hint=True,
+                    open_world_hint=False,
+                ),
             ),
-        ),
-    )
+        )
 
 
 def _add_curated_member_tools(specs: dict[str, ToolSpec], model: type[models.Model]) -> None:
@@ -371,11 +377,13 @@ def _add_generic_write_and_delete_tools(
     schema_request: HttpRequest,
     *,
     has_caller_request: bool,
+    include_write: bool = True,
+    include_delete: bool = True,
 ) -> None:
     app_label = model._meta.app_label
     model_name = model._meta.model_name or ''
     verbose_single = str(model._meta.verbose_name)
-    write_policy = GENERIC_WRITE_FIELDS.get((app_label, model_name))
+    write_policy = GENERIC_WRITE_FIELDS.get((app_label, model_name)) if include_write else None
 
     # Loading a flag requires supplying its secret, which tools cannot accept.
     if (
@@ -448,38 +456,168 @@ def _add_generic_write_and_delete_tools(
             ),
         )
 
-    delete_name = f'{app_label}_{model_name}_delete'
-    specs[delete_name] = ToolSpec(
-        name=delete_name,
+    if include_delete and (not has_caller_request or model_admin.has_delete_permission(schema_request)):
+        delete_name = f'{app_label}_{model_name}_delete'
+        specs[delete_name] = ToolSpec(
+            name=delete_name,
+            app_label=app_label,
+            model_name=model_name,
+            scope_action='delete',
+            audit_action=AgentAuditLog.ACTION_DELETE,
+            model=model,
+            handler_kind='delete',
+            tool=types.Tool(
+                name=delete_name,
+                description=f'Delete a {verbose_single} ({app_label}.{model_name}) after cascade permission checks.',
+                input_schema={
+                    'type': 'object',
+                    'properties': {
+                        'id': {
+                            'type': ['integer', 'string'],
+                            'description': 'Primary key of the object to delete.',
+                        },
+                    },
+                    'required': ['id'],
+                    'additionalProperties': False,
+                },
+                output_schema=_delete_output_schema(),
+                annotations=types.ToolAnnotations(
+                    read_only_hint=False,
+                    destructive_hint=True,
+                    idempotent_hint=False,
+                    open_world_hint=False,
+                ),
+            ),
+        )
+
+
+def _find_registered_model_by_prefix(prefix: str) -> tuple[type[models.Model], admin.ModelAdmin] | None:
+    for model, model_admin in admin.site._registry.items():
+        if f'{model._meta.app_label}_{model._meta.model_name}' == prefix and is_model_exposed(model):
+            return model, model_admin
+    return None
+
+
+def resolve_tool_meta_by_name(tool_name: str) -> ToolMeta | None:
+    """Resolve a tool name to lightweight routing metadata without building forms or schemas."""
+    if tool_name in ('member_activate', 'member_deactivate'):
+        match = _find_registered_model_by_prefix('members_member')
+        if match is None:
+            return None
+        model, _model_admin = match
+        return ToolMeta(
+            name=tool_name,
+            app_label='members',
+            model_name='member',
+            scope_action='write',
+            audit_action=AgentAuditLog.ACTION_ACTION,
+            model=model,
+            handler_kind=tool_name,
+        )
+
+    if '_' not in tool_name:
+        return None
+    prefix, action = tool_name.rsplit('_', 1)
+    if action not in ('list', 'get', 'create', 'update', 'delete'):
+        return None
+
+    match = _find_registered_model_by_prefix(prefix)
+    if match is None:
+        return None
+    model, model_admin = match
+    app_label = model._meta.app_label
+    model_name = model._meta.model_name or ''
+
+    if action in ('list', 'get'):
+        return ToolMeta(
+            name=tool_name,
+            app_label=app_label,
+            model_name=model_name,
+            scope_action='read',
+            audit_action=AgentAuditLog.ACTION_READ,
+            model=model,
+            handler_kind=action,
+        )
+
+    if is_curated_staticpage(model) and action in ('create', 'update'):
+        return ToolMeta(
+            name=tool_name,
+            app_label=app_label,
+            model_name=model_name,
+            scope_action='write',
+            audit_action=AgentAuditLog.ACTION_CREATE if action == 'create' else AgentAuditLog.ACTION_UPDATE,
+            model=model,
+            handler_kind=f'staticpage_{action}',
+        )
+
+    if is_personal_data_model(model) or model_has_inlines(model_admin):
+        return None
+
+    if action == 'delete':
+        return ToolMeta(
+            name=tool_name,
+            app_label=app_label,
+            model_name=model_name,
+            scope_action='delete',
+            audit_action=AgentAuditLog.ACTION_DELETE,
+            model=model,
+            handler_kind='delete',
+        )
+
+    write_policy = GENERIC_WRITE_FIELDS.get((app_label, model_name))
+    if not write_policy:
+        return None
+    if action == 'create' and (app_label, model_name) == ('ctf', 'flag'):
+        return None
+    return ToolMeta(
+        name=tool_name,
         app_label=app_label,
         model_name=model_name,
-        scope_action='delete',
-        audit_action=AgentAuditLog.ACTION_DELETE,
+        scope_action='write',
+        audit_action=AgentAuditLog.ACTION_CREATE if action == 'create' else AgentAuditLog.ACTION_UPDATE,
         model=model,
-        handler_kind='delete',
-        tool=types.Tool(
-            name=delete_name,
-            description=f'Delete a {verbose_single} ({app_label}.{model_name}) after cascade permission checks.',
-            input_schema={
-                'type': 'object',
-                'properties': {
-                    'id': {
-                        'type': ['integer', 'string'],
-                        'description': 'Primary key of the object to delete.',
-                    },
-                },
-                'required': ['id'],
-                'additionalProperties': False,
-            },
-            output_schema=_delete_output_schema(),
-            annotations=types.ToolAnnotations(
-                read_only_hint=False,
-                destructive_hint=True,
-                idempotent_hint=False,
-                open_world_hint=False,
-            ),
-        ),
+        handler_kind=action,
     )
+
+
+def _build_model_tool_specs(
+    specs: dict[str, ToolSpec],
+    model: type[models.Model],
+    model_admin: admin.ModelAdmin,
+    schema_request: HttpRequest,
+    *,
+    has_caller_request: bool,
+    include_read: bool = True,
+    include_write: bool = True,
+    include_delete: bool = True,
+) -> None:
+    if include_read:
+        _add_read_tools(specs, model)
+
+    if include_write and is_curated_staticpage(model):
+        _add_curated_staticpage_tools(
+            specs,
+            model,
+            model_admin,
+            schema_request,
+            include_create=(not has_caller_request or model_admin.has_add_permission(schema_request)),
+            include_update=(not has_caller_request or model_admin.has_change_permission(schema_request)),
+        )
+
+    if include_write and model._meta.app_label == 'members' and model._meta.model_name == 'member':
+        if not has_caller_request or model_admin.has_change_permission(schema_request):
+            _add_curated_member_tools(specs, model)
+
+    if (include_write or include_delete) and not is_personal_data_model(model) and not model_has_inlines(model_admin):
+        _add_generic_write_and_delete_tools(
+            specs,
+            model,
+            model_admin,
+            schema_request,
+            has_caller_request=has_caller_request,
+            include_write=include_write,
+            include_delete=include_delete,
+        )
 
 
 def build_all_tool_specs(request: HttpRequest | None = None) -> dict[str, ToolSpec]:
@@ -495,46 +633,76 @@ def build_all_tool_specs(request: HttpRequest | None = None) -> dict[str, ToolSp
     ):
         if not is_model_exposed(model):
             continue
-
-        _add_read_tools(specs, model)
-
-        if is_curated_staticpage(model):
-            _add_curated_staticpage_tools(specs, model, model_admin, schema_request)
-
-        if model._meta.app_label == 'members' and model._meta.model_name == 'member':
-            _add_curated_member_tools(specs, model)
-
-        if not is_personal_data_model(model) and not model_has_inlines(model_admin):
-            _add_generic_write_and_delete_tools(
-                specs,
-                model,
-                model_admin,
-                schema_request,
-                has_caller_request=request is not None,
-            )
-
+        _build_model_tool_specs(
+            specs,
+            model,
+            model_admin,
+            schema_request,
+            has_caller_request=request is not None,
+        )
     return specs
 
 
 def resolve_tool_spec_by_name(tool_name: str) -> ToolSpec | None:
-    """Resolve a tool name to its ToolSpec (without permission checks)."""
-    return build_all_tool_specs().get(tool_name)
+    """Resolve a single tool name to its full ToolSpec without building unrelated models."""
+    meta = resolve_tool_meta_by_name(tool_name)
+    if meta is None or meta.model is None or meta.model not in admin.site._registry:
+        return None
+    model_admin = admin.site._registry[meta.model]
+    schema_request = build_synthetic_request(MemberModel(is_active=True, is_superuser=True), method='POST')
+    specs: dict[str, ToolSpec] = {}
+    _build_model_tool_specs(
+        specs,
+        meta.model,
+        model_admin,
+        schema_request,
+        has_caller_request=False,
+        include_read=(meta.scope_action == 'read'),
+        include_write=(meta.scope_action == 'write'),
+        include_delete=(meta.scope_action == 'delete'),
+    )
+    return specs.get(tool_name)
 
 
 def list_visible_tools_for_token(resolved: ResolvedToken) -> list[types.Tool]:
-    """Return tools the token's scopes AND the member's live Django permissions allow."""
-    request = build_synthetic_request(resolved.member, method='GET')
-    all_specs = build_all_tool_specs(request=build_synthetic_request(resolved.member, method='POST'))
-    visible: list[types.Tool] = []
-    for spec in all_specs.values():
-        if not is_app_exposed(spec.app_label):
+    """Return tools the token's scopes AND the member's live Django permissions allow.
+
+    Filters by app scope and live ModelAdmin permissions before constructing any
+    admin forms or JSON schemas so tokens only pay for models they can access.
+    """
+    get_request = build_synthetic_request(resolved.member, method='GET')
+    post_request = build_synthetic_request(resolved.member, method='POST')
+    specs: dict[str, ToolSpec] = {}
+    for model, model_admin in sorted(
+        admin.site._registry.items(),
+        key=lambda pair: (pair[0]._meta.app_label, pair[0]._meta.model_name),
+    ):
+        app_label = model._meta.app_label
+        if not is_app_exposed(app_label) or not is_model_exposed(model):
             continue
-        if spec.required_scope not in resolved.scopes:
+
+        has_read = f'read:{app_label}' in resolved.scopes
+        has_write = f'write:{app_label}' in resolved.scopes
+        has_delete = f'delete:{app_label}' in resolved.scopes
+        if not (has_read or has_write or has_delete):
             continue
-        if spec.model is None or spec.model not in admin.site._registry:
-            continue
-        model_admin = admin.site._registry[spec.model]
-        if not member_has_tool_permission(spec, model_admin, request):
-            continue
-        visible.append(spec.tool)
-    return visible
+
+        include_read = has_read and bool(model_admin.has_view_permission(get_request))
+        _build_model_tool_specs(
+            specs,
+            model,
+            model_admin,
+            post_request,
+            has_caller_request=True,
+            include_read=include_read,
+            include_write=has_write,
+            include_delete=has_delete,
+        )
+
+    return [
+        spec.tool
+        for spec in specs.values()
+        if spec.model is not None
+        and spec.model in admin.site._registry
+        and member_has_tool_permission(spec, admin.site._registry[spec.model], get_request)
+    ]

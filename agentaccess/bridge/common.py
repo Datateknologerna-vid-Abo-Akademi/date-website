@@ -109,6 +109,24 @@ def build_synthetic_request(member: Any, *, method: str = 'GET', data: dict[str,
 
 
 @dataclass(frozen=True)
+class ToolMeta:
+    """Lightweight tool routing metadata (no JSON schema or ModelForm instantiation)."""
+
+    name: str
+    app_label: str
+    model_name: str
+    scope_action: str  # 'read', 'write', 'delete'
+    audit_action: str
+    model: type[models.Model] | None = None
+    # list, get, create, update, delete, staticpage_create, staticpage_update, member_activate, member_deactivate
+    handler_kind: str = ''
+
+    @property
+    def required_scope(self) -> str:
+        return required_scope_for(self.scope_action, self.app_label)
+
+
+@dataclass(frozen=True)
 class ToolSpec:
     name: str
     app_label: str
@@ -171,7 +189,7 @@ def writable_fields_for_form(
     ]
 
 
-def member_has_tool_permission(spec: ToolSpec, model_admin: admin.ModelAdmin, request: HttpRequest) -> bool:
+def member_has_tool_permission(spec: ToolMeta | ToolSpec, model_admin: admin.ModelAdmin, request: HttpRequest) -> bool:
     if spec.handler_kind in ('list', 'get'):
         return bool(model_admin.has_view_permission(request))
     if spec.handler_kind in ('create', 'staticpage_create'):
