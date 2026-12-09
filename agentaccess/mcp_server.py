@@ -4,25 +4,13 @@ import contextlib
 import contextvars
 import json
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-import mcp_types as types
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import close_old_connections, transaction
-from mcp.server.context import ServerRequestContext
-from mcp.server.lowlevel.server import Server
-from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
-from mcp.server.transport_security import TransportSecuritySettings
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from .admin_bridge import (
-    ToolExecutionError,
-    execute_tool_sync,
-    list_visible_tools_for_token,
-    resolve_tool_spec_by_name,
-)
 from .audit import get_client_ip_from_headers, record_audit_event
 from .auth import (
     ResolvedToken,
@@ -32,6 +20,14 @@ from .auth import (
     verify_bearer_token_sync,
 )
 from .models import AgentAuditLog
+
+if TYPE_CHECKING:
+    import mcp_types as types
+    from mcp.server.context import ServerRequestContext
+    from mcp.server.lowlevel.server import Server
+    from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+    from mcp.server.transport_security import TransportSecuritySettings
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger('date')
 
@@ -56,6 +52,8 @@ async def _run_db(fn, *args, **kwargs):
 
 
 def _build_tool_error_result(code: str, message: str, details: dict[str, Any] | None = None) -> types.CallToolResult:
+    import mcp_types as types
+
     payload: dict[str, Any] = {'error': {'code': code, 'message': message}}
     if details:
         payload['error']['details'] = details
@@ -70,6 +68,10 @@ async def _on_list_tools(
     ctx: ServerRequestContext[Any],
     params: types.PaginatedRequestParams | None,
 ) -> types.ListToolsResult:
+    import mcp_types as types
+
+    from .admin_bridge import list_visible_tools_for_token
+
     resolved = _current_token_var.get()
     if resolved is None:
         return types.ListToolsResult(tools=[])
@@ -95,6 +97,10 @@ def _execute_audited_tool_sync(
     arguments: dict[str, Any],
     ip_address: str | None,
 ) -> types.CallToolResult:
+    import mcp_types as types
+
+    from .admin_bridge import execute_tool_sync
+
     # ModelAdmin writes and their success audit must commit or roll back together.
     with transaction.atomic():
         result_payload, app_label, model_name, obj_ref, audit_action = execute_tool_sync(
@@ -130,6 +136,8 @@ def _audit_failed_tool_sync(
     ip_address: str | None,
     outcome: str,
 ) -> None:
+    from .admin_bridge import resolve_tool_spec_by_name
+
     # Failure records are written outside the rolled-back tool transaction.
     spec = resolve_tool_spec_by_name(tool_name)
     record_audit_event(
@@ -151,6 +159,8 @@ async def _on_call_tool(
     ctx: ServerRequestContext[Any],
     params: types.CallToolRequestParams,
 ) -> types.CallToolResult:
+    from .admin_bridge import ToolExecutionError
+
     resolved = _current_token_var.get()
     if resolved is None:
         return _build_tool_error_result('permission_denied', 'Authentication required.')
@@ -175,6 +185,8 @@ async def _on_call_tool(
 
 def build_mcp_server() -> Server[Any]:
     """Create the MCP v2 low-level Server declaring the tools capability only."""
+    from mcp.server.lowlevel.server import Server
+
     association = getattr(settings, 'CONTENT_VARIABLES', {}).get('ASSOCIATION_NAME_SHORT', 'DaTe')
     return Server(
         name=f'{association.lower()}-mcp',
@@ -190,6 +202,8 @@ def build_mcp_server() -> Server[Any]:
 
 
 def build_transport_security_settings() -> TransportSecuritySettings:
+    from mcp.server.transport_security import TransportSecuritySettings
+
     allowed_hosts: list[str] = []
     allowed_origins: list[str] = []
 
@@ -296,14 +310,21 @@ class MCPASGIApplication:
     def __init__(self, fallback_app: ASGIApp, *, mount_path: str = '/mcp') -> None:
         self.fallback_app = fallback_app
         self.mount_path = mount_path.rstrip('/')
-        self._server = build_mcp_server()
+        self._server: Server[Any] | None = None
         self._manager: StreamableHTTPSessionManager | None = None
         self._lifespan_stack: contextlib.AsyncExitStack | None = None
 
+    def _get_server(self) -> Server[Any]:
+        if self._server is None:
+            self._server = build_mcp_server()
+        return self._server
+
     def _create_manager(self) -> StreamableHTTPSessionManager:
+        from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+
         max_body = int(getattr(settings, 'MCP_MAX_REQUEST_BODY_BYTES', 256 * 1024))
         return StreamableHTTPSessionManager(
-            app=self._server,
+            app=self._get_server(),
             event_store=None,
             json_response=True,
             stateless=True,
@@ -330,14 +351,15 @@ class MCPASGIApplication:
             message = await receive()
             msg_type = message['type']
             if msg_type == 'lifespan.startup':
-                try:
-                    self._lifespan_stack = contextlib.AsyncExitStack()
-                    self._manager = self._create_manager()
-                    await self._lifespan_stack.enter_async_context(self._manager.run())
-                except Exception as exc:
-                    logger.exception('Failed to start MCP session manager')
-                    await send({'type': 'lifespan.startup.failed', 'message': str(exc)})
-                    return
+                if getattr(settings, 'MCP_ENABLED', False):
+                    try:
+                        self._lifespan_stack = contextlib.AsyncExitStack()
+                        self._manager = self._create_manager()
+                        await self._lifespan_stack.enter_async_context(self._manager.run())
+                    except Exception as exc:
+                        logger.exception('Failed to start MCP session manager')
+                        await send({'type': 'lifespan.startup.failed', 'message': str(exc)})
+                        return
                 await send({'type': 'lifespan.startup.complete'})
             elif msg_type == 'lifespan.shutdown':
                 try:
@@ -490,6 +512,8 @@ class MCPASGIApplication:
     ) -> bool:
         if rpc_method != 'tools/call' or not tool_name:
             return True
+
+        from .admin_bridge import resolve_tool_spec_by_name
 
         spec = await _run_db(resolve_tool_spec_by_name, tool_name)
         if spec is None or spec.required_scope in resolved.scopes:

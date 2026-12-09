@@ -15,8 +15,6 @@ from django_cleanup.handlers import delete_all_post_delete
 from agentaccess.auth import ResolvedToken
 from agentaccess.privacy import is_model_exposed, is_personal_data_model
 from agentaccess.scopes import is_app_exposed, required_scope_for
-from date.views import bump_homepage_version
-from staticpages.context_processors import invalidate_nav_cache
 
 from .common import ToolExecutionError
 
@@ -34,6 +32,10 @@ def _unsupported_delete() -> ToolExecutionError:
 
 
 def check_delete_signals(model: type[models.Model]) -> bool:
+    # Import lazily so loading agentaccess does not eagerly import views/PDF libs at ASGI startup.
+    from date.views import bump_homepage_version
+    from staticpages.context_processors import invalidate_nav_cache
+
     # Django 6.0 has no public API to distinguish a reviewed receiver from
     # arbitrary mutation hooks. This mirrors Signal.send's receiver lookup.
     if pre_delete.has_listeners(model):

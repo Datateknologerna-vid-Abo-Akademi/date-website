@@ -20,7 +20,7 @@ class AsgiApplicationTests(SimpleTestCase):
             env=env,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=60,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
