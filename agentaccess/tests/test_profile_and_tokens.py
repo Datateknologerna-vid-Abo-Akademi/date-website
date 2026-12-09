@@ -17,7 +17,11 @@ from .helpers import make_member, mcp_post
 
 class PersonalTokenProfileUITests(TestCase):
     def setUp(self):
-        self.staff = make_member(username='staff_user', staff=True)
+        self.staff = make_member(
+            username='staff_user',
+            staff=True,
+            permissions=['staticpages.view_staticpage', 'staticpages.change_staticpage'],
+        )
         self.regular = make_member(username='regular_user', staff=False)
         self.client = Client()
 
@@ -37,6 +41,31 @@ class PersonalTokenProfileUITests(TestCase):
         resp = self.client.get(reverse('agentaccess:tokens'))
         self.assertEqual(resp.status_code, 302)
         self.assertIn(reverse('members:login'), resp['Location'])
+
+    def test_read_only_staff_can_only_select_and_mint_read_scope(self):
+        self.staff.user_permissions.remove(Permission.objects.get(codename='change_staticpage'))
+        self.client.force_login(self.staff)
+        url = reverse('agentaccess:tokens')
+        page = self.client.get(url)
+        self.assertContains(page, 'value="read:staticpages"', count=1)
+        for scope in ('write:staticpages', 'delete:staticpages', 'read:news'):
+            self.assertNotContains(page, f'value="{scope}"')
+            rejected = self.client.post(
+                url, {'name': 'Read-only', 'ttl_days': 90, 'scopes': ['read:staticpages', scope]}
+            )
+            self.assertEqual(rejected.status_code, 400)
+            self.assertFalse(PersonalToken.objects.exists())
+        minted = self.client.post(url, {'name': 'Read-only', 'ttl_days': 90, 'scopes': ['read:staticpages']})
+        self.assertEqual(minted.status_code, 200)
+        self.assertEqual(PersonalToken.objects.get().scope_set, {'read:staticpages'})
+
+    def test_staff_without_grantable_scopes_sees_no_creation_form(self):
+        self.staff.user_permissions.clear()
+        self.client.force_login(self.staff)
+        page = self.client.get(reverse('agentaccess:tokens'))
+        self.assertContains(page, 'Ditt konto har inga behörighetsområden')
+        self.assertNotContains(page, 'name="scopes"')
+        self.assertNotContains(page, 'name="ttl_days"')
 
     def test_mint_show_once_revoke_and_audit(self):
         self.client.force_login(self.staff)
@@ -113,6 +142,7 @@ class ProfileCredentialTests(TestCase):
         self.client.force_login(self.staff)
 
     def test_pat_is_shown_only_in_no_store_post_response(self):
+        self.staff.user_permissions.add(Permission.objects.get(codename='view_staticpage'))
         url = reverse('agentaccess:tokens')
         minted = self.client.post(url, {'name': 'Synthetic PAT', 'ttl_days': 90, 'scopes': ['read:staticpages']})
         self.assertEqual(minted.status_code, 200)

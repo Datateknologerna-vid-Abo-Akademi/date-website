@@ -7,7 +7,7 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.conf import settings
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
@@ -15,7 +15,6 @@ from django.utils import timezone
 from oauth2_provider.models import AccessToken, Application, Grant, RefreshToken
 
 from agentaccess.auth import token_matches_mcp_resource, verify_bearer_token_sync
-from members.models import Member
 
 from .helpers import make_member, mcp_post
 
@@ -211,10 +210,11 @@ class OAuth2FlowAndMetadataTests(TransactionTestCase):
 class OAuthEndpointTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.staff = Member.objects.create_user(
-            username='oauth-test-staff', email='oauth-staff@example.test', is_active=True
+        cls.staff = make_member(
+            username='oauth-test-staff',
+            staff=True,
+            permissions=['staticpages.view_staticpage', 'staticpages.change_staticpage'],
         )
-        cls.staff.groups.add(Group.objects.get_or_create(name=settings.STAFF_GROUPS[0])[0])
         cls.app = Application.objects.create(
             name='Test connector',
             client_type=Application.CLIENT_PUBLIC,
@@ -350,6 +350,39 @@ class OAuthEndpointTests(TestCase):
         self.assertEqual(grant.scope, 'read:staticpages')
         self.assertEqual(grant.resource, [RESOURCE])
 
+    def test_consent_offers_only_requested_and_grantable_scopes(self):
+        change = Permission.objects.get(codename='change_staticpage')
+        self.staff.user_permissions.remove(change)
+        page = self._consent(scope=f'{SCOPES} read:news')
+        self.assertContains(page, 'value="read:staticpages"', count=1)
+        self.assertNotContains(page, 'value="write:staticpages"')
+        self.assertNotContains(page, 'value="read:news"')
+
+        self.assertEqual(self._decide(page, approved_scopes=SCOPES.split()).status_code, 400)
+        # Even a permission added after rendering requires a fresh consent page.
+        self.staff.user_permissions.add(change)
+        self.assertEqual(self._decide(page, approved_scopes=SCOPES.split()).status_code, 400)
+        self.assertFalse(Grant.objects.exists())
+        code = self._redirect_params(self._decide(page))['code'][0]
+        self.assertEqual(self._exchange(code).json()['scope'], 'read:staticpages')
+
+    def test_consent_rechecks_permissions_when_approved(self):
+        page = self._consent()
+        self.assertContains(page, 'value="write:staticpages"')
+        self.staff.user_permissions.remove(Permission.objects.get(codename='change_staticpage'))
+        rejected = self._decide(page, approved_scopes=SCOPES.split())
+        self.assertNotContains(rejected, 'value="write:staticpages"', status_code=400)
+        self.assertFalse(Grant.objects.exists())
+        self.assertIn('code', self._redirect_params(self._decide(page)))
+
+    def test_consent_with_no_grantable_scopes_can_only_be_cancelled(self):
+        page = self._consent(scope='write:news')
+        self.assertNotContains(page, 'name="allow"')
+        self.assertNotContains(page, 'name="approved_scopes"')
+        self.assertEqual(self._decide(page, approved_scopes=['write:news']).status_code, 400)
+        self.assertEqual(self._redirect_params(self._decide(page, allow=''))['error'], ['access_denied'])
+        self.assertFalse(Grant.objects.exists())
+
     def test_cancellation_and_unregistered_callback_do_not_issue_a_code(self):
         page = self._consent()
         self.assertEqual(self._redirect_params(self._decide(page, allow=''))['error'], ['access_denied'])
@@ -369,6 +402,15 @@ class OAuthEndpointTests(TestCase):
         params = self._redirect_params(self._decide(page, resource=[RESOURCE, '']))
         self.assertEqual(params['error'], ['invalid_target'])
         self.assertFalse(Grant.objects.exists())
+
+    def test_code_exchange_rejects_scopes_the_member_can_no_longer_grant(self):
+        page = self._consent()
+        code = self._redirect_params(self._decide(page, approved_scopes=SCOPES.split()))['code'][0]
+        self.staff.user_permissions.remove(Permission.objects.get(codename='change_staticpage'))
+        rejected = self._exchange(code)
+        self.assertEqual(rejected.status_code, 400)
+        self.assertEqual(rejected.json()['error'], 'invalid_grant')
+        self.assertFalse(AccessToken.objects.exists())
 
     def test_code_exchange_validates_original_indicators_and_stored_binding(self):
         code = self._approve(resource=[RESOURCE, RESOURCE])

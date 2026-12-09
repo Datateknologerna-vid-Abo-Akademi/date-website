@@ -31,79 +31,95 @@
           </div>
         {% endif %}
         <section class="mt-4">
-          <h4>{% trans 'Skapa ny personlig nyckel' %}</h4>
-          <div class="alert alert-info" role="note">
-            {% trans 'Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder.' %}
-          </div>
-          <form method="post">
-            {% csrf_token %}
-            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-            <div class="mb-3">
-              <label for="{{ form.name.id_for_label }}" class="form-label">{{ form.name.label }}</label>
-              {{ form.name }}
-              {% if form.name.help_text %}<div class="form-text">{{ form.name.help_text }}</div>{% endif %}
-              {% if form.name.errors %}<div class="text-danger">{{ form.name.errors }}</div>{% endif %}
+          <h4 id="create-agent-token-title">{% trans 'Skapa ny personlig nyckel' %}</h4>
+          {% if scope_groups %}
+            <div class="alert alert-info" role="note">
+              {% trans 'Observera: Medlemsuppgifter pseudonymiseras med nyckelspecifika handles, men pseudonymiserade poster skickas ändå vidare till den modellleverantör som din agent använder.' %}
             </div>
-            <div class="mb-3">
-              <label for="{{ form.ttl_days.id_for_label }}" class="form-label">{{ form.ttl_days.label }}</label>
-              {{ form.ttl_days }}
-              {% if form.ttl_days.help_text %}<div class="form-text">{{ form.ttl_days.help_text }}</div>{% endif %}
-              {% if form.ttl_days.errors %}<div class="text-danger">{{ form.ttl_days.errors }}</div>{% endif %}
-            </div>
-            <fieldset class="mb-3">
-              <legend class="h5">{% trans 'Behörighetsområden per app' %}</legend>
-              <p class="form-text">{% trans 'Inga behörighetsområden är förvalda. Skrivåtkomst ger aldrig raderingsåtkomst.' %}</p>
-              {% if form.scopes.errors %}<div class="text-danger mb-2">{{ form.scopes.errors }}</div>{% endif %}
-              <table class="table table-sm table-striped">
-                <thead>
-                  <tr>
-                    <th>{% trans 'App' %}</th>
-                    <th>{% trans 'Läs' %}</th>
-                    <th>{% trans 'Skriv' %}</th>
-                    <th>{% trans 'Radera' %}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for group in scope_groups %}
+            <form method="post" aria-labelledby="create-agent-token-title">
+              {% csrf_token %}
+              {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+              <div class="mb-3">
+                <label for="{{ form.name.id_for_label }}" class="form-label">{{ form.name.label }}</label>
+                {{ form.name }}
+                {% if form.name.help_text %}<div class="form-text">{{ form.name.help_text }}</div>{% endif %}
+                {% if form.name.errors %}<div class="text-danger">{{ form.name.errors }}</div>{% endif %}
+              </div>
+              <div class="mb-3">
+                <label for="{{ form.ttl_days.id_for_label }}" class="form-label">{{ form.ttl_days.label }}</label>
+                {{ form.ttl_days }}
+                {% if form.ttl_days.help_text %}<div class="form-text">{{ form.ttl_days.help_text }}</div>{% endif %}
+                {% if form.ttl_days.errors %}<div class="text-danger">{{ form.ttl_days.errors }}</div>{% endif %}
+              </div>
+              <fieldset class="mb-3">
+                <legend class="h5">{% trans 'Behörighetsområden per app' %}</legend>
+                <p class="form-text">{% trans 'Inga behörighetsområden är förvalda. Skrivåtkomst ger aldrig raderingsåtkomst.' %}</p>
+                {% if form.scopes.errors %}<div class="text-danger mb-2" role="alert">{{ form.scopes.errors }}</div>{% endif %}
+                <table class="table table-sm table-striped">
+                  <thead>
                     <tr>
-                      <td>
-                        <strong>{{ group.verbose_name }}</strong>
-                        <small class="text-muted">({{ group.app_label }})</small>
-                      </td>
-                      <td>
-                        <label>
-                          <input type="checkbox"
-                                 name="scopes"
-                                 value="{{ group.read_scope }}"
-                                 {% if group.read_scope in selected_scopes %}checked{% endif %}>
-                          <code>{{ group.read_scope }}</code>
-                        </label>
-                      </td>
-                      <td>
-                        <label>
-                          <input type="checkbox"
-                                 name="scopes"
-                                 value="{{ group.write_scope }}"
-                                 {% if group.write_scope in selected_scopes %}checked{% endif %}>
-                          <code>{{ group.write_scope }}</code>
-                        </label>
-                      </td>
-                      <td>
-                        <label>
-                          <input type="checkbox"
-                                 name="scopes"
-                                 value="{{ group.delete_scope }}"
-                                 {% if group.delete_scope in selected_scopes %}checked{% endif %}>
-                          <code>{{ group.delete_scope }}</code>
-                        </label>
-                      </td>
+                      <th>{% trans 'App' %}</th>
+                      <th>{% trans 'Läs' %}</th>
+                      <th>{% trans 'Skriv' %}</th>
+                      <th>{% trans 'Radera' %}</th>
                     </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </fieldset>
-            <button type="submit" class="theme-button">{% trans 'Skapa nyckel' %}</button>
-          </form>
+                  </thead>
+                  <tbody>
+                    {% for group in scope_groups %}
+                      <tr>
+                        <td>
+                          <strong>{{ group.verbose_name }}</strong>
+                          <small class="text-muted">({{ group.app_label }})</small>
+                        </td>
+                        <td>
+                          {% if group.read_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="scopes"
+                                     value="{{ group.read_scope }}"
+                                     {% if group.read_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.read_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                        <td>
+                          {% if group.write_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="scopes"
+                                     value="{{ group.write_scope }}"
+                                     {% if group.write_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.write_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                        <td>
+                          {% if group.delete_scope in available_scopes %}
+                            <label>
+                              <input type="checkbox"
+                                     name="scopes"
+                                     value="{{ group.delete_scope }}"
+                                     {% if group.delete_scope in selected_scopes %}checked{% endif %}>
+                              <code>{{ group.delete_scope }}</code>
+                            </label>
+                          {% else %}
+                            -
+                          {% endif %}
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </fieldset>
+              <button type="submit" class="theme-button">{% trans 'Skapa nyckel' %}</button>
+            </form>
+          {% else %}
+            <p>{% trans 'Ditt konto har inga behörighetsområden som du kan ge en agent.' %}</p>
+          {% endif %}
         </section>
         <section class="mt-5">
           <h4>{% trans 'Dina personliga nycklar' %}</h4>

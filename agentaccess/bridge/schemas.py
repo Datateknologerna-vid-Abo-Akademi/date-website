@@ -501,32 +501,39 @@ def _find_registered_model_by_prefix(prefix: str) -> tuple[type[models.Model], a
 def resolve_tool_meta_by_name(tool_name: str) -> ToolMeta | None:
     """Resolve a tool name to lightweight routing metadata without building forms or schemas."""
     if tool_name in ('member_activate', 'member_deactivate'):
-        match = _find_registered_model_by_prefix('members_member')
-        if match is None:
+        prefix, action = 'members_member', tool_name
+    else:
+        if '_' not in tool_name:
             return None
-        model, _model_admin = match
-        return ToolMeta(
-            name=tool_name,
-            app_label='members',
-            model_name='member',
-            scope_action='write',
-            audit_action=AgentAuditLog.ACTION_ACTION,
-            model=model,
-            handler_kind=tool_name,
-        )
-
-    if '_' not in tool_name:
-        return None
-    prefix, action = tool_name.rsplit('_', 1)
-    if action not in ('list', 'get', 'create', 'update', 'delete'):
-        return None
+        prefix, action = tool_name.rsplit('_', 1)
+        if action not in ('list', 'get', 'create', 'update', 'delete'):
+            return None
 
     match = _find_registered_model_by_prefix(prefix)
     if match is None:
         return None
-    model, model_admin = match
+    return _tool_meta_for_model_action(*match, action)
+
+
+def _tool_meta_for_model_action(
+    model: type[models.Model], model_admin: admin.ModelAdmin, action: str
+) -> ToolMeta | None:
     app_label = model._meta.app_label
     model_name = model._meta.model_name or ''
+    tool_name = f'{app_label}_{model_name}_{action}'
+
+    if action in ('member_activate', 'member_deactivate'):
+        if (app_label, model_name) != ('members', 'member'):
+            return None
+        return ToolMeta(
+            name=action,
+            app_label=app_label,
+            model_name=model_name,
+            scope_action='write',
+            audit_action=AgentAuditLog.ACTION_ACTION,
+            model=model,
+            handler_kind=action,
+        )
 
     if action in ('list', 'get'):
         return ToolMeta(
@@ -578,6 +585,26 @@ def resolve_tool_meta_by_name(tool_name: str) -> ToolMeta | None:
         model=model,
         handler_kind=action,
     )
+
+
+def grantable_scopes_for_member(member: Any) -> set[str]:
+    """Return app scopes with at least one tool the member can use right now."""
+    get_request = build_synthetic_request(member)
+    post_request = build_synthetic_request(member, method='POST')
+    scopes: set[str] = set()
+    for model, model_admin in admin.site._registry.items():
+        if not is_model_exposed(model):
+            continue
+        # List and get share the same permission, as do the two member actions.
+        for action in ('list', 'create', 'update', 'delete', 'member_activate'):
+            meta = _tool_meta_for_model_action(model, model_admin, action)
+            if meta is None or meta.required_scope in scopes:
+                continue
+            if member_has_tool_permission(meta, model_admin, get_request) and (
+                action == 'list' or member_has_tool_permission(meta, model_admin, post_request)
+            ):
+                scopes.add(meta.required_scope)
+    return scopes
 
 
 def _build_model_tool_specs(

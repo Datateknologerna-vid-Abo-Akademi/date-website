@@ -2,7 +2,6 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from .models import DEFAULT_TOKEN_TTL_DAYS, MAX_TOKEN_TTL_DAYS
-from .scopes import get_all_scope_descriptions
 
 
 class PersonalTokenCreateForm(forms.Form):
@@ -22,10 +21,15 @@ class PersonalTokenCreateForm(forms.Form):
         label=_('Behörighetsområden'),
         required=True,
         widget=forms.CheckboxSelectMultiple,
-        error_messages={'required': _('Välj minst ett behörighetsområde.')},
+        error_messages={
+            'required': _('Välj minst ett behörighetsområde.'),
+            'invalid_choice': _('Du kan inte ge alla valda behörighetsområden. Välj bland alternativen som visas.'),
+        },
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, available_scopes: set[str], **kwargs):
         super().__init__(*args, **kwargs)
-        scope_map = get_all_scope_descriptions()
-        self.fields['scopes'].choices = [(scope, desc) for scope, desc in sorted(scope_map.items())]
+        self.available_scopes = available_scopes
+        field = self.fields['scopes']
+        assert isinstance(field, forms.MultipleChoiceField)
+        field.choices = [(scope, scope) for scope in sorted(available_scopes)]

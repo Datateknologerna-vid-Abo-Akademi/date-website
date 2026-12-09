@@ -20,6 +20,7 @@ from members.models import Member
 from members.two_factor import member_has_2fa
 
 from .audit import get_client_ip_from_django_request, record_audit_event
+from .bridge.schemas import grantable_scopes_for_member
 from .forms import PersonalTokenCreateForm
 from .models import AgentAuditLog, PersonalToken, TokenHandleMapping
 from .scopes import group_scopes_by_app
@@ -70,7 +71,8 @@ class TokenListAndMintView(StaffAgentAccessMixin, View):
         selected_scopes = set(form['scopes'].value() or [])
         return {
             'form': form,
-            'scope_groups': group_scopes_by_app(),
+            'scope_groups': group_scopes_by_app(form.available_scopes),
+            'available_scopes': form.available_scopes,
             'selected_scopes': selected_scopes,
             'personal_tokens': personal_tokens,
             'oauth_tokens': oauth_tokens,
@@ -79,12 +81,13 @@ class TokenListAndMintView(StaffAgentAccessMixin, View):
         }
 
     def get(self, request):
-        form = PersonalTokenCreateForm()
+        form = PersonalTokenCreateForm(available_scopes=grantable_scopes_for_member(request.user))
         return render(request, self.template_name, self._build_context(request, form))
 
     @method_decorator(never_cache)
     def post(self, request):
-        form = PersonalTokenCreateForm(request.POST)
+        available_scopes = grantable_scopes_for_member(request.user)
+        form = PersonalTokenCreateForm(request.POST, available_scopes=available_scopes)
         if not form.is_valid():
             return render(request, self.template_name, self._build_context(request, form), status=400)
 
@@ -110,7 +113,9 @@ class TokenListAndMintView(StaffAgentAccessMixin, View):
         return render(
             request,
             self.template_name,
-            self._build_context(request, PersonalTokenCreateForm(), minted_token=raw_token),
+            self._build_context(
+                request, PersonalTokenCreateForm(available_scopes=available_scopes), minted_token=raw_token
+            ),
         )
 
 

@@ -4567,6 +4567,15 @@ msgstr "Ogiltig målresurs för denna MCP-server."
 msgid "Välj minst ett behörighetsområde eller klicka på Avbryt."
 msgstr "Välj minst ett behörighetsområde eller klicka på Avbryt."
 
+msgid "Du kan inte ge alla valda behörighetsområden. Välj bland alternativen som visas."
+msgstr "Du kan inte ge alla valda behörighetsområden. Välj bland alternativen som visas."
+
+msgid "Ditt konto har inga behörighetsområden som du kan ge en agent."
+msgstr "Ditt konto har inga behörighetsområden som du kan ge en agent."
+
+msgid "Du kan inte ge klienten något av de begärda behörighetsområdena."
+msgstr "Du kan inte ge klienten något av de begärda behörighetsområdena."
+
 #, python-format
 msgid "Läs %(app)s"
 msgstr "Läs %(app)s"

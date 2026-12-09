@@ -4635,6 +4635,15 @@ msgstr "Virheellinen kohderesurssi tälle MCP-palvelimelle."
 msgid "Välj minst ett behörighetsområde eller klicka på Avbryt."
 msgstr "Valitse vähintään yksi käyttöoikeusalue tai napsauta Peruuta."
 
+msgid "Du kan inte ge alla valda behörighetsområden. Välj bland alternativen som visas."
+msgstr "Et voi myöntää kaikkia valitsemiasi käyttöoikeuksia. Valitse näytetyistä vaihtoehdoista."
+
+msgid "Ditt konto har inga behörighetsområden som du kan ge en agent."
+msgstr "Tililläsi ei ole käyttöoikeuksia, joita voit myöntää agentille."
+
+msgid "Du kan inte ge klienten något av de begärda behörighetsområdena."
+msgstr "Et voi myöntää asiakkaalle mitään pyydetyistä käyttöoikeuksista."
+
 #, python-format
 msgid "Läs %(app)s"
 msgstr "Lue %(app)s"

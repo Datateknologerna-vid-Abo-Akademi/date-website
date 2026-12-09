@@ -4611,6 +4611,15 @@ msgstr "Invalid target resource for this MCP server."
 msgid "Välj minst ett behörighetsområde eller klicka på Avbryt."
 msgstr "Select at least one scope or click Cancel."
 
+msgid "Du kan inte ge alla valda behörighetsområden. Välj bland alternativen som visas."
+msgstr "You cannot grant all selected scopes. Choose from the options shown."
+
+msgid "Ditt konto har inga behörighetsområden som du kan ge en agent."
+msgstr "Your account has no scopes you can grant to an agent."
+
+msgid "Du kan inte ge klienten något av de begärda behörighetsområdena."
+msgstr "You cannot grant this client any of the requested scopes."
+
 #, python-format
 msgid "Läs %(app)s"
 msgstr "Read %(app)s"

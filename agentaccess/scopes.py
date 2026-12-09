@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from django.apps import apps
+from django.conf import settings
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from oauth2_provider.scopes import BaseScopes
@@ -51,6 +52,7 @@ SENSITIVE_EXCLUDED_APPS = frozenset(
 )
 
 EXCLUDED_APPS = INFRASTRUCTURE_APPS | SENSITIVE_EXCLUDED_APPS
+APP_CAPABILITY_FLAGS = {'booking': 'BOOKING_ENABLED', 'expenses': 'EXPENSES_ENABLED'}
 
 SCOPE_ACTIONS = ('read', 'write', 'delete')
 
@@ -75,7 +77,8 @@ class AppScopeGroup:
 
 
 def is_app_exposed(app_label: str) -> bool:
-    return app_label not in EXCLUDED_APPS
+    flag = APP_CAPABILITY_FLAGS.get(app_label)
+    return app_label not in EXCLUDED_APPS and (flag is None or bool(getattr(settings, flag, False)))
 
 
 def get_exposed_app_labels() -> list[str]:

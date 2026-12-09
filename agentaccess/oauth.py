@@ -25,10 +25,11 @@ from oauth2_provider.views import (
     RevokeTokenView,
     TokenView,
 )
-from oauthlib.oauth2.rfc6749.errors import CustomOAuth2Error
+from oauthlib.oauth2.rfc6749.errors import CustomOAuth2Error, InvalidGrantError
 
 from .audit import get_client_ip_from_django_request, record_audit_event
 from .auth import get_mcp_resource_url, token_matches_mcp_resource
+from .bridge.schemas import grantable_scopes_for_member
 from .models import AgentAuditLog
 from .scopes import group_scopes_by_app
 from .views import StaffAgentAccessMixin
@@ -108,6 +109,10 @@ class AgentOAuth2Validator(OAuth2Validator):
         user = getattr(request, 'user', None)
         if user is None or not user.is_active or not user.is_staff:
             raise CustomOAuth2Error(error='access_denied', description='Staff account required.', request=request)
+        if request.grant_type == 'authorization_code' and not set(request.scopes) <= grantable_scopes_for_member(user):
+            raise InvalidGrantError(
+                description='Account permissions changed. Authorize the client again.', request=request
+            )
         return super().save_bearer_token(token, request, *args, **kwargs)
 
 
@@ -195,7 +200,7 @@ class AgentAuthorizationView(StaffAgentAccessMixin, AuthorizationView):
                 application=application,
                 consent_id=consent_id,
                 scope_groups=group_scopes_by_app(scopes),
-                requested_scopes=set(scopes),
+                available_scopes=scopes,
                 selected_scopes=selected,
                 mcp_resource_url=get_mcp_resource_url(),
                 validation_error=validation_error,
@@ -223,17 +228,18 @@ class AgentAuthorizationView(StaffAgentAccessMixin, AuthorizationView):
         if 'login' in prompt:
             return self.handle_prompt_login()
 
+        offered = grantable_scopes_for_member(request.user).intersection(scopes)
         pending = self._pending_consents(request)
         consent_id = token_urlsafe()
         pending[consent_id] = {
             'expires': timezone.now().timestamp() + _CONSENT_TTL,
             'query': request.GET.urlencode(),
             'member': str(request.user.pk),
-            'scopes': scopes,
+            'scopes': sorted(offered),
             'resource': credentials['resource'],
         }
         request.session[_CONSENT_SESSION_KEY] = dict(list(pending.items())[-_MAX_PENDING_CONSENTS:])
-        return self._render_consent(application, consent_id, scopes, set(scopes))
+        return self._render_consent(application, consent_id, offered, offered)
 
     def post(self, request, *args, **kwargs):
         consent_id = request.POST.get('consent_id')
@@ -268,14 +274,15 @@ class AgentAuthorizationView(StaffAgentAccessMixin, AuthorizationView):
         allow = request.POST.getlist('allow') == ['true']
         approved = set(request.POST.getlist('approved_scopes'))
         offered = set(scopes) & set(consent['scopes'])
+        if allow:
+            offered &= grantable_scopes_for_member(request.user)
         if allow and (not approved or not approved <= offered):
-            return self._render_consent(
-                application,
-                consent_id,
-                sorted(offered),
-                approved & offered,
-                _('Välj minst ett behörighetsområde eller klicka på Avbryt.'),
+            validation_error = (
+                _('Du kan inte ge alla valda behörighetsområden. Välj bland alternativen som visas.')
+                if approved
+                else _('Välj minst ett behörighetsområde eller klicka på Avbryt.')
             )
+            return self._render_consent(application, consent_id, offered, approved & offered, validation_error)
 
         del pending[consent_id]
         request.session[_CONSENT_SESSION_KEY] = pending

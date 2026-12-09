@@ -12,7 +12,7 @@ Use personal access tokens for CLI and desktop clients (such as Claude Code or C
 
 1. Sign in to the website. If your account has two-factor authentication (TOTP or passkey), your session must be 2FA-verified — the same requirement as `/admin`.
 2. Open your profile (`/members/info/`) and select **Agentåtkomst (MCP)** (`/members/agent-access/`).
-3. Enter a descriptive **Name** (for example `Claude Code`), choose an expiry between 1 and 365 days (default: 90 days), and tick only the scopes the task needs:
+3. Enter a descriptive **Name** (for example `Claude Code`), choose an expiry between 1 and 365 days (default: 90 days), and tick only the scopes the task needs. Only scopes you can grant are shown:
    - `read:<app>` — view records in that app.
    - `write:<app>` — create and edit records in that app. **Write never implies delete.**
    - `delete:<app>` — delete records in that app.
@@ -23,7 +23,7 @@ Use personal access tokens for CLI and desktop clients (such as Claude Code or C
 Hosted clients (such as claude.ai custom connectors) connect through OAuth 2.1:
 
 1. Point the client at `https://<your-site>/mcp`.
-2. You are redirected to the site's consent screen (`/o/authorize/`), which groups the requested scopes by app.
+2. You are redirected to the site's consent screen (`/o/authorize/`), which groups the requested scopes you can grant by app. If you cannot grant any of them, you can only cancel.
 3. Untick any scopes you do not want to grant before clicking **Godkänn**.
 4. You can revoke connected OAuth clients from `/members/agent-access/` or in Django admin under **OAuth2 Provider**. A connection stays on your profile while it can refresh, even after its access token expires.
 

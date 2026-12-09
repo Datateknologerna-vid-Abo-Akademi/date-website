@@ -7,6 +7,7 @@ from django.test import TestCase, override_settings
 
 from agentaccess.admin_bridge import build_all_tool_specs
 from agentaccess.audit import get_client_ip_from_headers
+from agentaccess.bridge.schemas import grantable_scopes_for_member
 from agentaccess.models import PersonalToken
 from agentaccess.privacy import derive_handle, sanitize_arguments_for_audit
 from agentaccess.scopes import get_all_scope_descriptions, get_exposed_app_labels, parse_scope
@@ -37,6 +38,25 @@ class ScopeAndPrivacyUnitTests(TestCase):
         all_tools = build_all_tool_specs()
         for spec in all_tools.values():
             self.assertNotIn(spec.app_label, {'harassment', 'feedback', 'alumni', 'admin', 'auth', 'oauth2_provider'})
+
+    @override_settings(BOOKING_ENABLED=False, EXPENSES_ENABLED=False)
+    def test_disabled_app_capabilities_have_no_mcp_scopes_or_tools(self):
+        staff = make_member(username='capability_admin', superuser=True)
+        for scope in ('read:booking', 'read:expenses'):
+            self.assertIsNone(parse_scope(scope))
+            self.assertNotIn(scope, get_all_scope_descriptions())
+            self.assertNotIn(scope, grantable_scopes_for_member(staff))
+        self.assertFalse(any(spec.app_label in {'booking', 'expenses'} for spec in build_all_tool_specs().values()))
+
+    def test_grantable_scopes_require_a_supported_tool_for_the_permission(self):
+        staff = make_member(
+            username='limited_tools',
+            staff=True,
+            permissions=['gallery.change_album', 'gallery.delete_album', 'members.change_member'],
+        )
+        # Album has inlines, so change permission implies view but neither generic write nor delete.
+        # Members have a curated write tool even without generic write support.
+        self.assertEqual(grantable_scopes_for_member(staff), {'read:gallery', 'read:members', 'write:members'})
 
     def test_parse_scope_validation(self):
         self.assertEqual(parse_scope('read:staticpages'), ('read', 'staticpages'))
