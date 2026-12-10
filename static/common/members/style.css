@@ -307,7 +307,6 @@ form{
 }
 
 @media screen and (max-width: 600px) {
-    .login-page,
     .signup-page,
     .forgot-password-page,
     .reset-password-page {

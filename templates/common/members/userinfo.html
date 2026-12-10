@@ -65,7 +65,7 @@
               </tr>
             </table>
           </div>
-          <div class="row g-2 mt-2 userinfo-action-grid">
+          <div class="row g-2 mt-2">
             <div class="col-12 col-sm-6">
               <button type="button"
                       onclick="toggleEdit()"
@@ -157,7 +157,7 @@
               {% trans 'Two-factor authentication is off.' %}
             {% endif %}
           </p>
-          <div class="row g-2 userinfo-action-grid">
+          <div class="row g-2">
             <div class="col-12 col-sm-6">
               <a href="{% url 'members:password_change' %}"
                  class="theme-button userinfo-action-button"><span>{% trans 'Password change' %}</span><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
