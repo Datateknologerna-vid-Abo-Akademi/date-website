@@ -37,16 +37,18 @@
           <ul class="booking-list">
             <li class="booking-list-item">{% include 'booking/partials/booking_row.html' with show_room=True %}</li>
           </ul>
-          <form method="post" class="booking-code-form">
-            {% csrf_token %}
-            <input type="hidden" name="code" value="{{ form.code.value|default:'' }}">
-            <button class="theme-button" type="submit" name="confirm" value="1">{% trans "Avboka bokningen" %}</button>
-          </form>
-          <form method="post" class="booking-code-form">
-            {% csrf_token %}
-            <input type="hidden" name="code" value="{{ form.code.value|default:'' }}">
-            <button class="theme-button" type="submit" name="edit" value="1">{% trans "Ändra bokningen" %}</button>
-          </form>
+          <div class="booking-cancel-actions">
+            <form method="post" class="booking-code-form">
+              {% csrf_token %}
+              <input type="hidden" name="code" value="{{ form.code.value|default:'' }}">
+              <button class="theme-button" type="submit" name="confirm" value="1">{% trans "Avboka bokningen" %}</button>
+            </form>
+            <form method="post" class="booking-code-form">
+              {% csrf_token %}
+              <input type="hidden" name="code" value="{{ form.code.value|default:'' }}">
+              <button class="theme-button" type="submit" name="edit" value="1">{% trans "Ändra bokningen" %}</button>
+            </form>
+          </div>
         {% else %}
           <p class="booking-help">
             {% trans "Bokade du utan konto fick du en avbokningskod i bekräftelsemejlet. Klistra in den här." %}

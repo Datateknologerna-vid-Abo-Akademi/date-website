@@ -10,6 +10,11 @@
    better, both under the 4.5 to 1 floor for body text. The state colours are
    raised here, scoped to these pages, rather than changed in the markup: the
    templates and the tests pin those two class names. */
+.attendance-page {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
 .attendance-page .text-success {
     color: var(--attendance-present, #7fe3a9) !important;
 }

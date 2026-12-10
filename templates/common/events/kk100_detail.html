@@ -100,7 +100,7 @@
           {% include 'events/registration_state.html' %}
         </div>
         <div id="attendee-list"
-             class="content baal-content attendee-list hidden"
+             class="content baal-content attendee-list overflow-auto hidden"
              data-parent-slug="{{ event.parent.slug|default:'' }}">
           {% if event|show_attendee_list %}
             {% if event.sign_up_max_participants != 0 %}<p>{{ event.remaining_places|localized_remaining_places }}</p>{% endif %}

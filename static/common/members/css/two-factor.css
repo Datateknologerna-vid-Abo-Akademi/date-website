@@ -260,8 +260,16 @@
 }
 
 @media screen and (max-width: 575.98px) {
+    .two-factor-page {
+        padding: 12vh 0.75rem 4rem;
+    }
+
     .passkey-item {
         flex-direction: column;
+    }
+
+    .passkey-rename {
+        flex-wrap: wrap;
     }
 
     .passkey-item__delete {
