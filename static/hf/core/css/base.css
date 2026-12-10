@@ -80,12 +80,9 @@ div a:hover{
     margin: 0 auto;
 }
 
-.content{
-    margin: 20px 2vw;
+.content {
     background-color: var(--secondaryColor);
     color: var(--textColorDarkish);
-    padding: var(--defaultPadding);
-    border-radius: var(--defaultRadius);
 }
 
 .content a {
@@ -104,17 +101,8 @@ div a:hover{
 /*  BUTTON */
 .theme-button {
     background-color: var(--primaryColor);
-    border: none;
     color: var(--textColorLight);
-    padding: 10px 20px;
-    text-align: center;
-    font-size: 16px;
-    border-radius: 5px;
     font-family: 'Nunito Sans', sans-serif;
-    cursor: pointer;
-    transition: background-color 0.3s, color 0.3s;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    outline: none;
 }
 
 .theme-button:hover {

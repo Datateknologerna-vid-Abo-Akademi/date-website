@@ -22,12 +22,12 @@
             {{ selected_year }}
           {% endif %}
         </h2>
-        <form class="form-inline mt-2"
+        <form class="row g-2 align-items-end mt-2 mb-4"
               action="{% url 'members:functionaries' %}"
               method="get">
-          <div class="form-group mb-2">
-            <label for="year" class="mr-2">{% trans "Välj ett år:" %}</label>
-            <select class="form-control" name="year" id="year">
+          <div class="col-12 col-sm-5">
+            <label for="year" class="form-label">{% trans "Välj ett år:" %}</label>
+            <select class="form-select" name="year" id="year">
               <option value="all" {% if all_years %}selected{% endif %}>{% trans "Alla år" %}</option>
               <!-- An option for displaying all years -->
               {% for year_option in distinct_years %}
@@ -35,8 +35,10 @@
                         {% if year_option == selected_year %}selected{% endif %}>{{ year_option }}</option>
               {% endfor %}
             </select>
-            <label for="role" class="mr-2">{% trans "Välj en post:" %}</label>
-            <select class="form-control" name="role" id="role">
+          </div>
+          <div class="col-12 col-sm-5">
+            <label for="role" class="form-label">{% trans "Välj en post:" %}</label>
+            <select class="form-select" name="role" id="role">
               <option value="all" {% if all_roles %}selected{% endif %}>{% trans "Alla poster" %}</option>
               <!-- An option for displaying all posts -->
               {% for role in functionary_roles %}
@@ -45,7 +47,9 @@
               {% endfor %}
             </select>
           </div>
-          <button type="submit" class="theme-button ml-2 mb-2">{% trans "Filtrera" %}</button>
+          <div class="col-12 col-sm-2">
+            <button type="submit" class="theme-button w-100">{% trans "Filtrera" %}</button>
+          </div>
         </form>
         <div class="row">
           {% if board_functionaries_by_role %}

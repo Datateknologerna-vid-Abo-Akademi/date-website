@@ -1,11 +1,18 @@
 {% extends 'core/base.html' %}
 {% load i18n %}
+{% load static %}
 {% block title %}
   {% trans 'Agentåtkomst (MCP)' %}
 {% endblock %}
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet"
+        href="{% static 'agentaccess/css/agentaccess.css' %}"
+        type="text/css">
+{% endblock %}
 {% block content %}
   <div class="container-md min-vh-100 container-margin-top">
-    <div class="container-size">
+    <div class="container-size agentaccess-page">
       <div class="content">
         <h3>{% trans 'Agentåtkomst (MCP)' %}</h3>
         <p>
@@ -16,7 +23,7 @@
             <strong>{% trans 'MCP-slutpunkt:' %}</strong> <code>{{ mcp_resource_url }}</code>
           </p>
         {% endif %}
-        <div class="mb-3">
+        <div class="d-flex flex-wrap gap-2 mb-3">
           <a href="{% url 'agentaccess:handles' %}" class="theme-button">{% trans 'Handle-mappning' %}</a>
           <a href="{% url 'members:info' %}" class="theme-button">{% trans 'Tillbaka till profil' %}</a>
         </div>
@@ -24,7 +31,7 @@
           <div class="alert alert-warning" role="alert">
             <h5 id="minted-token-title">{% trans 'Kopiera din nya nyckel nu' %}</h5>
             <p>{% trans 'Denna nyckel visas bara en gång och kan inte hämtas igen efter att du laddat om sidan.' %}</p>
-            <pre class="p-2 bg-light border"
+            <pre class="p-2 bg-light text-dark border rounded agentaccess-token-pre"
                  role="region"
                  aria-labelledby="minted-token-title"
                  tabindex="0"><code>{{ minted_token }}</code></pre>
@@ -55,65 +62,67 @@
                 <legend class="h5">{% trans 'Behörighetsområden per app' %}</legend>
                 <p class="form-text">{% trans 'Inga behörighetsområden är förvalda. Skrivåtkomst ger aldrig raderingsåtkomst.' %}</p>
                 {% if form.scopes.errors %}<div class="text-danger mb-2" role="alert">{{ form.scopes.errors }}</div>{% endif %}
-                <table class="table table-sm table-striped">
-                  <thead>
-                    <tr>
-                      <th>{% trans 'App' %}</th>
-                      <th>{% trans 'Läs' %}</th>
-                      <th>{% trans 'Skriv' %}</th>
-                      <th>{% trans 'Radera' %}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% for group in scope_groups %}
+                <div class="table-responsive">
+                  <table class="table table-sm table-striped agentaccess-table">
+                    <thead>
                       <tr>
-                        <td>
-                          <strong>{{ group.verbose_name }}</strong>
-                          <small class="text-muted">({{ group.app_label }})</small>
-                        </td>
-                        <td>
-                          {% if group.read_scope in available_scopes %}
-                            <label>
-                              <input type="checkbox"
-                                     name="scopes"
-                                     value="{{ group.read_scope }}"
-                                     {% if group.read_scope in selected_scopes %}checked{% endif %}>
-                              <code>{{ group.read_scope }}</code>
-                            </label>
-                          {% else %}
-                            -
-                          {% endif %}
-                        </td>
-                        <td>
-                          {% if group.write_scope in available_scopes %}
-                            <label>
-                              <input type="checkbox"
-                                     name="scopes"
-                                     value="{{ group.write_scope }}"
-                                     {% if group.write_scope in selected_scopes %}checked{% endif %}>
-                              <code>{{ group.write_scope }}</code>
-                            </label>
-                          {% else %}
-                            -
-                          {% endif %}
-                        </td>
-                        <td>
-                          {% if group.delete_scope in available_scopes %}
-                            <label>
-                              <input type="checkbox"
-                                     name="scopes"
-                                     value="{{ group.delete_scope }}"
-                                     {% if group.delete_scope in selected_scopes %}checked{% endif %}>
-                              <code>{{ group.delete_scope }}</code>
-                            </label>
-                          {% else %}
-                            -
-                          {% endif %}
-                        </td>
+                        <th scope="col">{% trans 'App' %}</th>
+                        <th scope="col">{% trans 'Läs' %}</th>
+                        <th scope="col">{% trans 'Skriv' %}</th>
+                        <th scope="col">{% trans 'Radera' %}</th>
                       </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {% for group in scope_groups %}
+                        <tr>
+                          <td class="agentaccess-card-title">
+                            <strong>{{ group.verbose_name }}</strong>
+                            <small class="agentaccess-app-label">({{ group.app_label }})</small>
+                          </td>
+                          <td data-label="{% trans 'Läs' %}">
+                            {% if group.read_scope in available_scopes %}
+                              <label class="agentaccess-scope-option">
+                                <input type="checkbox"
+                                       name="scopes"
+                                       value="{{ group.read_scope }}"
+                                       {% if group.read_scope in selected_scopes %}checked{% endif %}>
+                                <code>{{ group.read_scope }}</code>
+                              </label>
+                            {% else %}
+                              <span class="agentaccess-empty">-</span>
+                            {% endif %}
+                          </td>
+                          <td data-label="{% trans 'Skriv' %}">
+                            {% if group.write_scope in available_scopes %}
+                              <label class="agentaccess-scope-option">
+                                <input type="checkbox"
+                                       name="scopes"
+                                       value="{{ group.write_scope }}"
+                                       {% if group.write_scope in selected_scopes %}checked{% endif %}>
+                                <code>{{ group.write_scope }}</code>
+                              </label>
+                            {% else %}
+                              <span class="agentaccess-empty">-</span>
+                            {% endif %}
+                          </td>
+                          <td data-label="{% trans 'Radera' %}">
+                            {% if group.delete_scope in available_scopes %}
+                              <label class="agentaccess-scope-option">
+                                <input type="checkbox"
+                                       name="scopes"
+                                       value="{{ group.delete_scope }}"
+                                       {% if group.delete_scope in selected_scopes %}checked{% endif %}>
+                                <code>{{ group.delete_scope }}</code>
+                              </label>
+                            {% else %}
+                              <span class="agentaccess-empty">-</span>
+                            {% endif %}
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
               </fieldset>
               <button type="submit" class="theme-button">{% trans 'Skapa nyckel' %}</button>
             </form>
@@ -124,53 +133,57 @@
         <section class="mt-5">
           <h4>{% trans 'Dina personliga nycklar' %}</h4>
           {% if personal_tokens %}
-            <table class="table table-striped">
-              <thead>
-                <tr>
-                  <th>{% trans 'Namn' %}</th>
-                  <th>{% trans 'Prefix' %}</th>
-                  <th>{% trans 'Behörighetsområden' %}</th>
-                  <th>{% trans 'Upphör' %}</th>
-                  <th>{% trans 'Senast använd' %}</th>
-                  <th>{% trans 'Status' %}</th>
-                  <th>{% trans 'Åtgärd' %}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for token in personal_tokens %}
+            <div class="table-responsive">
+              <table class="table table-striped agentaccess-table">
+                <thead>
                   <tr>
-                    <td>{{ token.name }}</td>
-                    <td>
-                      <code>{{ token.prefix }}…</code>
-                    </td>
-                    <td>
-                      <code>{{ token.scopes }}</code>
-                    </td>
-                    <td>{{ token.expires_at|date:"Y-m-d H:i" }}</td>
-                    <td>{{ token.last_used_at|date:"Y-m-d H:i"|default:"-" }}</td>
-                    <td>
-                      {% if token.is_revoked %}
-                        {% trans 'Återkallad' %}
-                      {% elif token.is_expired %}
-                        {% trans 'Utgången' %}
-                      {% else %}
-                        {% trans 'Aktiv' %}
-                      {% endif %}
-                    </td>
-                    <td>
-                      {% if not token.is_revoked %}
-                        <form method="post" action="{% url 'agentaccess:token_revoke' token.pk %}">
-                          {% csrf_token %}
-                          <button type="submit" class="theme-button">{% trans 'Återkalla' %}</button>
-                        </form>
-                      {% else %}
-                        -
-                      {% endif %}
-                    </td>
+                    <th scope="col">{% trans 'Namn' %}</th>
+                    <th scope="col">{% trans 'Prefix' %}</th>
+                    <th scope="col">{% trans 'Behörighetsområden' %}</th>
+                    <th scope="col">{% trans 'Upphör' %}</th>
+                    <th scope="col">{% trans 'Senast använd' %}</th>
+                    <th scope="col">{% trans 'Status' %}</th>
+                    <th scope="col">{% trans 'Åtgärd' %}</th>
                   </tr>
-                {% endfor %}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {% for token in personal_tokens %}
+                    <tr>
+                      <td class="agentaccess-card-title">
+                        <strong>{{ token.name }}</strong>
+                      </td>
+                      <td data-label="{% trans 'Prefix' %}">
+                        <code>{{ token.prefix }}…</code>
+                      </td>
+                      <td data-label="{% trans 'Behörighetsområden' %}">
+                        <code>{{ token.scopes }}</code>
+                      </td>
+                      <td data-label="{% trans 'Upphör' %}">{{ token.expires_at|date:"Y-m-d H:i" }}</td>
+                      <td data-label="{% trans 'Senast använd' %}">{{ token.last_used_at|date:"Y-m-d H:i"|default:"-" }}</td>
+                      <td data-label="{% trans 'Status' %}">
+                        {% if token.is_revoked %}
+                          {% trans 'Återkallad' %}
+                        {% elif token.is_expired %}
+                          {% trans 'Utgången' %}
+                        {% else %}
+                          {% trans 'Aktiv' %}
+                        {% endif %}
+                      </td>
+                      <td data-label="{% trans 'Åtgärd' %}">
+                        {% if not token.is_revoked %}
+                          <form method="post" action="{% url 'agentaccess:token_revoke' token.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="theme-button">{% trans 'Återkalla' %}</button>
+                          </form>
+                        {% else %}
+                          <span class="agentaccess-empty">-</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
           {% else %}
             <p>{% trans 'Du har inga personliga agentnycklar ännu.' %}</p>
           {% endif %}
@@ -178,34 +191,38 @@
         {% if oauth_tokens %}
           <section class="mt-5">
             <h4>{% trans 'Anslutna OAuth-klienter' %}</h4>
-            <table class="table table-striped">
-              <thead>
-                <tr>
-                  <th>{% trans 'Klient' %}</th>
-                  <th>{% trans 'Behörighetsområden' %}</th>
-                  <th>{% trans 'Upphör' %}</th>
-                  <th>{% trans 'Åtgärd' %}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for ot in oauth_tokens %}
+            <div class="table-responsive">
+              <table class="table table-striped agentaccess-table">
+                <thead>
                   <tr>
-                    <td>{{ ot.application.name|default:ot.application.client_id }}</td>
-                    <td>
-                      <code>{{ ot.scope }}</code>
-                    </td>
-                    <td>{{ ot.expires|date:"Y-m-d H:i" }}</td>
-                    <td>
-                      <form method="post"
-                            action="{% url 'agentaccess:oauth_token_revoke' ot.pk %}">
-                        {% csrf_token %}
-                        <button type="submit" class="theme-button">{% trans 'Återkalla' %}</button>
-                      </form>
-                    </td>
+                    <th scope="col">{% trans 'Klient' %}</th>
+                    <th scope="col">{% trans 'Behörighetsområden' %}</th>
+                    <th scope="col">{% trans 'Upphör' %}</th>
+                    <th scope="col">{% trans 'Åtgärd' %}</th>
                   </tr>
-                {% endfor %}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {% for ot in oauth_tokens %}
+                    <tr>
+                      <td class="agentaccess-card-title">
+                        <strong>{{ ot.application.name|default:ot.application.client_id }}</strong>
+                      </td>
+                      <td data-label="{% trans 'Behörighetsområden' %}">
+                        <code>{{ ot.scope }}</code>
+                      </td>
+                      <td data-label="{% trans 'Upphör' %}">{{ ot.expires|date:"Y-m-d H:i" }}</td>
+                      <td data-label="{% trans 'Åtgärd' %}">
+                        <form method="post"
+                              action="{% url 'agentaccess:oauth_token_revoke' ot.pk %}">
+                          {% csrf_token %}
+                          <button type="submit" class="theme-button">{% trans 'Återkalla' %}</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
           </section>
         {% endif %}
       </div>

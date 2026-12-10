@@ -8,7 +8,8 @@
           async
           defer></script>
   <div class="container-md min-vh-100 container-margin-top">
-    <div class="container-size text-center" style="max-width: 1000px;">
+    <div class="container-size text-center break-words"
+         style="max-width: 1000px">
       <div class="content">
         <h1>{% translate "Kontakta oss" %}</h1>
         <h2>{% translate "Feedback" %}</h2>
@@ -35,10 +36,10 @@
             </a>
             {{ form.consent.errors }}
           </p>
-          <div class="cf-turnstile"
+          <div class="cf-turnstile mt-2"
                data-sitekey="{{ CAPTCHA_SITE_KEY }}"
                data-callback="javascriptCallback"></div>
-          <input class="mt-2" type="submit" value="{% trans 'Submit' %}">
+          <input class="theme-button mt-3" type="submit" value="{% trans 'Submit' %}">
         </form>
       </div>
     </div>

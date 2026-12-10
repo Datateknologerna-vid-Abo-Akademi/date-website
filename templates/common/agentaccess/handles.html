@@ -1,17 +1,24 @@
 {% extends 'core/base.html' %}
 {% load i18n %}
+{% load static %}
 {% block title %}
   {% trans 'Handle-mappning' %}
 {% endblock %}
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet"
+        href="{% static 'agentaccess/css/agentaccess.css' %}"
+        type="text/css">
+{% endblock %}
 {% block content %}
   <div class="container-md min-vh-100 container-margin-top">
-    <div class="container-size">
+    <div class="container-size agentaccess-page">
       <div class="content">
         <h3>{% trans 'Handle-mappning' %}</h3>
         <p>
           {% trans 'Här kan du slå upp vilka pseudonymiserade handles som dina nycklar har sett och vilken medlem eller post de motsvarar.' %}
         </p>
-        <div class="mb-3">
+        <div class="d-flex flex-wrap gap-2 mb-3">
           <a href="{% url 'agentaccess:tokens' %}" class="theme-button">{% trans 'Tillbaka till agentåtkomst' %}</a>
         </div>
         <form method="get" class="row g-2 mb-4">
@@ -38,42 +45,44 @@
           </div>
         </form>
         {% if mappings %}
-          <table class="table table-striped">
-            <thead>
-              <tr>
-                <th>{% trans 'Handle' %}</th>
-                <th>{% trans 'Medlem / Mål' %}</th>
-                <th>{% trans 'Nyckel' %}</th>
-                <th>{% trans 'Senast sedd' %}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for mapping, resolved_member in mappings %}
+          <div class="table-responsive">
+            <table class="table table-striped agentaccess-table">
+              <thead>
                 <tr>
-                  <td>
-                    <code>{{ mapping.handle }}</code>
-                  </td>
-                  <td>
-                    {% if resolved_member %}
-                      {{ resolved_member }} ({{ resolved_member.username }})
-                    {% else %}
-                      -
-                    {% endif %}
-                  </td>
-                  <td>
-                    {% if mapping.personal_token %}
-                      {{ mapping.personal_token.name }} (<code>{{ mapping.personal_token.prefix }}…</code>)
-                    {% elif mapping.oauth_token %}
-                      OAuth: {{ mapping.oauth_token.application.name|default:mapping.oauth_token.application.client_id }}
-                    {% else %}
-                      -
-                    {% endif %}
-                  </td>
-                  <td>{{ mapping.last_seen_at|date:"Y-m-d H:i" }}</td>
+                  <th scope="col">{% trans 'Handle' %}</th>
+                  <th scope="col">{% trans 'Medlem / Mål' %}</th>
+                  <th scope="col">{% trans 'Nyckel' %}</th>
+                  <th scope="col">{% trans 'Senast sedd' %}</th>
                 </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {% for mapping, resolved_member in mappings %}
+                  <tr>
+                    <td class="agentaccess-card-title">
+                      <code>{{ mapping.handle }}</code>
+                    </td>
+                    <td data-label="{% trans 'Medlem / Mål' %}">
+                      {% if resolved_member %}
+                        {{ resolved_member }} ({{ resolved_member.username }})
+                      {% else %}
+                        <span class="agentaccess-empty">-</span>
+                      {% endif %}
+                    </td>
+                    <td data-label="{% trans 'Nyckel' %}">
+                      {% if mapping.personal_token %}
+                        {{ mapping.personal_token.name }} (<code>{{ mapping.personal_token.prefix }}…</code>)
+                      {% elif mapping.oauth_token %}
+                        OAuth: {{ mapping.oauth_token.application.name|default:mapping.oauth_token.application.client_id }}
+                      {% else %}
+                        <span class="agentaccess-empty">-</span>
+                      {% endif %}
+                    </td>
+                    <td data-label="{% trans 'Senast sedd' %}">{{ mapping.last_seen_at|date:"Y-m-d H:i" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
         {% else %}
           <p>{% trans 'Inga handles matchade din sökning.' %}</p>
         {% endif %}

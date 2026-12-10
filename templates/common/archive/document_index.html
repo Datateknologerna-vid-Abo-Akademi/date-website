@@ -20,18 +20,20 @@
         <div class="hero-text-box">
           <h1>{% trans "Dokumentarkiv" %}</h1>
           {% if request.user|in_group:"styrelse" %}
-            <a class="btn btn-dark" href="{% url 'archive:upload' %}">{% trans 'Ladda upp dokument' %}</a>
+            <a class="btn btn-dark mb-3" href="{% url 'archive:upload' %}">{% trans 'Ladda upp dokument' %}</a>
           {% endif %}
         </div>
-        <div class="filter-form">
+        <div class="filter-form mb-3">
           {% if filter %}
-            <form action="" method="get" class="form form-inline">
+            <form action=""
+                  method="get"
+                  class="form d-flex flex-wrap align-items-end gap-2">
               {% bootstrap_form filter.form layout='inline' %}
               {% bootstrap_button 'filter' button_class="btn-light" %}
             </form>
           {% endif %}
         </div>
-        <div class="custom-table-container">{% render_table table 'django_tables2/bootstrap.html' %}</div>
+        <div class="custom-table-container table-responsive">{% render_table table 'django_tables2/bootstrap.html' %}</div>
       </div>
     </div>
   </div>

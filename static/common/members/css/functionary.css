@@ -14,3 +14,19 @@
 .card-body h5 {
     color: var(--helpTextLighter);
 }
+
+.add-functionary-form .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+}
+
+.add-functionary-form select,
+.add-functionary-form input {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--defaultRadius, 5px);
+}

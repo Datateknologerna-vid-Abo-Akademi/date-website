@@ -5,6 +5,11 @@
   max-width: 1100px;
 }
 
+.expenses-page .btn {
+  max-width: 100%;
+  white-space: normal;
+}
+
 /* The row number is narrow and muted, so it reads as an index rather than as a
    value; --helpText would drop to 4.35:1 on the table's dark surface, so it
    takes the lighter half of that pair. */

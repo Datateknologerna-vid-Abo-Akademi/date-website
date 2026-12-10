@@ -1,0 +1,144 @@
+/* Responsive layout for agent access (MCP) token management, handle lookup,
+   and OAuth 2.1 consent screens. */
+
+.agentaccess-page {
+    max-width: 960px;
+}
+
+.agentaccess-page code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.agentaccess-token-pre {
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.agentaccess-table {
+    margin-bottom: 0;
+}
+
+.agentaccess-table th,
+.agentaccess-table td {
+    vertical-align: middle;
+}
+
+.agentaccess-table .theme-button {
+    padding: 0.4rem 0.85rem;
+    font-size: 0.9rem;
+}
+
+.agentaccess-scope-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    line-height: 1.3;
+    cursor: pointer;
+    max-width: 100%;
+}
+
+.agentaccess-scope-option input[type="checkbox"] {
+    flex-shrink: 0;
+    width: 1.05rem;
+    height: 1.05rem;
+    margin: 0;
+}
+
+.agentaccess-empty {
+    opacity: 0.65;
+}
+
+.agentaccess-app-label {
+    opacity: 0.75;
+    font-size: 0.85em;
+}
+
+/* On phones and small tablets, turn wide matrices and token tables into
+   stacked cards so nothing overflows horizontally. */
+@media (max-width: 767.98px) {
+    /* Keep the header row for assistive technology instead of hiding it: the
+       stacked cards below are drawn with td::before labels, and generated
+       content is not reliably announced. Visually hidden, not display: none. */
+    .agentaccess-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .agentaccess-table,
+    .agentaccess-table tbody,
+    .agentaccess-table tr,
+    .agentaccess-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .agentaccess-table tr {
+        margin-bottom: 0.75rem;
+        padding: 0.75rem 0.85rem;
+        border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+        border-radius: var(--defaultRadius, 5px);
+        background-color: var(--bs-table-bg);
+    }
+
+    .agentaccess-table tbody tr:nth-of-type(odd) {
+        background-color: var(--bs-table-striped-bg);
+    }
+
+    .agentaccess-table tr:last-child {
+        margin-bottom: 0;
+    }
+
+    .agentaccess-table td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.75rem;
+        padding: 0.45rem 0;
+        border: 0;
+        border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+        background-color: transparent;
+        box-shadow: none;
+        text-align: right;
+    }
+
+    .agentaccess-table td:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+    }
+
+    .agentaccess-table td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        text-align: left;
+        flex-shrink: 0;
+    }
+
+    .agentaccess-table td.agentaccess-card-title {
+        display: block;
+        padding-top: 0;
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.15rem;
+        border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+        text-align: left;
+    }
+
+    .agentaccess-table td.agentaccess-card-title::before {
+        display: none;
+    }
+
+    .agentaccess-table td form {
+        margin-left: auto;
+    }
+}
