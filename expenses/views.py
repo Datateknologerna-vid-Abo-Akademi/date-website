@@ -1,17 +1,24 @@
 import logging
 from mimetypes import guess_type
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import translation
+from django.utils.formats import number_format
 from django.utils.translation import gettext as _
+
+from core.utils import send_email_task, site_base
 
 from .forms import ExpenseClaimForm
 from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
-from .tasks import generate_expense_pdf
+from .tasks import build_signature_preview, generate_expense_pdf
 
 logger = logging.getLogger("date")
 
@@ -42,19 +49,6 @@ def _can_read_signature(user):
     return user.has_perm(VIEW_SIGNATURE_PERMISSION) or user.has_perm(CHANGE_SIGNATURE_PERMISSION)
 
 
-def _get_visible_claim(user, pk):
-    """Return the claim, or 404 for a member who does not own it.
-
-    A reader holding `expenses.view_expenseclaim` reads every claim; a signed-in
-    member reads only their own. The 404 rather than a 403 is deliberate: it does
-    not confirm that somebody else's claim exists.
-    """
-    claim = get_object_or_404(_claim_queryset(), pk=pk)
-    if claim.submitted_by_id != user.pk and not _can_review(user):
-        raise Http404
-    return claim
-
-
 def _enqueue_pdf_generation(claim_id):
     """Queue the PDF task without letting a broker outage fail the submission."""
     try:
@@ -66,14 +60,45 @@ def _enqueue_pdf_generation(claim_id):
         logger.exception("Could not queue PDF generation for expense claim %s", claim_id)
 
 
+def _notify_board(request, claim):
+    """Tell the board a claim is waiting; a mail problem costs the mail, not the claim.
+
+    It goes to the association's own address, where the board reviews claims,
+    and carries what is needed to put the claim on the agenda. The IBAN and the
+    receipts stay out of a shared mailbox: the link opens them in the admin. It
+    is written in the site's default language whatever the member browsed in,
+    because the board reads it, not the member. It runs after the claim is
+    committed, so nothing here can roll the submission back.
+    """
+    recipient = getattr(settings, "CONTENT_VARIABLES", {}).get("ASSOCIATION_EMAIL")
+    if not recipient:
+        return
+    try:
+        with translation.override(settings.LANGUAGE_CODE):
+            subject = _("Ny kostnadsersättning #%(pk)s: %(amount)s EUR") % {
+                "pk": claim.pk,
+                "amount": number_format(claim.amount, 2),
+            }
+            body = render_to_string(
+                "expenses/email/new_claim.txt",
+                {
+                    "claim": claim,
+                    "submitter": request.user.get_full_name().strip() or request.user.username,
+                    "admin_url": site_base(request) + reverse("admin:expenses_expenseclaim_change", args=[claim.pk]),
+                },
+            )
+        send_email_task.delay(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient])
+    except Exception:
+        logger.exception("Could not queue the board notification for expense claim %s", claim.pk)
+
+
 @login_required
 def expense_list(request):
-    claims = _claim_queryset()
-    can_review = _can_review(request.user)
-    if not can_review:
-        claims = claims.filter(submitted_by=request.user)
+    # The site is the member's own view, board members included: the board
+    # reviews claims from the notification mail and the admin.
+    claims = _claim_queryset().filter(submitted_by=request.user)
     page = Paginator(claims, CLAIMS_PER_PAGE).get_page(request.GET.get("page"))
-    return render(request, "expenses/list.html", {"claims": page, "can_review": can_review})
+    return render(request, "expenses/list.html", {"claims": page})
 
 
 @login_required
@@ -90,6 +115,7 @@ def expense_create(request):
                 # The worker would otherwise race the transaction and read a
                 # claim whose receipts are not committed yet.
                 transaction.on_commit(lambda: _enqueue_pdf_generation(claim.pk))
+                transaction.on_commit(lambda: _notify_board(request, claim))
             messages.success(request, _("Kostnadsersättningen har skickats in."))
             return redirect("expenses:detail", pk=claim.pk)
     else:
@@ -101,8 +127,10 @@ def expense_create(request):
 
 @login_required
 def expense_detail(request, pk):
-    claim = _get_visible_claim(request.user, pk)
-    return render(request, "expenses/detail.html", {"claim": claim, "can_review": _can_review(request.user)})
+    # Only the member who submitted it. The 404 rather than a 403 does not
+    # confirm that somebody else's claim exists.
+    claim = get_object_or_404(_claim_queryset(), pk=pk, submitted_by=request.user)
+    return render(request, "expenses/detail.html", {"claim": claim})
 
 
 @login_required
@@ -125,7 +153,7 @@ def receipt_file(request, pk):
 def download_pdf(request, pk):
     if not _can_review(request.user):
         raise Http404
-    claim = _get_visible_claim(request.user, pk)
+    claim = get_object_or_404(_claim_queryset(), pk=pk)
     if not claim.pdf:
         raise Http404(_("PDF:en har inte genererats än."))
     if not claim.pdf_is_current:
@@ -163,5 +191,26 @@ def signature_image(request, pk):
     except FileNotFoundError:
         logger.warning("Signature image missing in storage: %s", signature.image.name)
         raise Http404(_("Signaturen finns inte.")) from None
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+def signature_preview(request, pk):
+    """Show the claim form signed with this signature, before it is activated.
+
+    Built on request from sample values and never stored, so trying a size costs
+    nothing. It needs the signature permission, like the image itself.
+    """
+    if not _can_read_signature(request.user):
+        raise Http404
+    signature = get_object_or_404(ExpenseSignature, pk=pk)
+    try:
+        document = build_signature_preview(signature)
+    except Exception:
+        logger.exception("Could not build the preview for signature %s", signature.pk)
+        raise Http404(_("Signaturen finns inte.")) from None
+    response = HttpResponse(document, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="signatur-{signature.pk}.pdf"'
     response["Cache-Control"] = "private, no-store"
     return response

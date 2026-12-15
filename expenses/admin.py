@@ -1,9 +1,11 @@
 import logging
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -15,6 +17,7 @@ from core.admin_widgets import SafeAdminFileWidget
 
 from .forms import localize_money_field
 from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
+from .pdf_state import RENDERED_FIELDS
 from .tasks import generate_expense_pdf
 
 logger = logging.getLogger("date")
@@ -90,7 +93,7 @@ class ExpenseSignatureForm(forms.ModelForm):
 
     class Meta:
         model = ExpenseSignature
-        fields = ("name", "image", "is_active")
+        fields = ("name", "image", "scale", "is_active")
         widgets = {
             # The same upload widget the other admin file fields use, so the
             # field has Unfold's border and upload control instead of the
@@ -118,8 +121,8 @@ class ExpenseSignatureAdmin(ModelAdmin):
 
     form = ExpenseSignatureForm
     list_display = ("name", "is_active", "uploaded_at", "uploaded_by")
-    fields = ("name", "image", "image_preview", "is_active", "uploaded_by", "uploaded_at")
-    readonly_fields = ("image_preview", "uploaded_by", "uploaded_at")
+    fields = ("name", "image", "image_preview", "scale", "form_preview", "is_active", "uploaded_by", "uploaded_at")
+    readonly_fields = ("image_preview", "form_preview", "uploaded_by", "uploaded_at")
 
     def _image_is_locked(self, request, obj=None) -> bool:
         # A claim points at this row and the renderer reads its current image, so
@@ -140,6 +143,28 @@ class ExpenseSignatureAdmin(ModelAdmin):
         if "image" in fields and self._image_is_locked(request, obj):
             fields.remove("image")
         return fields
+
+    def get_readonly_fields(self, request, obj=None):
+        # The size is part of how the signed claims look, so it locks with the image.
+        readonly = super().get_readonly_fields(request, obj)
+        if self._image_is_locked(request, obj):
+            return (*readonly, "scale")
+        return readonly
+
+    @admin.display(description=_("På blanketten"))
+    def form_preview(self, obj):
+        if not obj.pk or not obj.image:
+            return _("Spara signaturen för att förhandsgranska den på blanketten.")
+        url = _reverse_or_none("expenses:signature-preview", obj.pk)
+        if url is None:
+            return "-"
+        # Unfold resets link colours, so the link borrows the colour Unfold gives
+        # its own links; the stock admin colours it anyway.
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener" class="text-primary-600 dark:text-primary-500">{}</a>',
+            url,
+            _("Förhandsgranska på blanketten"),
+        )
 
     @admin.display(description=_("Förhandsgranskning"))
     def image_preview(self, obj):
@@ -170,7 +195,8 @@ class ExpenseClaimAdminForm(forms.ModelForm):
     """Admin form that takes the amount with a comma, as the site does.
 
     The admin passes its own field list to the form factory; this one names the
-    editable fields it shows so the form also works on its own.
+    editable fields it shows so the form also works on its own. The decision is
+    not among them: the actions write it, date, decider and reason together.
     """
 
     class Meta:
@@ -181,9 +207,8 @@ class ExpenseClaimAdminForm(forms.ModelForm):
             "amount",
             "payment_method",
             "bank_account",
-            "status",
-            "reviewed_by",
-            "reviewed_at",
+            "decision_note",
+            "paid_at",
         )
 
     def __init__(self, *args, **kwargs):
@@ -191,16 +216,113 @@ class ExpenseClaimAdminForm(forms.ModelForm):
         if "amount" in self.fields:
             localize_money_field(self.fields["amount"])
 
-    def clean(self):
-        cleaned = super().clean()
-        # The actions write the decision date and the reviewer together. A decision
-        # set through the change form has to carry both, or the printed PDF gets an
-        # approved claim with no Beslutsdatum.
-        if cleaned.get("status") not in (None, "", ExpenseClaim.STATUS_PENDING) and (
-            not cleaned.get("reviewed_at") or not cleaned.get("reviewed_by")
-        ):
-            raise ValidationError(_("Ett beslut kräver beslutsdatum och beslutsfattare."))
-        return cleaned
+    def clean_decision_note(self):
+        # The reason can be corrected here, but a rejected claim keeps one: the
+        # member reads it on their claim page, and a bare "Nekad" tells them
+        # nothing about what to fix.
+        note = (self.cleaned_data.get("decision_note") or "").strip()
+        if self.instance.status == ExpenseClaim.STATUS_REJECTED and not note:
+            raise ValidationError(_("Skriv en motivering när utlägget nekas. Medlemmen ser den."))
+        return note
+
+
+def _admin_input_attrs(field) -> dict:
+    """Unfold's own input classes for a plain form on an admin page.
+
+    The change form gets them from Unfold's widgets; a form the app renders
+    itself does not, and without them Unfold draws an unstyled browser control.
+    """
+    if not getattr(settings, "USE_UNFOLD", False):
+        return {}
+    from unfold.widgets import INPUT_CLASSES, TEXTAREA_CLASSES
+
+    classes = TEXTAREA_CLASSES if isinstance(field.widget, forms.Textarea) else INPUT_CLASSES
+    return {"class": " ".join(classes)}
+
+
+class _ActionForm(forms.Form):
+    """A date an action records, asked for because it is not always today."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.update(_admin_input_attrs(field))
+            if isinstance(field, forms.DateField):
+                field.widget.attrs["max"] = timezone.localdate().isoformat()
+
+    @staticmethod
+    def _not_in_future(value):
+        if value and value > timezone.localdate():
+            raise ValidationError(_("Datumet kan inte vara i framtiden."))
+        return value
+
+
+def _date_field(label, help_text):
+    # A native date picker posts ISO dates whatever the admin language, and the
+    # Finnish input formats would not accept them, so ISO is named outright.
+    return forms.DateField(
+        label=label,
+        help_text=help_text,
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+
+
+class DecisionForm(_ActionForm):
+    reviewed_at = _date_field(
+        _("Beslutsdatum"),
+        _("Dagen styrelsen fattade beslutet, till exempel mötesdatumet. Det skrivs på blanketten."),
+    )
+    decision_note = forms.CharField(
+        label=_("Motivering"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        help_text=_("Visas för medlemmen på sidan Kostnadsersättningar. Krävs när utlägget nekas."),
+    )
+
+    def __init__(self, *args, note_required=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["decision_note"].required = note_required
+
+    def clean_reviewed_at(self):
+        return self._not_in_future(self.cleaned_data["reviewed_at"])
+
+    def clean_decision_note(self):
+        return self.cleaned_data["decision_note"].strip()
+
+
+class PaymentForm(_ActionForm):
+    paid_at = _date_field(_("Betald"), _("Dagen beloppet betalades ut."))
+
+    def clean_paid_at(self):
+        return self._not_in_future(self.cleaned_data["paid_at"])
+
+
+class ArchiveFilter(admin.SimpleListFilter):
+    """Keep paid claims out of the working list.
+
+    A paid claim needs nothing more, so the list opens on the claims that still
+    do and the paid ones are one click away. Django labels the unfiltered choice
+    "All", which here is the unpaid list, so the first choice is renamed.
+    """
+
+    title = _("Arkiv")
+    parameter_name = "archive"
+
+    def lookups(self, request, model_admin):
+        return (("paid", _("Betalda")), ("all", _("Alla")))
+
+    def choices(self, changelist):
+        choices = super().choices(changelist)
+        yield {**next(choices), "display": _("Obetalda")}
+        yield from choices
+
+    def queryset(self, request, queryset):
+        if self.value() == "paid":
+            return queryset.filter(paid_at__isnull=False)
+        if self.value() == "all":
+            return queryset
+        return queryset.filter(paid_at__isnull=True)
 
 
 class SignedFilter(admin.SimpleListFilter):
@@ -236,8 +358,9 @@ class ExpenseClaimAdmin(ModelAdmin):
         "submitted_at",
         "pdf_ready",
         "signed",
+        "paid_at",
     )
-    list_filter = ("status", "payment_method", SignedFilter)
+    list_filter = (ArchiveFilter, "status", "payment_method", SignedFilter)
     list_select_related = ("submitted_by", "reviewed_by")
     search_fields = (
         "recipient_name",
@@ -247,9 +370,15 @@ class ExpenseClaimAdmin(ModelAdmin):
         "submitted_by__username",
     )
     date_hierarchy = "submitted_at"
+    # The decision is made, and undone, only through the actions, which write the
+    # date, the decider and the reason together; editing one of them here could
+    # leave the reason or the date of an earlier decision under a new one.
     readonly_fields = (
         "submitted_by",
         "submitted_at",
+        "status",
+        "reviewed_by",
+        "reviewed_at",
         "signature_link",
         "signed_by",
         "treasurer_signature_date",
@@ -267,14 +396,26 @@ class ExpenseClaimAdmin(ModelAdmin):
         "status",
         "reviewed_by",
         "reviewed_at",
+        "decision_note",
         "signature_link",
         "signed_by",
         "treasurer_signature_date",
+        "paid_at",
         "pdf_download_link",
         "pdf_generated_at",
     )
     inlines = (ExpenseReceiptInline,)
-    actions = ("mark_approved", "mark_rejected", "stamp_signature", "clear_signature", "regenerate_pdf")
+    actions = (
+        "mark_approved",
+        "mark_rejected",
+        "reset_decision",
+        "stamp_signature",
+        "mark_paid",
+        "clear_signature",
+        "regenerate_pdf",
+    )
+    # The site page is the member's own; the admin change page is the reviewer's.
+    view_on_site = False
 
     # The values the signed PDF is drawn from. Once a claim carries a signature
     # the change form shows them read-only: a regenerated PDF would otherwise put
@@ -286,9 +427,6 @@ class ExpenseClaimAdmin(ModelAdmin):
         "amount",
         "payment_method",
         "bank_account",
-        "status",
-        "reviewed_by",
-        "reviewed_at",
     )
 
     def get_readonly_fields(self, request, obj=None):
@@ -309,15 +447,10 @@ class ExpenseClaimAdmin(ModelAdmin):
             return
         obj.save(update_fields=changed_fields)
         # The stored PDF has to be redrawn from the new values, after the admin's
-        # transaction commits so the worker cannot read the old row.
-        transaction.on_commit(lambda: self._rebuild_pdf(request, obj))
-
-    def get_view_on_site_url(self, obj=None):
-        # With EXPENSES_ENABLED=False the detail route is not mounted, and the
-        # admin shortcut would call get_absolute_url() and raise NoReverseMatch.
-        if obj is not None and _reverse_or_none("expenses:detail", obj.pk) is None:
-            return None
-        return super().get_view_on_site_url(obj)
+        # transaction commits so the worker cannot read the old row. The note and
+        # the paid date are not on the form, so changing only them rebuilds nothing.
+        if set(changed_fields) & set(RENDERED_FIELDS):
+            transaction.on_commit(lambda: self._rebuild_pdf(request, obj))
 
     def _queue_pdf(self, claim) -> bool:
         try:
@@ -439,10 +572,14 @@ class ExpenseClaimAdmin(ModelAdmin):
 
     @admin.action(description=_("Ta bort signaturen"), permissions=["change"])
     def clear_signature(self, request, queryset):
-        cleared = failed = not_signed = 0
+        cleared = failed = not_signed = paid = 0
         for claim in queryset:
             if claim.signature_id is None:
                 not_signed += 1
+                continue
+            if claim.paid_at is not None:
+                # Paid means signed; the payment date comes off first.
+                paid += 1
                 continue
             previous = (claim.signature_id, claim.signed_by_id, claim.treasurer_signature_date)
             claim.signature = None
@@ -468,6 +605,15 @@ class ExpenseClaimAdmin(ModelAdmin):
             self.message_user(
                 request,
                 format_lazy(_("{count} utlägg var inte signerade."), count=not_signed),
+                level=messages.WARNING,
+            )
+        if paid:
+            self.message_user(
+                request,
+                format_lazy(
+                    _("{count} utlägg är betalda och behöll signaturen. Ta bort betalningsdatumet först."),
+                    count=paid,
+                ),
                 level=messages.WARNING,
             )
         if failed:
@@ -499,17 +645,121 @@ class ExpenseClaimAdmin(ModelAdmin):
                 level=messages.WARNING,
             )
 
+    def _ask(self, request, queryset, form, action, title, button):
+        """The page between choosing an action and running it, with its form.
+
+        It posts the same action and selection back with ``apply`` set, which is
+        when the action runs. Cancelling is a plain link back to the list.
+        """
+        context = {
+            **self.admin_site.each_context(request),
+            "title": title,
+            "opts": self.model._meta,
+            "form": form,
+            "claims": queryset,
+            "action": action,
+            "button": button,
+            "action_checkbox_name": admin.helpers.ACTION_CHECKBOX_NAME,
+        }
+        return TemplateResponse(request, "admin/expenses/expenseclaim/action_form.html", context)
+
     @admin.action(description=_("Godkänn valda utlägg"), permissions=["change"])
     def mark_approved(self, request, queryset):
-        self._mark_reviewed(request, queryset, ExpenseClaim.STATUS_APPROVED, _("godkända"))
+        return self._decide(request, queryset, ExpenseClaim.STATUS_APPROVED)
 
     @admin.action(description=_("Neka valda utlägg"), permissions=["change"])
     def mark_rejected(self, request, queryset):
-        self._mark_reviewed(request, queryset, ExpenseClaim.STATUS_REJECTED, _("nekade"))
+        return self._decide(request, queryset, ExpenseClaim.STATUS_REJECTED)
 
-    def _mark_reviewed(self, request, queryset, status: str, label) -> None:
+    def _decide(self, request, queryset, status: str):
+        rejecting = status == ExpenseClaim.STATUS_REJECTED
+        form = DecisionForm(
+            request.POST if "apply" in request.POST else None,
+            note_required=rejecting,
+            initial={"reviewed_at": timezone.localdate()},
+        )
+        if not form.is_bound or not form.is_valid():
+            if rejecting:
+                return self._ask(request, queryset, form, "mark_rejected", _("Neka valda utlägg"), _("Neka"))
+            return self._ask(request, queryset, form, "mark_approved", _("Godkänn valda utlägg"), _("Godkänn"))
+        label = _("nekade") if rejecting else _("godkända")
+        self._mark_reviewed(request, queryset, status, label, **form.cleaned_data)
+        return None
+
+    @admin.action(description=_("Markera valda som betalda"), permissions=["change"])
+    def mark_paid(self, request, queryset):
+        form = PaymentForm(
+            request.POST if "apply" in request.POST else None,
+            initial={"paid_at": timezone.localdate()},
+        )
+        if not form.is_bound or not form.is_valid():
+            return self._ask(
+                request, queryset, form, "mark_paid", _("Markera valda som betalda"), _("Markera som betalda")
+            )
+        selected = [claim.pk for claim in queryset]
+        # Only a signed claim can be paid, and a payment already recorded is not
+        # moved. The paid date is not on the PDF, so nothing is rebuilt.
+        paid = ExpenseClaim.objects.filter(
+            pk__in=selected,
+            status=ExpenseClaim.STATUS_APPROVED,
+            signature__isnull=False,
+            paid_at__isnull=True,
+        ).update(paid_at=form.cleaned_data["paid_at"])
+        self.message_user(
+            request,
+            format_lazy(_("{count} utlägg markerade som betalda och arkiverade."), count=paid),
+            level=messages.SUCCESS if paid else messages.WARNING,
+        )
+        if len(selected) > paid:
+            self.message_user(
+                request,
+                format_lazy(
+                    _("{count} utlägg hoppades över eftersom de inte var signerade eller redan var betalda."),
+                    count=len(selected) - paid,
+                ),
+                level=messages.WARNING,
+            )
+        return None
+
+    @admin.action(description=_("Återställ valda till Väntar"), permissions=["change"])
+    def reset_decision(self, request, queryset):
+        """Undo a decision so it can be made again, with its own date and reason.
+
+        A signed claim is skipped: its PDF carries the decision, so the signing
+        comes off first. The PDF is rebuilt because it prints the decision date.
+        """
+        reset = []
+        for claim in queryset.exclude(status=ExpenseClaim.STATUS_PENDING).filter(signature__isnull=True):
+            updated = (
+                ExpenseClaim.objects.filter(pk=claim.pk, signature__isnull=True)
+                .exclude(status=ExpenseClaim.STATUS_PENDING)
+                .update(status=ExpenseClaim.STATUS_PENDING, reviewed_by=None, reviewed_at=None, decision_note="")
+            )
+            if updated:
+                reset.append(claim.pk)
+        if reset:
+
+            def rebuild_reset() -> None:
+                self._rebuild_decided(request, tuple(reset))
+
+            transaction.on_commit(rebuild_reset)
+        self.message_user(
+            request,
+            format_lazy(_("{count} utlägg återställda till Väntar."), count=len(reset)),
+            level=messages.SUCCESS if reset else messages.WARNING,
+        )
+        skipped = queryset.count() - len(reset)
+        if skipped:
+            self.message_user(
+                request,
+                format_lazy(
+                    _("{count} utlägg hoppades över eftersom de väntade redan eller var signerade."), count=skipped
+                ),
+                level=messages.WARNING,
+            )
+
+    def _mark_reviewed(self, request, queryset, status: str, label, reviewed_at, decision_note) -> None:
         """Decide the pending claims only; a decision is not overwritten silently."""
-        reviewed_at = timezone.localdate()
         decided = []
         for claim in queryset.filter(status=ExpenseClaim.STATUS_PENDING):
             # The update is conditional so a concurrent decision is counted as
@@ -518,6 +768,7 @@ class ExpenseClaimAdmin(ModelAdmin):
                 status=status,
                 reviewed_by_id=request.user.pk,
                 reviewed_at=reviewed_at,
+                decision_note=decision_note,
             )
             if updated:
                 decided.append(claim.pk)
@@ -538,7 +789,13 @@ class ExpenseClaimAdmin(ModelAdmin):
         if skipped:
             self.message_user(
                 request,
-                format_lazy(_("{count} utlägg hoppades över eftersom de redan hade behandlats."), count=skipped),
+                format_lazy(
+                    _(
+                        "{count} utlägg hoppades över eftersom de redan hade behandlats. "
+                        "Återställ dem till Väntar för att ändra beslutet."
+                    ),
+                    count=skipped,
+                ),
                 level=messages.WARNING,
             )
 

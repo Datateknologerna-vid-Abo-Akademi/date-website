@@ -1,5 +1,7 @@
 {% load i18n %}
-{% if claim.status == 'pending' %}
+{% if claim.paid_at %}
+  <span class="badge bg-info text-dark">{% translate "Betald" %}</span>
+{% elif claim.status == 'pending' %}
   <span class="badge bg-warning text-dark">{% translate "Väntar" %}</span>
 {% elif claim.status == 'approved' %}
   <span class="badge bg-success">{% translate "Godkänd" %}</span>

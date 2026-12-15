@@ -1132,7 +1132,7 @@ msgstr "tilaukset"
 
 #: members/models.py:141
 msgid "Betald"
-msgstr "Uusiutuu"
+msgstr "Maksettu"
 
 #: members/models.py:143
 msgid "Betald summa"
@@ -4759,3 +4759,107 @@ msgstr "Poista valinta kaikista käyttöoikeusalueista, joita et halua myöntä�
 
 msgid "Auktoriseringsfel"
 msgstr "Valtuutusvirhe"
+
+# Expenses: decision, payment and signature size
+
+msgid "Beslutsdatum"
+msgstr "Päätöspäivä"
+
+msgid "Motivering"
+msgstr "Perustelu"
+
+msgid "Visas för medlemmen på sidan Kostnadsersättningar. Krävs när utlägget nekas."
+msgstr "Näytetään jäsenelle Kulukorvaukset-sivulla. Pakollinen, kun kulukorvaus hylätään."
+
+msgid "Dagen beloppet betalades ut. En betald kostnadsersättning flyttas till arkivet."
+msgstr "Päivä, jolloin summa maksettiin. Maksettu kulukorvaus siirtyy arkistoon."
+
+msgid "Bara en signerad kostnadsersättning kan markeras som betald."
+msgstr "Vain allekirjoitetun kulukorvauksen voi merkitä maksetuksi."
+
+msgid "Storlek (%)"
+msgstr "Koko (%)"
+
+msgid "Hur stor signaturen ritas på blanketten, 50–150 %. Beskär bilden tätt runt namnteckningen, spara och förhandsgranska innan du aktiverar den."
+msgstr "Kuinka suurena allekirjoitus piirretään lomakkeelle, 50–150 %. Rajaa kuva tiiviisti nimikirjoituksen ympäriltä, tallenna ja esikatsele se ennen kuin aktivoit sen."
+
+msgid "På blanketten"
+msgstr "Lomakkeella"
+
+msgid "Spara signaturen för att förhandsgranska den på blanketten."
+msgstr "Tallenna allekirjoitus, niin voit esikatsella sitä lomakkeella."
+
+msgid "Förhandsgranska på blanketten"
+msgstr "Esikatsele lomakkeella"
+
+msgid "Skriv en motivering när utlägget nekas. Medlemmen ser den."
+msgstr "Kirjoita perustelu, kun kulukorvaus hylätään. Jäsen näkee sen."
+
+msgid "Datumet kan inte vara i framtiden."
+msgstr "Päivämäärä ei voi olla tulevaisuudessa."
+
+msgid "Dagen styrelsen fattade beslutet, till exempel mötesdatumet. Det skrivs på blanketten."
+msgstr "Päivä, jona hallitus teki päätöksen, esimerkiksi kokouspäivä. Se tulostetaan lomakkeelle."
+
+msgid "Dagen beloppet betalades ut."
+msgstr "Päivä, jolloin summa maksettiin."
+
+msgid "Betalda"
+msgstr "Maksetut"
+
+msgid "Alla"
+msgstr "Kaikki"
+
+msgid "Obetalda"
+msgstr "Maksamattomat"
+
+msgid "{count} utlägg är betalda och behöll signaturen. Ta bort betalningsdatumet först."
+msgstr "{count} kulukorvausta on maksettu, ja ne säilyttivät allekirjoituksensa. Poista ensin maksupäivä."
+
+msgid "Neka"
+msgstr "Hylkää"
+
+msgid "Markera valda som betalda"
+msgstr "Merkitse valitut kulukorvaukset maksetuiksi"
+
+msgid "Markera som betalda"
+msgstr "Merkitse maksetuiksi"
+
+msgid "{count} utlägg markerade som betalda och arkiverade."
+msgstr "{count} kulukorvausta merkitty maksetuiksi ja arkistoitu."
+
+msgid "{count} utlägg hoppades över eftersom de inte var signerade eller redan var betalda."
+msgstr "{count} kulukorvausta ohitettiin, koska niitä ei ollut allekirjoitettu tai ne oli jo maksettu."
+
+msgid "Ny kostnadsersättning #%(pk)s: %(amount)s EUR"
+msgstr "Uusi kulukorvaus #%(pk)s: %(amount)s EUR"
+
+msgid "Styrelsen har nekat kostnadsersättningen."
+msgstr "Hallitus on hylännyt kulukorvauksen."
+
+msgid "Kostnadsersättningen betalades ut %(date)s."
+msgstr "Kulukorvaus maksettiin %(date)s."
+
+msgid "Styrelsen har godkänt kostnadsersättningen. Beloppet betalas ut enligt den valda betalningsmetoden."
+msgstr "Hallitus on hyväksynyt kulukorvauksen. Summa maksetaan valitsemallasi maksutavalla."
+
+msgid "En ny kostnadsersättning väntar på styrelsens beslut."
+msgstr "Uusi kulukorvaus odottaa hallituksen päätöstä."
+
+msgid "Nummer"
+msgstr "Numero"
+
+msgid "Kvittona och kontonumret finns i admin, där beslutet också registreras:"
+msgstr "Kuitit ja tilinumero ovat ylläpidossa, jossa myös päätös kirjataan:"
+
+msgid "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
+msgstr "{count} kulukorvausta ohitettiin, koska ne oli jo käsitelty. Palauta ne odottaviksi muuttaaksesi päätöstä."
+
+msgid "Återställ valda till Väntar"
+msgstr "Palauta valitut odottaviksi"
+
+msgid "{count} utlägg återställda till Väntar."
+msgstr "{count} kulukorvausta palautettiin odottaviksi."
+
+msgid "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
+msgstr "{count} kulukorvausta ohitettiin, koska ne odottivat jo tai oli allekirjoitettu."

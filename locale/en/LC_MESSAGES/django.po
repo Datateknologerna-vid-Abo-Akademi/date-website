@@ -4735,3 +4735,107 @@ msgstr "Untick any scopes you do not want to grant to the client. Write access n
 
 msgid "Auktoriseringsfel"
 msgstr "Authorization error"
+
+# Expenses: decision, payment and signature size
+
+msgid "Beslutsdatum"
+msgstr "Decision date"
+
+msgid "Motivering"
+msgstr "Reason"
+
+msgid "Visas för medlemmen på sidan Kostnadsersättningar. Krävs när utlägget nekas."
+msgstr "Shown to the member on the Expense claims page. Required when the claim is rejected."
+
+msgid "Dagen beloppet betalades ut. En betald kostnadsersättning flyttas till arkivet."
+msgstr "The day the amount was paid out. A paid claim moves to the archive."
+
+msgid "Bara en signerad kostnadsersättning kan markeras som betald."
+msgstr "Only a signed claim can be marked as paid."
+
+msgid "Storlek (%)"
+msgstr "Size (%)"
+
+msgid "Hur stor signaturen ritas på blanketten, 50–150 %. Beskär bilden tätt runt namnteckningen, spara och förhandsgranska innan du aktiverar den."
+msgstr "How large the signature is drawn on the form, 50–150 %. Crop the picture tight around the signature, then save and preview it before you activate it."
+
+msgid "På blanketten"
+msgstr "On the form"
+
+msgid "Spara signaturen för att förhandsgranska den på blanketten."
+msgstr "Save the signature to preview it on the form."
+
+msgid "Förhandsgranska på blanketten"
+msgstr "Preview on the form"
+
+msgid "Skriv en motivering när utlägget nekas. Medlemmen ser den."
+msgstr "Write a reason when the claim is rejected. The member sees it."
+
+msgid "Datumet kan inte vara i framtiden."
+msgstr "The date cannot be in the future."
+
+msgid "Dagen styrelsen fattade beslutet, till exempel mötesdatumet. Det skrivs på blanketten."
+msgstr "The day the board made the decision, for example the meeting date. It is printed on the form."
+
+msgid "Dagen beloppet betalades ut."
+msgstr "The day the amount was paid out."
+
+msgid "Betalda"
+msgstr "Paid"
+
+msgid "Alla"
+msgstr "All"
+
+msgid "Obetalda"
+msgstr "Unpaid"
+
+msgid "{count} utlägg är betalda och behöll signaturen. Ta bort betalningsdatumet först."
+msgstr "{count} claims are paid and kept their signature. Remove the payment date first."
+
+msgid "Neka"
+msgstr "Reject"
+
+msgid "Markera valda som betalda"
+msgstr "Mark selected claims as paid"
+
+msgid "Markera som betalda"
+msgstr "Mark as paid"
+
+msgid "{count} utlägg markerade som betalda och arkiverade."
+msgstr "{count} claims marked as paid and archived."
+
+msgid "{count} utlägg hoppades över eftersom de inte var signerade eller redan var betalda."
+msgstr "{count} claims were skipped because they were not signed or were already paid."
+
+msgid "Ny kostnadsersättning #%(pk)s: %(amount)s EUR"
+msgstr "New expense claim #%(pk)s: %(amount)s EUR"
+
+msgid "Styrelsen har nekat kostnadsersättningen."
+msgstr "The board has rejected the claim."
+
+msgid "Kostnadsersättningen betalades ut %(date)s."
+msgstr "The claim was paid out on %(date)s."
+
+msgid "Styrelsen har godkänt kostnadsersättningen. Beloppet betalas ut enligt den valda betalningsmetoden."
+msgstr "The board has approved the claim. The amount is paid out with the payment method you chose."
+
+msgid "En ny kostnadsersättning väntar på styrelsens beslut."
+msgstr "A new expense claim is waiting for the board's decision."
+
+msgid "Nummer"
+msgstr "Number"
+
+msgid "Kvittona och kontonumret finns i admin, där beslutet också registreras:"
+msgstr "The receipts and the account number are in the admin, where the decision is also recorded:"
+
+msgid "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
+msgstr "{count} claims were skipped because they had already been reviewed. Reset them to pending to change the decision."
+
+msgid "Återställ valda till Väntar"
+msgstr "Reset selected to pending"
+
+msgid "{count} utlägg återställda till Väntar."
+msgstr "{count} claims reset to pending."
+
+msgid "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
+msgstr "{count} claims were skipped because they were already pending or were signed."

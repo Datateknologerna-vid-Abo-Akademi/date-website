@@ -1,5 +1,6 @@
 import io
 import logging
+from decimal import Decimal
 from pathlib import Path
 
 from celery import shared_task
@@ -131,8 +132,32 @@ def generate_expense_pdf(expense_id: int) -> None:
         return
 
     state = render_state(expense)
-    document = _build_document(expense)
+    document = _build_document(expense, list(expense.receipts.all()))
     _store_pdf(expense, state, document)
+
+
+def build_signature_preview(signature) -> bytes:
+    """The claim form as it prints when signed with ``signature``.
+
+    The treasurer checks the size on the real layout before activating the
+    signature, so the preview is the same document with sample values instead of
+    a separate drawing that could drift from it. Nothing is stored.
+    """
+    from .models import ExpenseClaim
+
+    today = timezone.localdate()
+    sample = ExpenseClaim(
+        recipient_name="Exempel Exempelsson",
+        description="Förhandsgranskning av signaturen",
+        amount=Decimal("25.50"),
+        payment_method=ExpenseClaim.PAYMENT_BANK,
+        bank_account="FI21 1234 5600 0007 85",
+        status=ExpenseClaim.STATUS_APPROVED,
+        reviewed_at=today,
+        signature=signature,
+        treasurer_signature_date=today,
+    )
+    return _build_document(sample, [])
 
 
 def _delete_quietly(storage, name: str, claim_id: int, moment: str) -> None:
@@ -350,8 +375,7 @@ def _header_layout(association_name: str) -> tuple[int, tuple[float, float, floa
     return name_size, (logo_left, LOGO_BOTTOM, draw_width, draw_height)
 
 
-def _build_document(expense) -> bytes:
-    receipts = list(expense.receipts.all())
+def _build_document(expense, receipts) -> bytes:
     buffer = io.BytesIO()
     canvas_ = canvas.Canvas(buffer, pagesize=A4)
 
@@ -525,6 +549,9 @@ def _draw_claim_signature(canvas_, expense, x: float, y: float) -> None:
     signature = expense.signature
     if signature is None:
         return
+    # A signature that has signed a claim cannot change its size any more, so a
+    # rebuilt old PDF draws it exactly as it was signed.
+    scale = signature.scale / 100
     try:
         with signature.image.open("rb") as file_handle:
             image = ImageReader(io.BytesIO(file_handle.read()))
@@ -532,8 +559,9 @@ def _draw_claim_signature(canvas_, expense, x: float, y: float) -> None:
             image,
             x + 2,
             y - RULE_DROP,
-            width=SIGNATURE_WIDTH,
-            height=SIGNATURE_HEIGHT,
+            # A wide signature at a large size stops at the right margin.
+            width=min(SIGNATURE_WIDTH * scale, PAGE_WIDTH - MARGIN - x - 2),
+            height=SIGNATURE_HEIGHT * scale,
             preserveAspectRatio=True,
             anchor="sw",
             mask="auto",
