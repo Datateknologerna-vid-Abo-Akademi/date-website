@@ -4795,3 +4795,80 @@ msgstr "{count} utlägg återställda till Väntar."
 
 msgid "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
 msgstr "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
+
+msgid "Godkänn kostnadsersättningen"
+msgstr "Godkänn kostnadsersättningen"
+
+msgid "{count} utlägg markerade som godkända."
+msgstr "{count} utlägg markerade som godkända."
+
+msgid "{count} utlägg hoppades över eftersom de inte väntade på beslut."
+msgstr "{count} utlägg hoppades över eftersom de inte väntade på beslut."
+
+msgid "Neka kostnadsersättningen"
+msgstr "Neka kostnadsersättningen"
+
+msgid "{count} utlägg markerade som nekade."
+msgstr "{count} utlägg markerade som nekade."
+
+msgid "Signera"
+msgstr "Signera"
+
+msgid "{count} utlägg hoppades över eftersom de inte var godkända eller redan var signerade."
+msgstr "{count} utlägg hoppades över eftersom de inte var godkända eller redan var signerade."
+
+msgid "Markera betald"
+msgstr "Markera betald"
+
+msgid "Markera som betald"
+msgstr "Markera som betald"
+
+msgid "Återställ till Väntar"
+msgstr "Återställ till Väntar"
+
+msgid "Beslutet, beslutsdatumet och motiveringen tas bort, så att utlägget kan behandlas på nytt."
+msgstr "Beslutet, beslutsdatumet och motiveringen tas bort, så att utlägget kan behandlas på nytt."
+
+msgid "Signaturen tas bort och PDF:en ritas om utan den. Sedan kan uppgifterna rättas."
+msgstr "Signaturen tas bort och PDF:en ritas om utan den. Sedan kan uppgifterna rättas."
+
+msgid "Ångra betalningen"
+msgstr "Ångra betalningen"
+
+msgid "{count} betalningar ångrade."
+msgstr "{count} betalningar ångrade."
+
+msgid "{count} utlägg hoppades över eftersom de inte var betalda."
+msgstr "{count} utlägg hoppades över eftersom de inte var betalda."
+
+msgid "Betalningsdatumet tas bort och utlägget flyttas tillbaka från arkivet."
+msgstr "Betalningsdatumet tas bort och utlägget flyttas tillbaka från arkivet."
+
+msgid "Nästa steg"
+msgstr "Nästa steg"
+
+msgid "Signaturen {name} stämplas på blanketten med dagens datum."
+msgstr "Signaturen {name} stämplas på blanketten med dagens datum."
+
+msgid "{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."
+msgstr "{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har godkänts"
+msgstr "Din kostnadsersättning #%(pk)s har godkänts"
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har nekats"
+msgstr "Din kostnadsersättning #%(pk)s har nekats"
+
+msgid "Styrelsen har godkänt din kostnadsersättning."
+msgstr "Styrelsen har godkänt din kostnadsersättning."
+
+msgid "Styrelsen har nekat din kostnadsersättning."
+msgstr "Styrelsen har nekat din kostnadsersättning."
+
+msgid "Du ser kostnadsersättningen och beslutet här:"
+msgstr "Du ser kostnadsersättningen och beslutet här:"
+
+msgid "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. Välj dem under Arkiv → Alla och kör Generera PDF på nytt."
+msgstr "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. Välj dem under Arkiv → Alla och kör Generera PDF på nytt."

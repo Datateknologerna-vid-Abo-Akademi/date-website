@@ -4863,3 +4863,80 @@ msgstr "{count} kulukorvausta palautettiin odottaviksi."
 
 msgid "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
 msgstr "{count} kulukorvausta ohitettiin, koska ne odottivat jo tai oli allekirjoitettu."
+
+msgid "Godkänn kostnadsersättningen"
+msgstr "Hyväksy kulukorvaus"
+
+msgid "{count} utlägg markerade som godkända."
+msgstr "{count} kulukorvausta merkitty hyväksytyiksi."
+
+msgid "{count} utlägg hoppades över eftersom de inte väntade på beslut."
+msgstr "{count} kulukorvausta ohitettiin, koska ne eivät odottaneet päätöstä."
+
+msgid "Neka kostnadsersättningen"
+msgstr "Hylkää kulukorvaus"
+
+msgid "{count} utlägg markerade som nekade."
+msgstr "{count} kulukorvausta merkitty hylätyiksi."
+
+msgid "Signera"
+msgstr "Allekirjoita"
+
+msgid "{count} utlägg hoppades över eftersom de inte var godkända eller redan var signerade."
+msgstr "{count} kulukorvausta ohitettiin, koska niitä ei ollut hyväksytty tai ne oli jo allekirjoitettu."
+
+msgid "Markera betald"
+msgstr "Merkitse maksetuksi"
+
+msgid "Markera som betald"
+msgstr "Merkitse maksetuksi"
+
+msgid "Återställ till Väntar"
+msgstr "Palauta odottavaksi"
+
+msgid "Beslutet, beslutsdatumet och motiveringen tas bort, så att utlägget kan behandlas på nytt."
+msgstr "Päätös, päätöspäivä ja perustelu poistetaan, jotta kulukorvaus voidaan käsitellä uudelleen."
+
+msgid "Signaturen tas bort och PDF:en ritas om utan den. Sedan kan uppgifterna rättas."
+msgstr "Allekirjoitus poistetaan ja PDF piirretään uudelleen ilman sitä. Sen jälkeen tietoja voi korjata."
+
+msgid "Ångra betalningen"
+msgstr "Peru maksu"
+
+msgid "{count} betalningar ångrade."
+msgstr "{count} maksua peruttu."
+
+msgid "{count} utlägg hoppades över eftersom de inte var betalda."
+msgstr "{count} kulukorvausta ohitettiin, koska niitä ei ollut maksettu."
+
+msgid "Betalningsdatumet tas bort och utlägget flyttas tillbaka från arkivet."
+msgstr "Maksupäivä poistetaan ja kulukorvaus siirtyy takaisin arkistosta."
+
+msgid "Nästa steg"
+msgstr "Seuraava vaihe"
+
+msgid "Signaturen {name} stämplas på blanketten med dagens datum."
+msgstr "Allekirjoitus {name} leimataan lomakkeeseen tämän päivän päivämäärällä."
+
+msgid "{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."
+msgstr "{count} kulukorvausta ei voitu muuttaa, koska PDF:ää ei voitu lisätä jonoon."
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har godkänts"
+msgstr "Kulukorvauksesi #%(pk)s on hyväksytty"
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har nekats"
+msgstr "Kulukorvauksesi #%(pk)s on hylätty"
+
+msgid "Styrelsen har godkänt din kostnadsersättning."
+msgstr "Hallitus on hyväksynyt kulukorvauksesi."
+
+msgid "Styrelsen har nekat din kostnadsersättning."
+msgstr "Hallitus on hylännyt kulukorvauksesi."
+
+msgid "Du ser kostnadsersättningen och beslutet här:"
+msgstr "Näet kulukorvauksen ja päätöksen täällä:"
+
+msgid "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. Välj dem under Arkiv → Alla och kör Generera PDF på nytt."
+msgstr "PDF:ää ei voitu lisätä jonoon kulukorvauksille {claims}, joten se ei ole ajan tasalla. Valitse ne kohdasta Arkiivi → Kaikki ja aja Luo PDF uudelleen."

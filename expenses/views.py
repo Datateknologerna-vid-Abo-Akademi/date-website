@@ -1,21 +1,15 @@
 import logging
 from mimetypes import guess_type
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.loader import render_to_string
-from django.urls import reverse
-from django.utils import translation
-from django.utils.formats import number_format
 from django.utils.translation import gettext as _
 
-from core.utils import send_email_task, site_base
-
+from .emails import notify_board
 from .forms import ExpenseClaimForm
 from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .tasks import build_signature_preview, generate_expense_pdf
@@ -60,38 +54,6 @@ def _enqueue_pdf_generation(claim_id):
         logger.exception("Could not queue PDF generation for expense claim %s", claim_id)
 
 
-def _notify_board(request, claim):
-    """Tell the board a claim is waiting; a mail problem costs the mail, not the claim.
-
-    It goes to the association's own address, where the board reviews claims,
-    and carries what is needed to put the claim on the agenda. The IBAN and the
-    receipts stay out of a shared mailbox: the link opens them in the admin. It
-    is written in the site's default language whatever the member browsed in,
-    because the board reads it, not the member. It runs after the claim is
-    committed, so nothing here can roll the submission back.
-    """
-    recipient = getattr(settings, "CONTENT_VARIABLES", {}).get("ASSOCIATION_EMAIL")
-    if not recipient:
-        return
-    try:
-        with translation.override(settings.LANGUAGE_CODE):
-            subject = _("Ny kostnadsersättning #%(pk)s: %(amount)s EUR") % {
-                "pk": claim.pk,
-                "amount": number_format(claim.amount, 2),
-            }
-            body = render_to_string(
-                "expenses/email/new_claim.txt",
-                {
-                    "claim": claim,
-                    "submitter": request.user.get_full_name().strip() or request.user.username,
-                    "admin_url": site_base(request) + reverse("admin:expenses_expenseclaim_change", args=[claim.pk]),
-                },
-            )
-        send_email_task.delay(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient])
-    except Exception:
-        logger.exception("Could not queue the board notification for expense claim %s", claim.pk)
-
-
 @login_required
 def expense_list(request):
     # The site is the member's own view, board members included: the board
@@ -115,7 +77,7 @@ def expense_create(request):
                 # The worker would otherwise race the transaction and read a
                 # claim whose receipts are not committed yet.
                 transaction.on_commit(lambda: _enqueue_pdf_generation(claim.pk))
-                transaction.on_commit(lambda: _notify_board(request, claim))
+                transaction.on_commit(lambda: notify_board(request, claim))
             messages.success(request, _("Kostnadsersättningen har skickats in."))
             return redirect("expenses:detail", pk=claim.pk)
     else:

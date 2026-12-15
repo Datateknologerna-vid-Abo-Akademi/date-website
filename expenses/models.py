@@ -107,6 +107,16 @@ class ExpenseClaim(models.Model):
         (STATUS_REJECTED, _("Nekad")),
     ]
 
+    # Where a claim is in the treasurer's workflow: the decision, then the
+    # signing, then the payment. `stage` reads it from a loaded claim and
+    # `in_stages` filters on it in the database; they describe the same states,
+    # so the admin's buttons and its guarded updates cannot disagree.
+    STAGE_PENDING = "pending"
+    STAGE_REJECTED = "rejected"
+    STAGE_APPROVED = "approved"
+    STAGE_SIGNED = "signed"
+    STAGE_PAID = "paid"
+
     recipient_name = models.CharField(
         _("Mottagare"),
         max_length=255,
@@ -206,10 +216,6 @@ class ExpenseClaim(models.Model):
                 condition=~models.Q(payment_method="bank") | models.Q(bank_account__gt=""),
                 name="expenses_expenseclaim_bank_account_required",
             ),
-            models.CheckConstraint(
-                condition=models.Q(paid_at__isnull=True) | models.Q(signature__isnull=False),
-                name="expenses_expenseclaim_paid_requires_signature",
-            ),
         ]
 
     def __str__(self):
@@ -221,17 +227,41 @@ class ExpenseClaim(models.Model):
     def get_absolute_url(self):
         return reverse("expenses:detail", args=[self.pk])
 
+    @property
+    def stage(self) -> str:
+        if self.paid_at:
+            return self.STAGE_PAID
+        if self.status != self.STATUS_APPROVED:
+            return self.status
+        return self.STAGE_SIGNED if self.signature_id else self.STAGE_APPROVED
+
+    @classmethod
+    def in_stages(cls, *stages: str) -> models.Q:
+        conditions = {
+            cls.STAGE_PENDING: models.Q(status=cls.STATUS_PENDING, paid_at__isnull=True),
+            cls.STAGE_REJECTED: models.Q(status=cls.STATUS_REJECTED, paid_at__isnull=True),
+            cls.STAGE_APPROVED: models.Q(status=cls.STATUS_APPROVED, signature__isnull=True, paid_at__isnull=True),
+            cls.STAGE_SIGNED: models.Q(status=cls.STATUS_APPROVED, signature__isnull=False, paid_at__isnull=True),
+            cls.STAGE_PAID: models.Q(paid_at__isnull=False),
+        }
+        query = models.Q(pk__in=[])
+        for stage in stages:
+            query |= conditions[stage]
+        return query
+
     def clean(self):
         super().clean()
         # A stamped claim carries the signature of the money responsible, which
         # is only meaningful on an approved claim. Changing the decision means
         # removing the signing first, so the record never says signed and
-        # rejected at once.
+        # rejected at once. Paying comes after the decision and the signing.
+        # Both are errors on the claim, not on a field: the admin shows status,
+        # signing and payment read-only, and Django refuses an error for a field
+        # the form does not have with a 500 instead of a message.
         if self.signature_id and self.status != self.STATUS_APPROVED:
-            raise ValidationError({"status": _("Ta bort signaturen innan status ändras.")})
-        # Paying comes after the decision and the signing, in that order.
+            raise ValidationError(_("Ta bort signaturen innan status ändras."))
         if self.paid_at and not self.signature_id:
-            raise ValidationError({"paid_at": _("Bara en signerad kostnadsersättning kan markeras som betald.")})
+            raise ValidationError(_("Bara en signerad kostnadsersättning kan markeras som betald."))
         if self.payment_method != self.PAYMENT_BANK:
             self.bank_account = ""
             return

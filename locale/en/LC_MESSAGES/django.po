@@ -4839,3 +4839,80 @@ msgstr "{count} claims reset to pending."
 
 msgid "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
 msgstr "{count} claims were skipped because they were already pending or were signed."
+
+msgid "Godkänn kostnadsersättningen"
+msgstr "Approve the claim"
+
+msgid "{count} utlägg markerade som godkända."
+msgstr "{count} claims marked as approved."
+
+msgid "{count} utlägg hoppades över eftersom de inte väntade på beslut."
+msgstr "{count} claims were skipped because they were not waiting for a decision."
+
+msgid "Neka kostnadsersättningen"
+msgstr "Reject the claim"
+
+msgid "{count} utlägg markerade som nekade."
+msgstr "{count} claims marked as rejected."
+
+msgid "Signera"
+msgstr "Sign"
+
+msgid "{count} utlägg hoppades över eftersom de inte var godkända eller redan var signerade."
+msgstr "{count} claims were skipped because they were not approved or were already signed."
+
+msgid "Markera betald"
+msgstr "Mark paid"
+
+msgid "Markera som betald"
+msgstr "Mark as paid"
+
+msgid "Återställ till Väntar"
+msgstr "Reset to pending"
+
+msgid "Beslutet, beslutsdatumet och motiveringen tas bort, så att utlägget kan behandlas på nytt."
+msgstr "The decision, its date and the reason are removed, so the claim can be decided again."
+
+msgid "Signaturen tas bort och PDF:en ritas om utan den. Sedan kan uppgifterna rättas."
+msgstr "The signature is removed and the PDF is redrawn without it. Then the details can be corrected."
+
+msgid "Ångra betalningen"
+msgstr "Undo the payment"
+
+msgid "{count} betalningar ångrade."
+msgstr "{count} payments undone."
+
+msgid "{count} utlägg hoppades över eftersom de inte var betalda."
+msgstr "{count} claims were skipped because they were not paid."
+
+msgid "Betalningsdatumet tas bort och utlägget flyttas tillbaka från arkivet."
+msgstr "The payment date is removed and the claim moves back out of the archive."
+
+msgid "Nästa steg"
+msgstr "Next step"
+
+msgid "Signaturen {name} stämplas på blanketten med dagens datum."
+msgstr "The signature {name} is stamped on the form with today's date."
+
+msgid "{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."
+msgstr "{count} claims could not be changed because the PDF could not be queued."
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har godkänts"
+msgstr "Your expense claim #%(pk)s has been approved"
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har nekats"
+msgstr "Your expense claim #%(pk)s has been rejected"
+
+msgid "Styrelsen har godkänt din kostnadsersättning."
+msgstr "The board has approved your expense claim."
+
+msgid "Styrelsen har nekat din kostnadsersättning."
+msgstr "The board has rejected your expense claim."
+
+msgid "Du ser kostnadsersättningen och beslutet här:"
+msgstr "You can see the claim and the decision here:"
+
+msgid "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. Välj dem under Arkiv → Alla och kör Generera PDF på nytt."
+msgstr "The PDF could not be queued for {claims}, so it is not up to date. Select them under Archive → All and run Regenerate PDF."
