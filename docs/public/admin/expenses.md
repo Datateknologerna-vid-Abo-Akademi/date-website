@@ -96,7 +96,8 @@ Download the PDF and keep it with the accounting material.
 
 - A claim can only be created from the website, not from the admin. There is no add button, because a claim belongs to the member who submitted it.
 - Receipts are read-only in the admin. A wrong or missing receipt means asking the member to submit a new claim.
-- Deleting a member also deletes their claims and the stored receipt and PDF files. Export a signed PDF first if the financial record has to survive.
+- Only the treasurer or a superuser can delete a claim, signed and paid ones included.
+- Deleting a member, for example after a board decision when they leave the association, also deletes their claims and the stored receipt and PDF files. When the member has claims, it takes a superuser, or a member editor who is also in **skattmästare**; other editors are told they lack the permission for expense claims. Put the signed PDFs in the bookkeeping first, because the site keeps no copy.
 - Everything about the claims (the list, the receipts, the PDFs and the signature) is the treasurer's: a member of the **skattmästare** group. Superusers also see it. Being staff or holding expense permissions through another group gives nothing.
 - Only a superuser can put someone in **skattmästare** or take them out, on the member's page under **Grupper**; other editors do not see the group. Do it when the treasurer changes.
 - If a claim is signed while you have its page open, saving that page tells you so instead of saving; reload it and make the change again.

@@ -47,7 +47,10 @@ undone.
   and show a checkbox for it on the member page. Tick it when the member has
   completed that duty; until then the archive stays closed for them.
 - Deleting a member also deletes the rows that belong to them: payments, votes,
-  signups and authored content. Deactivate when you only want to revoke access.
+  signups, authored content and expense claims. Deactivate when you only want to
+  revoke access. A member who has expense claims can only be deleted by a
+  superuser, or by an editor who may delete members and is also in
+  **skattmästare**.
 
 ![The membership type on a member page](images/member-type.png)
 

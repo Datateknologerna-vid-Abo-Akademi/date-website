@@ -3105,7 +3105,9 @@ class TreasurerRoleTests(TemporaryMediaMixin, TestCase):
 
     def test_migrate_creates_the_role_with_the_expense_permissions(self):
         codenames = set(self.role.permissions.values_list('codename', flat=True))
-        self.assertLessEqual({'view_expenseclaim', 'change_expenseclaim', 'change_expensesignature'}, codenames)
+        self.assertLessEqual(
+            {'view_expenseclaim', 'change_expenseclaim', 'delete_expenseclaim', 'change_expensesignature'}, codenames
+        )
 
     def test_expense_permissions_outside_the_role_grant_nothing(self):
         self.login(self.board)
@@ -3311,3 +3313,52 @@ class TreasurerRoleTests(TemporaryMediaMixin, TestCase):
             {'action': 'revoke_tokens', ACTION_CHECKBOX_NAME: [token.pk]},
         )
         self.assertFalse(AccessToken.objects.filter(pk=token.pk).exists())
+
+    def paid_claim(self, member):
+        claim = make_claim(
+            member, status=ExpenseClaim.STATUS_APPROVED, reviewed_by=self.board, reviewed_at=timezone.localdate()
+        )
+        claim.signature = make_signature()
+        claim.signed_by = self.board
+        claim.treasurer_signature_date = timezone.localdate()
+        claim.paid_at = timezone.localdate()
+        claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date', 'paid_at'])
+        return claim
+
+    def test_only_the_treasurer_deletes_a_paid_claim(self):
+        claim = self.paid_claim(make_member('role-paid-owner'))
+        delete = reverse('admin:expenses_expenseclaim_delete', args=[claim.pk])
+        self.login(self.board)
+
+        self.assertEqual(self.client.post(delete, {'post': 'yes'}).status_code, 403)
+        self.assertTrue(ExpenseClaim.objects.filter(pk=claim.pk).exists())
+
+        give_treasurer_role(self.board)
+        self.client.post(delete, {'post': 'yes'})
+        self.assertFalse(ExpenseClaim.objects.filter(pk=claim.pk).exists())
+
+    def test_deleting_a_member_takes_their_claims_when_the_treasurer_does_it(self):
+        # A board decision removes the member and their claims together; the
+        # signed and paid ones may only go through the treasurer or a superuser.
+        self.board.user_permissions.add(Permission.objects.get(codename='delete_member'))
+        leaver = make_member('role-leaver')
+        claim = self.paid_claim(leaver)
+        claim.pdf.save(f'kostnadsersattning-{claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
+        stored = [Path(settings.MEDIA_ROOT, name) for name in (claim.pdf.name, make_receipt(claim).file.name)]
+        self.assertTrue(all(path.exists() for path in stored))
+        delete = reverse('admin:members_member_delete', args=[leaver.pk])
+        self.login(self.board)
+
+        page = self.client.get(delete)
+        self.assertIn(ExpenseClaim._meta.verbose_name, page.context['perms_lacking'])
+        self.assertNotContains(page, str(claim))
+        self.client.post(delete, {'post': 'yes'})
+        self.assertTrue(Member.objects.filter(pk=leaver.pk).exists())
+
+        give_treasurer_role(self.board)
+        # django-cleanup removes the files once the deletion commits.
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(delete, {'post': 'yes'})
+        self.assertFalse(Member.objects.filter(pk=leaver.pk).exists())
+        self.assertFalse(ExpenseClaim.objects.filter(pk=claim.pk).exists())
+        self.assertFalse(any(path.exists() for path in stored))
