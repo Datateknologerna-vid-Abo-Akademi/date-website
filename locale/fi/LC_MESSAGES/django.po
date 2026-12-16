@@ -4164,8 +4164,8 @@ msgstr "Kulukorvaukset"
 msgid "Skicka in ny kostnadsersättning"
 msgstr "Lähetä uusi kulukorvaus"
 
-msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
-msgstr "Tässä näet lähettämäsi kulukorvaukset ja niiden tilan. Kuitit näkyvät vain sinulle ja hallitukselle."
+msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig, skattmästaren och webbplatsens administratörer."
+msgstr "Tässä näet lähettämäsi kulukorvaukset ja niiden tilan. Kuitit näkyvät vain sinulle, rahastonhoitajalle ja sivuston ylläpitäjille."
 
 msgid "Belopp"
 msgstr "Summa"
@@ -4846,8 +4846,8 @@ msgstr "Uusi kulukorvaus odottaa hallituksen päätöstä."
 msgid "Nummer"
 msgstr "Numero"
 
-msgid "Kvittona och kontonumret finns i admin, där beslutet också registreras:"
-msgstr "Kuitit ja tilinumero ovat ylläpidossa, jossa myös päätös kirjataan:"
+msgid "Kvittona och kontonumret finns i admin, där skattmästaren registrerar beslutet:"
+msgstr "Kuitit ja tilinumero ovat ylläpidossa, jossa rahastonhoitaja kirjaa päätöksen:"
 
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
 msgstr "{count} kulukorvausta ohitettiin, koska ne oli jo käsitelty. Palauta ne odottaviksi muuttaaksesi päätöstä."

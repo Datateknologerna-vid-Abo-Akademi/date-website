@@ -4096,8 +4096,8 @@ msgstr "Kostnadsersättningar"
 msgid "Skicka in ny kostnadsersättning"
 msgstr "Skicka in ny kostnadsersättning"
 
-msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
-msgstr "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
+msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig, skattmästaren och webbplatsens administratörer."
+msgstr "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig, skattmästaren och webbplatsens administratörer."
 
 msgid "Belopp"
 msgstr "Belopp"
@@ -4778,8 +4778,8 @@ msgstr "En ny kostnadsersättning väntar på styrelsens beslut."
 msgid "Nummer"
 msgstr "Nummer"
 
-msgid "Kvittona och kontonumret finns i admin, där beslutet också registreras:"
-msgstr "Kvittona och kontonumret finns i admin, där beslutet också registreras:"
+msgid "Kvittona och kontonumret finns i admin, där skattmästaren registrerar beslutet:"
+msgstr "Kvittona och kontonumret finns i admin, där skattmästaren registrerar beslutet:"
 
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
 msgstr "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."

@@ -4140,8 +4140,8 @@ msgstr "Expense claims"
 msgid "Skicka in ny kostnadsersättning"
 msgstr "Submit a new expense claim"
 
-msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
-msgstr "Here you see your submitted claims and their status. The receipts are visible only to you and to the board."
+msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig, skattmästaren och webbplatsens administratörer."
+msgstr "Here you see your submitted claims and their status. The receipts are only visible to you, the treasurer and the site's administrators."
 
 msgid "Belopp"
 msgstr "Amount"
@@ -4822,8 +4822,8 @@ msgstr "A new expense claim is waiting for the board's decision."
 msgid "Nummer"
 msgstr "Number"
 
-msgid "Kvittona och kontonumret finns i admin, där beslutet också registreras:"
-msgstr "The receipts and the account number are in the admin, where the decision is also recorded:"
+msgid "Kvittona och kontonumret finns i admin, där skattmästaren registrerar beslutet:"
+msgstr "The receipts and the account number are in the admin, where the treasurer records the decision:"
 
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
 msgstr "{count} claims were skipped because they had already been reviewed. Reset them to pending to change the decision."

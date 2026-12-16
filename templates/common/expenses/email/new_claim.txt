@@ -9,6 +9,6 @@
 {% translate "Beskrivning" %}:
 {{ claim.description }}
 
-{% translate "Kvittona och kontonumret finns i admin, där beslutet också registreras:" %}
+{% translate "Kvittona och kontonumret finns i admin, där skattmästaren registrerar beslutet:" %}
 {{ admin_url }}
 {% endautoescape %}
