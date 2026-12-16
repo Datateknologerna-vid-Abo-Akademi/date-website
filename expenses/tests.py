@@ -16,6 +16,7 @@ from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
+from django.forms.models import model_to_dict
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone, translation
@@ -132,10 +133,26 @@ def make_member(username, **overrides):
     return Member.objects.create_user(username=username, password='pwd', email=f'{username}@example.com', **overrides)
 
 
+def give_treasurer_role(member):
+    """Put a member in the treasurer's role, which only opens the gate here.
+
+    Outside these tests the role carries every expense permission; emptied, a
+    test's own permission list decides what its user may do, as before the role.
+    Each test's transaction restores the role's permissions.
+    """
+    role = Group.objects.get(name=settings.EXPENSES_TREASURER_GROUP)
+    role.permissions.clear()
+    member.groups.add(role)
+
+
 def make_staff_member(username, permissions=()):
+    """A staff member; one given expense permissions also holds the treasurer's role,
+    without which those permissions grant nothing (expenses/auth.py)."""
     group, _created = Group.objects.get_or_create(name=settings.STAFF_GROUPS[0])
     member = make_member(username)
     member.groups.add(group)
+    if permissions:
+        give_treasurer_role(member)
     for codename in permissions:
         member.user_permissions.add(Permission.objects.get(content_type__app_label='expenses', codename=codename))
     return member
@@ -792,6 +809,7 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
 
     def test_a_reader_with_only_the_change_permission_reads_the_files_the_admin_links(self):
         changer = make_member('expenses-change-only')
+        give_treasurer_role(changer)
         changer.user_permissions.add(
             Permission.objects.get(content_type__app_label='expenses', codename='change_expenseclaim')
         )
@@ -811,6 +829,7 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
 
     def test_a_reader_with_only_the_change_signature_permission_reads_the_signature(self):
         changer = make_member('expenses-signature-changer')
+        give_treasurer_role(changer)
         changer.user_permissions.add(
             Permission.objects.get(content_type__app_label='expenses', codename='change_expensesignature')
         )
@@ -1925,7 +1944,8 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         signature = make_signature(name='Eva Skattmästare', active=True)
         claim = self.approve(self.claim)
 
-        response = self.confirm_action('stamp_signature', [claim])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.confirm_action('stamp_signature', [claim])
 
         self.assertEqual(response.status_code, 302)
         claim.refresh_from_db()
@@ -1969,17 +1989,40 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.assertContains(response, 'Ingen aktiv signatur finns')
 
     @patch('expenses.admin.generate_expense_pdf.delay', side_effect=RuntimeError('broker down'))
-    def test_stamp_signature_rolls_the_claim_back_when_the_task_cannot_be_queued(self, delay):
-        make_signature(active=True)
+    def test_a_signing_stands_when_its_pdf_cannot_be_queued(self, delay):
+        signature = make_signature(active=True)
         claim = self.approve(self.claim)
+        claim.pdf.save(f'kostnadsersattning-{claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
+        mark_pdf_current(claim)
+        model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)
+        self.assertTrue(model_admin.pdf_ready(claim))
 
-        with self.assertLogs('date', level='ERROR'):
+        # The warning is written after commit, when the test client's response
+        # is already done, so it is read from the admin call itself.
+        with (
+            patch.object(ExpenseClaimAdmin, 'message_user') as message_user,
+            self.assertLogs('date', level='ERROR'),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             self.confirm_action('stamp_signature', [claim])
 
+        url = (
+            reverse('admin:expenses_expenseclaim_changelist') + '?' + urlencode({'id__in': claim.pk, 'archive': 'all'})
+        )
+        self.assertIn(
+            f'PDF:en kunde inte köas för {claim}. '
+            f'<a href="{url.replace("&", "&amp;")}">Visa dem och kör Generera PDF på nytt.</a>',
+            [str(call.args[1]) for call in message_user.call_args_list],
+        )
+        # The link lists just that claim, whatever filter the step returned to.
+        self.assertEqual(self.client.get(url).context['cl'].result_count, 1)
+        delay.assert_called_once_with(claim.pk)
         claim.refresh_from_db()
-        self.assertIsNone(claim.signature)
-        self.assertIsNone(claim.signed_by)
-        self.assertIsNone(claim.treasurer_signature_date)
+        self.assertEqual(claim.signature, signature)
+        # The unsigned file no longer matches the claim: it is not offered for
+        # download, and the list's PDF column shows it as out of date.
+        self.assertFalse(claim.pdf_is_current)
+        self.assertFalse(model_admin.pdf_ready(claim))
 
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_clear_signature_removes_the_signing_and_rebuilds_the_pdf(self, delay):
@@ -1990,7 +2033,8 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         claim.treasurer_signature_date = timezone.localdate()
         claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date'])
 
-        self.step(claim, 'unsign')
+        with self.captureOnCommitCallbacks(execute=True):
+            self.step(claim, 'unsign')
 
         claim.refresh_from_db()
         self.assertIsNone(claim.signature)
@@ -2480,6 +2524,43 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
         self.assertIsNone(unsigned.paid_at)
         self.assertEqual(already.paid_at, self.meeting)
 
+    def test_paying_says_where_the_claim_went(self):
+        # A paid claim leaves the default list, so the message links the archive.
+        claim = self.signed_claim()
+
+        response = self.client.post(
+            reverse('admin:expenses_expenseclaim_step', args=[claim.pk, 'pay']),
+            {'apply': '1', 'paid_at': self.meeting.isoformat()},
+            follow=True,
+        )
+
+        archive = reverse('admin:expenses_expenseclaim_changelist') + '?archive=paid'
+        self.assertContains(response, f'<a href="{archive}">Visa arkivet</a>', html=True)
+
+    def test_the_archive_is_a_tab_over_the_list(self):
+        from core.admin_ui import get_tabs
+
+        url = reverse('admin:expenses_expenseclaim_changelist')
+        for query, active in (('', 'Obetalda'), ('?archive=paid', 'Betalda'), ('?archive=all', 'Alla')):
+            request = RequestFactory().get(url + query)
+            (tabs,) = get_tabs(request)
+            self.assertEqual(tabs['models'], ['expenses.expenseclaim'])
+            self.assertEqual([str(item['title']) for item in tabs['items'] if item['active'](request)], [active])
+
+    def test_a_page_drawn_before_the_signing_does_not_drop_its_edits(self):
+        # The page still had the fields the signing locked; the claim was signed
+        # before it was saved.
+        claim = self.signed_claim()
+
+        response = self.client.post(
+            reverse('admin:expenses_expenseclaim_change', args=[claim.pk]),
+            self.change_form_data(claim, recipient_name='Rättat namn'),
+        )
+
+        self.assertContains(response, 'Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan.')
+        claim.refresh_from_db()
+        self.assertNotEqual(claim.recipient_name, 'Rättat namn')
+
     def test_paying_does_not_make_the_signed_pdf_stale(self):
         claim = self.signed_claim()
         before = state_digest(render_state(claim))
@@ -2735,27 +2816,6 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
         self.assertContains(response, 'Bara en signerad kostnadsersättning kan markeras som betald.')
         self.assertContains(response, self.step_url(claim, 'unpay'))
 
-    def test_a_failed_signing_is_not_undone_after_the_claim_moved_on(self):
-        claim = make_claim(
-            self.member, status=ExpenseClaim.STATUS_APPROVED, reviewed_by=self.staff, reviewed_at=self.meeting
-        )
-
-        def paid_meanwhile(_claim_id):
-            # Another admin pays the claim while this request waits on the broker.
-            ExpenseClaim.objects.filter(pk=claim.pk).update(paid_at=self.meeting)
-            raise RuntimeError('broker down')
-
-        with (
-            patch('expenses.admin.generate_expense_pdf.delay', side_effect=paid_meanwhile),
-            self.assertLogs('date', level='ERROR'),
-        ):
-            response = self.client.post(self.step_url(claim, 'sign'), {'apply': '1'}, follow=True)
-
-        self.assertContains(response, f'PDF:en kunde inte köas för #{claim.pk}')
-        claim.refresh_from_db()
-        self.assertEqual(claim.signature, self.signature)
-        self.assertEqual(claim.paid_at, self.meeting)
-
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_a_mail_that_cannot_be_built_keeps_the_decision_and_the_rest(self, pdf):
         # With the expenses pages switched off there is no claim page to link to.
@@ -2809,6 +2869,9 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
             'receipts-MIN_NUM_FORMS': '0',
             'receipts-MAX_NUM_FORMS': '1000',
         }
+        if claim.signature_id:
+            for name in ExpenseClaimAdmin.SIGNED_CLAIM_LOCKED_FIELDS:
+                del data[name]
         data.update(overrides)
         return data
 
@@ -3014,3 +3077,237 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
 
         self.assertTrue(ExpenseClaim.objects.filter(submitted_by=self.member).exists())
         send.assert_not_called()
+
+
+class TreasurerRoleTests(TemporaryMediaMixin, TestCase):
+    """Claims are the treasurer's, and only a superuser hands out that role."""
+
+    @classmethod
+    def setUpTestData(cls):
+        # A board member who holds every expense permission, and may edit
+        # members and groups, but not the treasurer's role.
+        cls.board = make_member('role-board')
+        cls.board.groups.add(Group.objects.get_or_create(name=settings.STAFF_GROUPS[0])[0])
+        cls.board.user_permissions.add(
+            *Permission.objects.filter(content_type__app_label='expenses'),
+            *Permission.objects.filter(
+                content_type__app_label__in=('members', 'auth'),
+                codename__in=('view_member', 'change_member', 'view_group', 'add_group', 'change_group'),
+            ),
+        )
+        cls.role = Group.objects.get(name=settings.EXPENSES_TREASURER_GROUP)
+        cls.claim = make_claim(make_member('role-claimant'))
+        cls.claim.pdf.save(f'kostnadsersattning-{cls.claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
+        mark_pdf_current(cls.claim)
+
+    def login(self, user):
+        self.client.force_login(user, backend='members.backends.AuthBackend')
+
+    def test_migrate_creates_the_role_with_the_expense_permissions(self):
+        codenames = set(self.role.permissions.values_list('codename', flat=True))
+        self.assertLessEqual({'view_expenseclaim', 'change_expenseclaim', 'change_expensesignature'}, codenames)
+
+    def test_expense_permissions_outside_the_role_grant_nothing(self):
+        self.login(self.board)
+
+        self.assertEqual(self.client.get(reverse('admin:expenses_expenseclaim_changelist')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin:expenses_expensesignature_changelist')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('expenses:pdf', args=[self.claim.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('admin:index')), 'Expense claims')
+        self.assertFalse(Member.objects.get(pk=self.board.pk).has_module_perms('expenses'))
+
+    def test_the_role_gives_the_treasurer_access(self):
+        treasurer = make_member('role-treasurer')
+        treasurer.groups.add(self.role)
+        self.login(treasurer)
+
+        self.assertEqual(self.client.get(reverse('admin:expenses_expenseclaim_changelist')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('expenses:pdf', args=[self.claim.pk])).status_code, 200)
+
+    def save_member(self, editor, member, groups):
+        """Save a member's admin form as `editor`, with the groups it posts."""
+        model_admin = admin.site._registry[Member]
+        request = RequestFactory().post('/')
+        request.user = editor
+        form_class = model_admin.get_form(request, member, change=True)
+        data = {key: value for key, value in model_to_dict(member).items() if value is not None}
+        data.update(membership_type=member.membership_type_id, groups=[group.pk for group in groups])
+        form = form_class(data, instance=member)
+        if not form.is_valid():
+            return form
+        saved = model_admin.save_form(request, form, change=True)
+        model_admin.save_model(request, saved, form, change=True)
+        model_admin.save_related(request, form, [], change=True)
+        return form
+
+    def test_a_member_editor_cannot_hand_out_the_role(self):
+        member = make_member('role-candidate')
+
+        form = self.save_member(self.board, member, [self.role])
+
+        self.assertIn('groups', form.errors)
+        self.assertFalse(member.groups.filter(pk=self.role.pk).exists())
+
+    def test_a_treasurer_editing_their_own_page_keeps_the_role(self):
+        # Another editor cannot change the treasurer at all; the treasurer may
+        # edit their own page, whose form neither shows the role nor posts it.
+        treasurer = self.board
+        staff = Group.objects.get(name=settings.STAFF_GROUPS[0])
+        treasurer.groups.add(self.role)
+
+        form = self.save_member(treasurer, treasurer, [staff])
+
+        self.assertFalse(form.errors)
+        self.assertNotIn(self.role, form.fields['groups'].queryset)
+        self.assertEqual(set(treasurer.groups.all()), {self.role, staff})
+
+    def test_a_superuser_hands_out_the_role(self):
+        member = make_member('role-chosen')
+        superuser = Member.objects.create_superuser('role-superuser', 'pwd', email='role-superuser@example.com')
+
+        form = self.save_member(superuser, member, [self.role])
+
+        self.assertFalse(form.errors)
+        self.assertTrue(member.groups.filter(pk=self.role.pk).exists())
+
+    def test_a_group_editor_cannot_see_rename_or_recreate_the_role(self):
+        self.login(self.board)
+
+        changelist = self.client.get(reverse('admin:auth_group_changelist'))
+        self.assertNotContains(changelist, settings.EXPENSES_TREASURER_GROUP)
+        self.assertNotEqual(self.client.get(reverse('admin:auth_group_change', args=[self.role.pk])).status_code, 200)
+        other = Group.objects.create(name='kassakommitté')
+        self.role.delete()
+        response = self.client.post(
+            reverse('admin:auth_group_change', args=[other.pk]), {'name': settings.EXPENSES_TREASURER_GROUP}
+        )
+        self.assertContains(response, 'Bara en superanvändare kan skapa den här gruppen.')
+        self.assertFalse(Group.objects.filter(name=settings.EXPENSES_TREASURER_GROUP).exists())
+
+    def test_a_member_editor_cannot_take_over_the_treasurers_account(self):
+        # Through the account, a new email, GitHub id, password or removed 2FA
+        # would hand the editor the role without ever joining the group.
+        from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+
+        self.board.user_permissions.add(Permission.objects.get(codename='delete_member'))
+        treasurer = make_member('role-account')
+        treasurer.groups.add(self.role)
+        TOTPDevice.objects.create(user=treasurer, name='phone', confirmed=True)
+        self.login(self.board)
+        change = reverse('admin:members_member_change', args=[treasurer.pk])
+        changelist = reverse('admin:members_member_changelist')
+
+        self.assertEqual(self.client.get(change).status_code, 200)
+        self.assertEqual(self.client.post(change, {'email': 'editor@example.com'}).status_code, 403)
+        password = reverse('admin:auth_user_password_change', args=[treasurer.pk])
+        self.assertEqual(self.client.get(password).status_code, 403)
+        for action in ('disable_two_factor', 'deactivate_user'):
+            self.client.post(changelist, {'action': action, ACTION_CHECKBOX_NAME: [treasurer.pk]})
+        self.assertEqual(
+            self.client.post(
+                changelist, {'action': 'delete_selected', ACTION_CHECKBOX_NAME: [treasurer.pk], 'post': 'yes'}
+            ).status_code,
+            403,
+        )
+
+        treasurer.refresh_from_db()
+        self.assertEqual(treasurer.email, 'role-account@example.com')
+        self.assertTrue(treasurer.is_active)
+        self.assertTrue(TOTPDevice.objects.filter(user=treasurer).exists())
+
+    def test_the_async_permission_check_follows_the_same_rule(self):
+        from asgiref.sync import async_to_sync
+
+        treasurer = make_member('role-async')
+        treasurer.groups.add(self.role)
+
+        self.assertFalse(async_to_sync(Member.objects.get(pk=self.board.pk).ahas_perm)('expenses.view_expenseclaim'))
+        self.assertTrue(async_to_sync(Member.objects.get(pk=treasurer.pk).ahas_perm)('expenses.view_expenseclaim'))
+
+    def test_the_admin_log_keeps_claims_from_readers_outside_the_role(self):
+        # A log entry names the claim: its recipient and amount.
+        from django.contrib.admin.models import CHANGE, LogEntry
+        from django.contrib.contenttypes.models import ContentType
+
+        LogEntry.objects.log_actions(self.board.pk, [self.claim], CHANGE, change_message='Godkänn', single_object=True)
+        self.board.user_permissions.add(Permission.objects.get(codename='view_logentry'))
+        self.login(self.board)
+
+        response = self.client.get(reverse('admin:admin_logentry_changelist'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, str(self.claim))
+        self.assertFalse(
+            response.context['cl']
+            .queryset.filter(content_type=ContentType.objects.get_for_model(ExpenseClaim))
+            .exists()
+        )
+
+    def test_a_renamed_role_must_stay_superuser_only(self):
+        from .apps import check_treasurer_role_is_protected
+
+        self.assertEqual(check_treasurer_role_is_protected(None), [])
+        for change in ({'EXPENSES_TREASURER_GROUP': 'skattis'}, {'SUPERUSER_ONLY_GROUPS': 'skattmästare'}):
+            with self.subTest(change), override_settings(**change):
+                self.assertEqual([error.id for error in check_treasurer_role_is_protected(None)], ['expenses.E001'])
+
+    def test_a_member_viewer_cannot_deactivate_members(self):
+        from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+
+        viewer = make_member('role-viewer')
+        viewer.groups.add(Group.objects.get(name=settings.STAFF_GROUPS[0]))
+        viewer.user_permissions.add(Permission.objects.get(codename='view_member'))
+        member = make_member('role-target')
+        self.login(viewer)
+
+        self.client.post(
+            reverse('admin:members_member_changelist'),
+            {'action': 'deactivate_user', ACTION_CHECKBOX_NAME: [member.pk]},
+        )
+
+        member.refresh_from_db()
+        self.assertTrue(member.is_active)
+
+    def test_an_oauth_token_cannot_be_pointed_at_the_treasurer(self):
+        # The MCP bridge acts as the token's user: a token re-pointed in the
+        # admin would carry the editor into the role.
+        from datetime import timedelta
+
+        from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+        from django.utils import timezone
+        from oauth2_provider.models import AccessToken
+
+        self.board.user_permissions.add(
+            *Permission.objects.filter(codename__in=['view_accesstoken', 'change_accesstoken'])
+        )
+        treasurer = make_member('role-oauth')
+        treasurer.groups.add(self.role)
+        token = AccessToken.objects.create(
+            user=self.board, token='editor-token', expires=timezone.now() + timedelta(days=1), scope='read:expenses'
+        )
+        change = reverse('admin:oauth2_provider_accesstoken_change', args=[token.pk])
+        self.login(self.board)
+
+        self.assertEqual(self.client.get(change).status_code, 200)
+        # The change form, valid as posted, with only the user changed.
+        expires = timezone.localtime(token.expires)
+        self.client.post(
+            change,
+            {
+                'user': treasurer.pk,
+                'token_checksum': token.token_checksum,
+                'expires_0': expires.strftime('%Y-%m-%d'),
+                'expires_1': expires.strftime('%H:%M:%S'),
+                'scope': token.scope,
+                'resource': '[]',
+            },
+        )
+        token.refresh_from_db()
+        self.assertEqual(token.user, self.board)
+        # Revoking still works without the change permission.
+        self.client.post(
+            reverse('admin:oauth2_provider_accesstoken_changelist'),
+            {'action': 'revoke_tokens', ACTION_CHECKBOX_NAME: [token.pk]},
+        )
+        self.assertFalse(AccessToken.objects.filter(pk=token.pk).exists())

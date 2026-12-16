@@ -17,36 +17,53 @@ from oauth2_provider.admin import (
 
 from core.admin_base import ModelAdmin
 
+
+class _SuperuserEditsOnly:
+    """Only a superuser adds or changes OAuth credentials; others may still view and revoke them.
+
+    A token's user, checksum and scope are plain form fields: anyone who could
+    edit them could point their own token at the treasurer or a superuser, and
+    the MCP bridge acts as whoever the token names.
+    """
+
+    # Narrow only: the toolkit already refuses adding tokens and grants by hand.
+    def has_add_permission(self, request):
+        return request.user.is_superuser and super().has_add_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser and super().has_change_permission(request, obj)
+
+
 if getattr(settings, 'USE_UNFOLD', False):
 
-    class OAuthApplicationAdmin(ModelAdmin, ApplicationAdmin):  # type: ignore[misc]
+    class OAuthApplicationAdmin(_SuperuserEditsOnly, ModelAdmin, ApplicationAdmin):  # type: ignore[misc]
         pass
 
-    class OAuthAccessTokenAdmin(ModelAdmin, AccessTokenAdmin):  # type: ignore[misc]
+    class OAuthAccessTokenAdmin(_SuperuserEditsOnly, ModelAdmin, AccessTokenAdmin):  # type: ignore[misc]
         pass
 
-    class OAuthGrantAdmin(ModelAdmin, GrantAdmin):  # type: ignore[misc]
+    class OAuthGrantAdmin(_SuperuserEditsOnly, ModelAdmin, GrantAdmin):  # type: ignore[misc]
         pass
 
-    class OAuthIDTokenAdmin(ModelAdmin, IDTokenAdmin):  # type: ignore[misc]
+    class OAuthIDTokenAdmin(_SuperuserEditsOnly, ModelAdmin, IDTokenAdmin):  # type: ignore[misc]
         pass
 
-    class OAuthRefreshTokenAdmin(ModelAdmin, RefreshTokenAdmin):  # type: ignore[misc]
+    class OAuthRefreshTokenAdmin(_SuperuserEditsOnly, ModelAdmin, RefreshTokenAdmin):  # type: ignore[misc]
         pass
 
 else:
 
-    class OAuthApplicationAdmin(ApplicationAdmin):  # type: ignore[no-redef]
+    class OAuthApplicationAdmin(_SuperuserEditsOnly, ApplicationAdmin):  # type: ignore[no-redef]
         pass
 
-    class OAuthAccessTokenAdmin(AccessTokenAdmin):  # type: ignore[no-redef]
+    class OAuthAccessTokenAdmin(_SuperuserEditsOnly, AccessTokenAdmin):  # type: ignore[no-redef]
         pass
 
-    class OAuthGrantAdmin(GrantAdmin):  # type: ignore[no-redef]
+    class OAuthGrantAdmin(_SuperuserEditsOnly, GrantAdmin):  # type: ignore[no-redef]
         pass
 
-    class OAuthIDTokenAdmin(IDTokenAdmin):  # type: ignore[no-redef]
+    class OAuthIDTokenAdmin(_SuperuserEditsOnly, IDTokenAdmin):  # type: ignore[no-redef]
         pass
 
-    class OAuthRefreshTokenAdmin(RefreshTokenAdmin):  # type: ignore[no-redef]
+    class OAuthRefreshTokenAdmin(_SuperuserEditsOnly, RefreshTokenAdmin):  # type: ignore[no-redef]
         pass

@@ -11,6 +11,7 @@ from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, path, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.functional import Promise
 from django.utils.html import format_html, format_html_join
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.text import format_lazy
@@ -332,9 +333,6 @@ class Step:
         self.button = button
         self.title = title
         self.start = start
-        # The stage the step leaves the claim in; only an undo of a step whose
-        # rebuild failed needs it, to touch the claim only if it is still there.
-        self.end = options.get("end")
         self.values = values
         self.done = done
         self.skipped = skipped
@@ -342,9 +340,8 @@ class Step:
         self.form = options.get("form")
         self.in_list = options.get("in_list", True)
         self.style = options.get("style", "primary")
-        # When the PDF is redrawn: "commit" after the transaction, "now" with the
-        # move undone if it cannot be queued, None when the PDF does not change.
-        self.rebuild = options.get("rebuild")
+        # Whether the step changes what the PDF shows, so it is redrawn on commit.
+        self.rebuild = options.get("rebuild", False)
         self.notify_member = options.get("notify_member", False)
 
     def make_form(self, data=None):
@@ -376,7 +373,7 @@ STEPS = {
             _("{count} utlägg markerade som godkända."),
             _("{count} utlägg hoppades över eftersom de inte väntade på beslut."),
             form=DecisionForm,
-            rebuild="commit",
+            rebuild=True,
             notify_member=True,
         ),
         Step(
@@ -389,7 +386,7 @@ STEPS = {
             _("{count} utlägg hoppades över eftersom de inte väntade på beslut."),
             form=lambda data: DecisionForm(data, note_required=True),
             style="plain",
-            rebuild="commit",
+            rebuild=True,
             notify_member=True,
         ),
         Step(
@@ -404,8 +401,7 @@ STEPS = {
             },
             _("{count} utlägg signerade med signaturen {name}."),
             _("{count} utlägg hoppades över eftersom de inte var godkända eller redan var signerade."),
-            rebuild="now",
-            end=Claim.STAGE_SIGNED,
+            rebuild=True,
         ),
         Step(
             "pay",
@@ -433,7 +429,7 @@ STEPS = {
             explain=_("Beslutet, beslutsdatumet och motiveringen tas bort, så att utlägget kan behandlas på nytt."),
             in_list=False,
             style="danger",
-            rebuild="commit",
+            rebuild=True,
         ),
         Step(
             "unsign",
@@ -450,8 +446,7 @@ STEPS = {
             explain=_("Signaturen tas bort och PDF:en ritas om utan den. Sedan kan uppgifterna rättas."),
             in_list=False,
             style="danger",
-            rebuild="now",
-            end=Claim.STAGE_APPROVED,
+            rebuild=True,
         ),
         Step(
             "unpay",
@@ -622,6 +617,26 @@ class ExpenseClaimAdmin(ModelAdmin):
             readonly.append("decision_note")
         return readonly
 
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        if not (
+            request.method == "POST"
+            and obj is not None
+            and obj.signature_id is not None
+            and any(name in request.POST for name in self.SIGNED_CLAIM_LOCKED_FIELDS)
+        ):
+            return form
+
+        # The page was drawn before the claim was signed, so it still posts the
+        # values the signing locked. The form no longer has those fields and
+        # would save without them, dropping the edits without a word.
+        class StalePageForm(form):  # type: ignore[valid-type, misc]
+            def clean(self):
+                self.add_error(None, _("Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."))
+                return super().clean()
+
+        return StalePageForm
+
     def get_fields(self, request, obj=None):
         fields = super().get_fields(request, obj)
         if obj is None or not self.has_change_permission(request, obj):
@@ -677,11 +692,24 @@ class ExpenseClaimAdmin(ModelAdmin):
 
     def _rebuild_pdf(self, request, claim) -> None:
         if not self._queue_pdf(claim):
-            self.message_user(
-                request,
-                format_lazy(_("PDF-generering kunde inte startas för {count} utlägg."), count=1),
-                level=messages.WARNING,
-            )
+            self._warn_unqueued(request, [claim])
+
+    def _warn_unqueued(self, request, claims) -> None:
+        # Named the way the list shows them (recipient and amount), with a link to
+        # a list of just these claims: a failed claim and one whose rebuild is
+        # merely waiting both show a cross, and the filtered list a step returns
+        # to may no longer hold them.
+        query = urlencode({"id__in": ",".join(str(claim.pk) for claim in claims), "archive": "all"})
+        self.message_user(
+            request,
+            format_html(
+                '{} <a href="{}">{}</a>',
+                format_lazy(_("PDF:en kunde inte köas för {claims}."), claims="; ".join(map(str, claims))),
+                f"{reverse('admin:expenses_expenseclaim_changelist')}?{query}",
+                _("Visa dem och kör Generera PDF på nytt."),
+            ),
+            level=messages.WARNING,
+        )
 
     def has_add_permission(self, request):
         # A claim is submitted by a member from the site; the add form could not
@@ -690,7 +718,9 @@ class ExpenseClaimAdmin(ModelAdmin):
 
     @admin.display(boolean=True, description=_("PDF"))
     def pdf_ready(self, obj):
-        return bool(obj.pdf)
+        # Up to date, not merely built: a signing or an edit whose rebuild has
+        # not run, or could not be queued, shows here as a cross.
+        return obj.pdf_is_current
 
     @admin.display(boolean=True, description=_("Signerad"))
     def signed(self, obj):
@@ -724,23 +754,13 @@ class ExpenseClaimAdmin(ModelAdmin):
 
     @admin.action(description=_("Generera PDF på nytt"), permissions=["change"])
     def regenerate_pdf(self, request, queryset):
-        started = 0
-        failed = 0
-        for claim in queryset:
-            try:
-                generate_expense_pdf.delay(claim.pk)
-            except Exception:
-                logger.exception("Could not queue PDF regeneration for expense claim %s", claim.pk)
-                failed += 1
-            else:
-                started += 1
-        self.message_user(request, format_lazy(_("PDF-generering startad för {count} utlägg."), count=started))
+        claims = list(queryset)
+        failed = [claim for claim in claims if not self._queue_pdf(claim)]
+        self.message_user(
+            request, format_lazy(_("PDF-generering startad för {count} utlägg."), count=len(claims) - len(failed))
+        )
         if failed:
-            self.message_user(
-                request,
-                format_lazy(_("PDF-generering kunde inte startas för {count} utlägg."), count=failed),
-                level=messages.WARNING,
-            )
+            self._warn_unqueued(request, failed)
 
     # On the claim's page the field also holds the undo steps, so it is not
     # called "next step" there.
@@ -846,8 +866,10 @@ class ExpenseClaimAdmin(ModelAdmin):
         """Make one step on each claim that is still where the step starts.
 
         Every move is one conditional update and is written to the claim's
-        history. A signing is only real once its PDF shows it, so a signing or
-        an unsigning whose rebuild cannot be queued is put back.
+        history. A move stands even when its PDF cannot be queued: the old file
+        stops matching the claim's values, so it is no longer offered for
+        download, and the list's PDF column shows it as out of date until
+        "Generera PDF på nytt" succeeds.
         """
         step = STEPS[name]
         claims = list(claims)
@@ -862,75 +884,40 @@ class ExpenseClaimAdmin(ModelAdmin):
                 )
                 return
         values = step.values(request, data, signature)
-        moved, failed, unqueued = [], 0, []
+        moved = []
         for claim in claims:
             if not ExpenseClaim.objects.filter(ExpenseClaim.in_stages(*step.start), pk=claim.pk).update(**values):
                 continue
-            if step.rebuild == "now" and not self._queue_pdf(claim):
-                # Put the claim back only if it is still where this step left
-                # it: another admin may have paid or reset it in the meantime,
-                # and undoing the signing under that would break the order.
-                undone = ExpenseClaim.objects.filter(ExpenseClaim.in_stages(step.end), pk=claim.pk, **values).update(
-                    **{field: getattr(claim, field) for field in values}
-                )
-                if undone:
-                    failed += 1
-                    continue
-                # The claim moved on, so the step stands, but its PDF is stale.
-                unqueued.append(claim.pk)
             detail = data.get("reviewed_at") or data.get("paid_at")
             detail = date_format(detail, "SHORT_DATE_FORMAT") if detail else getattr(signature, "name", "")
             self.log_change(request, claim, f"{step.title}: {detail}" if detail else str(step.title))
             moved.append(claim.pk)
 
-        if moved and step.rebuild == "commit":
+        if moved and step.rebuild:
 
             def after_commit() -> None:
                 self._rebuild_moved(request, tuple(moved), notify=step.notify_member)
 
             transaction.on_commit(after_commit)
-        self.message_user(
-            request,
-            format_lazy(step.done, count=len(moved), name=getattr(signature, "name", "")),
-            level=messages.SUCCESS if moved else messages.WARNING,
-        )
-        skipped = len(claims) - len(moved) - failed
+        done: str | Promise = format_lazy(step.done, count=len(moved), name=getattr(signature, "name", ""))
+        if moved and name == "pay":
+            # A paid claim leaves the default list, which looks like it vanished.
+            archive = f"{reverse('admin:expenses_expenseclaim_changelist')}?archive=paid"
+            done = format_html('{} <a href="{}">{}</a>', done, archive, _("Visa arkivet"))
+        self.message_user(request, done, level=messages.SUCCESS if moved else messages.WARNING)
+        skipped = len(claims) - len(moved)
         if skipped:
             self.message_user(request, format_lazy(step.skipped, count=skipped), level=messages.WARNING)
-        if failed:
-            self.message_user(
-                request,
-                format_lazy(_("{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."), count=failed),
-                level=messages.ERROR,
-            )
-        if unqueued:
-            # Named, because such a claim was usually paid meanwhile and has left
-            # the default list.
-            self.message_user(
-                request,
-                format_lazy(
-                    _(
-                        "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. "
-                        "Välj dem under Arkiv → Alla och kör Generera PDF på nytt."
-                    ),
-                    claims=", ".join(f"#{pk}" for pk in unqueued),
-                ),
-                level=messages.WARNING,
-            )
 
     def _rebuild_moved(self, request, claim_ids: tuple[int, ...], notify: bool) -> None:
         # The printed form carries the decision and its date, so the PDF is redrawn
         # after a decision instead of waiting for the signing. Queued on commit,
         # so a worker cannot read the row before the decision is visible.
-        failed = 0
+        failed = []
         for claim in ExpenseClaim.objects.filter(pk__in=claim_ids).select_related("submitted_by"):
             if not self._queue_pdf(claim):
-                failed += 1
+                failed.append(claim)
             if notify:
                 notify_member(request, claim)
         if failed:
-            self.message_user(
-                request,
-                format_lazy(_("PDF-generering kunde inte startas för {count} utlägg."), count=failed),
-                level=messages.WARNING,
-            )
+            self._warn_unqueued(request, failed)

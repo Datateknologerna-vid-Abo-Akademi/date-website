@@ -38,6 +38,11 @@ undone.
   the login page instead, which uses the site's own reset form.
 - Staff access comes from group membership, not from a switch on the member. If
   somebody needs access to a new section, add them to the right group.
+- The treasurer's group, **skattmästare**, which opens the expense claims, can
+  only be given or removed by a superuser; other editors do not see it.
+- Superusers and the treasurer can only be edited by a superuser (their email,
+  password, GitHub login and two-factor included). Other editors see their page
+  read-only, and the bulk actions skip them.
 - Some sites gate the picture and exam archives behind a separate duty or pass,
   and show a checkbox for it on the member page. Tick it when the member has
   completed that duty; until then the archive stays closed for them.

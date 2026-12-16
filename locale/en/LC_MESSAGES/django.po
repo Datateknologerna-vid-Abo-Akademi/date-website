@@ -4191,9 +4191,6 @@ msgstr "{count} claims marked as {label}."
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats."
 msgstr "{count} claims were skipped because they had already been reviewed."
 
-msgid "PDF-generering kunde inte startas för {count} utlägg."
-msgstr "PDF generation could not be started for {count} claims."
-
 msgid "Sidnavigering"
 msgstr "Pagination"
 
@@ -4894,9 +4891,6 @@ msgstr "Next step"
 msgid "Signaturen {name} stämplas på blanketten med dagens datum."
 msgstr "The signature {name} is stamped on the form with today's date."
 
-msgid "{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."
-msgstr "{count} claims could not be changed because the PDF could not be queued."
-
 #, python-format
 msgid "Din kostnadsersättning #%(pk)s har godkänts"
 msgstr "Your expense claim #%(pk)s has been approved"
@@ -4914,5 +4908,20 @@ msgstr "The board has rejected your expense claim."
 msgid "Du ser kostnadsersättningen och beslutet här:"
 msgstr "You can see the claim and the decision here:"
 
-msgid "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. Välj dem under Arkiv → Alla och kör Generera PDF på nytt."
-msgstr "The PDF could not be queued for {claims}, so it is not up to date. Select them under Archive → All and run Regenerate PDF."
+msgid "PDF:en kunde inte köas för {claims}."
+msgstr "The PDF could not be queued for {claims}."
+
+msgid "Visa dem och kör Generera PDF på nytt."
+msgstr "Show them and run Regenerate PDF."
+
+msgid "Bara en superanvändare kan skapa den här gruppen."
+msgstr "Only a superuser can create this group."
+
+msgid "Visa arkivet"
+msgstr "Show the archive"
+
+msgid "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
+msgstr "The claim was signed while this page was open. Reload the page."
+
+msgid "superanvändare och skattmästare"
+msgstr "superusers and treasurers"

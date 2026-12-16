@@ -4215,9 +4215,6 @@ msgstr "{count} kulukorvausta merkitty tilaan {label}."
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats."
 msgstr "{count} kulukorvausta ohitettiin, koska ne oli jo käsitelty."
 
-msgid "PDF-generering kunde inte startas för {count} utlägg."
-msgstr "PDF:n luontia ei voitu aloittaa {count} kulukorvaukselle."
-
 msgid "Sidnavigering"
 msgstr "Sivunavigointi"
 
@@ -4918,9 +4915,6 @@ msgstr "Seuraava vaihe"
 msgid "Signaturen {name} stämplas på blanketten med dagens datum."
 msgstr "Allekirjoitus {name} leimataan lomakkeeseen tämän päivän päivämäärällä."
 
-msgid "{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."
-msgstr "{count} kulukorvausta ei voitu muuttaa, koska PDF:ää ei voitu lisätä jonoon."
-
 #, python-format
 msgid "Din kostnadsersättning #%(pk)s har godkänts"
 msgstr "Kulukorvauksesi #%(pk)s on hyväksytty"
@@ -4938,5 +4932,20 @@ msgstr "Hallitus on hylännyt kulukorvauksesi."
 msgid "Du ser kostnadsersättningen och beslutet här:"
 msgstr "Näet kulukorvauksen ja päätöksen täällä:"
 
-msgid "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. Välj dem under Arkiv → Alla och kör Generera PDF på nytt."
-msgstr "PDF:ää ei voitu lisätä jonoon kulukorvauksille {claims}, joten se ei ole ajan tasalla. Valitse ne kohdasta Arkiivi → Kaikki ja aja Luo PDF uudelleen."
+msgid "PDF:en kunde inte köas för {claims}."
+msgstr "PDF:ää ei voitu lisätä jonoon: {claims}."
+
+msgid "Visa dem och kör Generera PDF på nytt."
+msgstr "Näytä ne ja aja Luo PDF uudelleen."
+
+msgid "Bara en superanvändare kan skapa den här gruppen."
+msgstr "Vain pääkäyttäjä voi luoda tämän ryhmän."
+
+msgid "Visa arkivet"
+msgstr "Näytä arkisto"
+
+msgid "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
+msgstr "Kulukorvaus allekirjoitettiin, kun sivu oli auki. Lataa sivu uudelleen."
+
+msgid "superanvändare och skattmästare"
+msgstr "pääkäyttäjät ja rahastonhoitajat"

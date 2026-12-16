@@ -71,6 +71,12 @@ def _get_unfold_sidebar_navigation(request):
     return get_sidebar_navigation(request)
 
 
+def _get_unfold_tabs(request):
+    from core.admin_ui import get_tabs
+
+    return get_tabs(request)
+
+
 def _get_unfold_site_url(request):
     from django.conf import settings as django_settings
 
@@ -113,6 +119,7 @@ UNFOLD = {
         "show_search": True,
         "navigation": _get_unfold_sidebar_navigation,
     },
+    "TABS": _get_unfold_tabs,
     "COLORS": {
         "primary": {
             "50": "239 246 255",
@@ -359,7 +366,13 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-AUTHENTICATION_BACKENDS = ('members.backends.AuthBackend', 'django_otp_webauthn.backends.WebAuthnBackend')
+# The expenses gate goes first: it refuses the expense permissions to anyone
+# outside the treasurer's group before another backend can grant them.
+AUTHENTICATION_BACKENDS = (
+    'expenses.auth.TreasurerOnlyBackend',
+    'members.backends.AuthBackend',
+    'django_otp_webauthn.backends.WebAuthnBackend',
+)
 
 LOGIN_URL = 'members:login'
 LOGIN_REDIRECT_URL = 'members:info'
@@ -421,6 +434,13 @@ EQUALITY_PLAN_ENABLED = False
 KK_EVENT_TEMPLATES_ENABLED = False
 BOOKING_ENABLED = False
 EXPENSES_ENABLED = False
+# The role that handles expense claims. Only its members (and superusers) get
+# the expense permissions (expenses/auth.py); the group is created and given
+# those permissions on migrate (expenses/apps.py).
+EXPENSES_TREASURER_GROUP = 'skattmästare'
+# Groups only a superuser can assign, see or edit in the admin: membership is a
+# role a superuser hands out, not one a member editor can grant themselves.
+SUPERUSER_ONLY_GROUPS = (EXPENSES_TREASURER_GROUP,)
 # Shows the title_shine checkbox on events and news posts in the admin. Only
 # associations whose stylesheets define .title-shine should turn it on.
 TITLE_SHINE_ENABLED = False

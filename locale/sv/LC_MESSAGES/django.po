@@ -4147,9 +4147,6 @@ msgstr "{count} utlägg markerade som {label}."
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats."
 msgstr "{count} utlägg hoppades över eftersom de redan hade behandlats."
 
-msgid "PDF-generering kunde inte startas för {count} utlägg."
-msgstr "PDF-generering kunde inte startas för {count} utlägg."
-
 msgid "Sidnavigering"
 msgstr "Sidnavigering"
 
@@ -4850,9 +4847,6 @@ msgstr "Nästa steg"
 msgid "Signaturen {name} stämplas på blanketten med dagens datum."
 msgstr "Signaturen {name} stämplas på blanketten med dagens datum."
 
-msgid "{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."
-msgstr "{count} utlägg kunde inte ändras eftersom PDF:en inte kunde köas."
-
 #, python-format
 msgid "Din kostnadsersättning #%(pk)s har godkänts"
 msgstr "Din kostnadsersättning #%(pk)s har godkänts"
@@ -4870,5 +4864,20 @@ msgstr "Styrelsen har nekat din kostnadsersättning."
 msgid "Du ser kostnadsersättningen och beslutet här:"
 msgstr "Du ser kostnadsersättningen och beslutet här:"
 
-msgid "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. Välj dem under Arkiv → Alla och kör Generera PDF på nytt."
-msgstr "PDF:en kunde inte köas för {claims}, så den är inte uppdaterad. Välj dem under Arkiv → Alla och kör Generera PDF på nytt."
+msgid "PDF:en kunde inte köas för {claims}."
+msgstr "PDF:en kunde inte köas för {claims}."
+
+msgid "Visa dem och kör Generera PDF på nytt."
+msgstr "Visa dem och kör Generera PDF på nytt."
+
+msgid "Bara en superanvändare kan skapa den här gruppen."
+msgstr "Bara en superanvändare kan skapa den här gruppen."
+
+msgid "Visa arkivet"
+msgstr "Visa arkivet"
+
+msgid "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
+msgstr "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
+
+msgid "superanvändare och skattmästare"
+msgstr "superanvändare och skattmästare"

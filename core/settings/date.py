@@ -40,7 +40,7 @@ LANGUAGES = (
     else tuple(language for language in DATE_LANGUAGES if language[0] == LANGUAGE_CODE)
 )
 
-STAFF_GROUPS = get_staff_groups(['styrelse', 'admin', 'fotograf', 'rösträknare'])
+STAFF_GROUPS = get_staff_groups(['styrelse', 'admin', 'fotograf', 'rösträknare', EXPENSES_TREASURER_GROUP])
 
 
 STATICFILES_DIRS = build_static_dirs('date')

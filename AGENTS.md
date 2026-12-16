@@ -129,6 +129,7 @@ Do not commit real secrets, production bucket names, API keys, or filled product
 - Celery remains the production background task backend. When tasks depend on saved database rows, enqueue after transaction commit.
 - The Django admin is intentionally custom. `date.apps.DateAdminConfig` installs `core.admin.FixedLanguageAdminSite`, preserves optional 2FA enforcement, and re-installs that site when Unfold would otherwise replace it. Register admin models through normal `admin.site` imports after that setup has run.
 - `AUTH_USER_MODEL` is `members.Member`. Staff status is group-based through `settings.STAFF_GROUPS` (plus superuser), not an `is_staff` database field.
+- `AUTHENTICATION_BACKENDS` starts with `expenses.auth.TreasurerOnlyBackend`, a permission gate that never logs anyone in: name the login backend (`members.backends.AuthBackend`) explicitly instead of taking the first entry.
 
 ## Storage And Files
 

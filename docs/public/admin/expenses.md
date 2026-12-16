@@ -15,7 +15,7 @@ The member sees only their own claims, receipts and status, and so does a board 
 
 ## What the treasurer does
 
-The claims are under **Expenses → Expense claims** in the admin sidebar. The list opens on the unpaid claims: a paid claim is archived, and **Arkiv → Betalda** shows the archive (**Alla** shows everything). The list shows the recipient, amount, payment method, status, who submitted it, the submission time, whether the PDF is ready, whether the claim is signed, the day it was paid and, under **Nästa steg**, the button for whatever the claim is waiting for. Search by recipient, description or member; filter by status and payment method, and use **Signering** to show only the claims that are still unsigned when it is time to sign; use the date tree to narrow by submission date.
+The claims are under **Expenses → Expense claims** in the admin sidebar, and only the treasurer sees them (see the last notes below). The list opens on the unpaid claims. A paid claim is archived: the **Betalda** tab over the list shows the archive and **Alla** shows everything (in the classic admin, the **Arkiv** filter on the right does the same). The list shows the recipient, amount, payment method, status, who submitted it, the submission time, whether the PDF is up to date (a cross while a rebuild is waiting or could not start), whether the claim is signed, the day it was paid and, under **Nästa steg**, the button for whatever the claim is waiting for. Search by recipient, description or member; filter by status and payment method, and use **Signering** to show only the claims that are still unsigned when it is time to sign; use the date tree to narrow by submission date.
 
 Opening a claim shows every field the member submitted, a read-only list of the receipts and the signing, if the claim has one. **Öppna kvitto** opens a receipt in a new tab. Receipts cannot be added or removed in the admin: the signed PDF was built from them. The PDF link sits in the form when the file exists; if it does not, the page says the PDF is not generated yet.
 
@@ -74,7 +74,7 @@ No PDF tool is involved, and the claim can be downloaded as soon as the rebuild 
 
 #### Mark it paid
 
-When the money has been sent, **Markera betald** asks for **Betald**, the day it was paid (today by default). Only a signed claim can be paid. A paid claim leaves the default list and is in the archive (**Arkiv → Betalda**), the member sees it as **Betald**, and the PDF stays as it is.
+When the money has been sent, **Markera betald** asks for **Betald**, the day it was paid (today by default). Only a signed claim can be paid. A paid claim leaves the default list and is in the archive (the **Betalda** tab); the message after paying links to it. The member sees it as **Betald**, and the PDF stays as it is.
 
 #### Undo a step
 
@@ -88,7 +88,7 @@ Undo them in the reverse order: to change the decision on a signed claim, remove
 
 #### Rebuild the PDF
 
-**Generera PDF på nytt** in the action menu queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and a build that finishes after the claim changed leaves the file to the build for the newer values, so a downloaded PDF always matches the claim. If the signature image itself cannot be read, the rebuild fails on purpose instead of producing a claim with a blank signature line: upload or activate a working signature, remove the signing from the affected claims and sign them again. The page says so if a task could not be queued.
+**Generera PDF på nytt** in the action menu queues a new PDF for the selected claims, for example after a rendering problem. A rebuilt file keeps the signature the claim was signed with. The old file is replaced only after the new one is stored, and a build that finishes after the claim changed leaves the file to the build for the newer values, so a downloaded PDF always matches the claim. If the signature image itself cannot be read, the rebuild fails on purpose instead of producing a claim with a blank signature line: upload or activate a working signature, remove the signing from the affected claims and sign them again. The page says so if a task could not be queued. A step whose rebuild could not start, a signing for example, still counts: the claim keeps its new stage, the old file is not offered for download and the **PDF** column shows a cross until this action succeeds for it. The warning names those claims and links to a list of just them, so you can select them all and run it.
 
 Download the PDF and keep it with the accounting material.
 
@@ -97,5 +97,7 @@ Download the PDF and keep it with the accounting material.
 - A claim can only be created from the website, not from the admin. There is no add button, because a claim belongs to the member who submitted it.
 - Receipts are read-only in the admin. A wrong or missing receipt means asking the member to submit a new claim.
 - Deleting a member also deletes their claims and the stored receipt and PDF files. Export a signed PDF first if the financial record has to survive.
-- Reading the claims and the signature needs the expense permissions, and a member never sees either one. Being staff is not enough by itself, so grant the permissions under **Autentisering och auktorisering > Grupper** to the group that handles the claims, usually the treasurer.
+- Everything about the claims (the list, the receipts, the PDFs and the signature) is the treasurer's: a member of the **skattmästare** group. Superusers also see it. Being staff or holding expense permissions through another group gives nothing.
+- Only a superuser can put someone in **skattmästare** or take them out, on the member's page under **Grupper**; other editors do not see the group. Do it when the treasurer changes.
+- If a claim is signed while you have its page open, saving that page tells you so instead of saving; reload it and make the change again.
 - The PDF is Swedish and fixed in layout, a filled copy of the form the treasurer files; the rest of the site can be viewed in English while the paper form stays the same.
