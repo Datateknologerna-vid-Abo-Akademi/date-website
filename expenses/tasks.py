@@ -96,6 +96,9 @@ RECEIPT_GAP = 0.6 * cm
 # size: sharp on paper, and a phone photo takes a few hundred kilobytes instead
 # of the tens of megabytes of raw pixels a decoded picture becomes in a PDF.
 RECEIPT_DPI = 200
+# The most one receipt picture may take in the PDF. The submission check counts
+# every image at this size, so it can promise the form fits in the board's mail.
+MAX_RECEIPT_JPEG_BYTES = 1024 * 1024
 
 # The wording of the association's printed form. The layout is DaTe's form, but
 # another association whose form uses other words can replace any label through
@@ -171,15 +174,16 @@ def _delete_quietly(storage, name: str, claim_id: int, moment: str) -> None:
         logger.exception("Could not delete the %s PDF for expense claim %s", moment, claim_id)
 
 
-@shared_task
-def notify_board_of_claim(expense_id: int, base_url: str) -> None:
+@shared_task(bind=True, max_retries=5)
+def notify_board_of_claim(self, expense_id: int, base_url: str) -> None:
     """Mail the board a newly submitted claim with its form attached.
 
     A task of its own next to the PDF build, with its own copy of the form: the
     PDF task keeps its old signature, so a worker still running the previous
-    release during a deploy builds the PDF as before, and a lost or failed build
-    cannot take the board's mail with it. A form that cannot be built is left
-    out and the mail says so.
+    release during a deploy builds the PDF as before. The mail carries the
+    form; a build or send that fails is tried again after 1, 2, 4, 8 and 16
+    minutes, and only then does the board get the mail without it, so it still
+    learns of the claim.
     """
     from .emails import notify_board
     from .models import ExpenseClaim
@@ -194,11 +198,26 @@ def notify_board_of_claim(expense_id: int, base_url: str) -> None:
         logger.warning("Expense claim %s was deleted before the board's mail went out", expense_id)
         return
     try:
-        document = _build_document(expense, list(expense.receipts.all()))
-    except Exception:
-        logger.exception("Could not build the form for the board's mail about expense claim %s", expense_id)
-        document = None
-    notify_board(expense, base_url, document)
+        notify_board(expense, base_url, _build_document(expense, list(expense.receipts.all())))
+    except Exception as error:
+        if self.request.retries < self.max_retries:
+            try:
+                retry = self.retry(exc=error, countdown=60 * 2**self.request.retries, throw=False)
+            except Exception:
+                # The broker cannot take the next try: fall back to the mail
+                # without the form now, so the board still learns of the claim.
+                logger.exception(
+                    "Could not schedule another try of the board's mail about expense claim %s", expense_id
+                )
+            else:
+                raise retry from error
+        logger.exception(
+            "Could not mail the board the form of expense claim %s; sending the mail without it", expense_id
+        )
+        try:
+            notify_board(expense, base_url, None)
+        except Exception:
+            logger.exception("Could not mail the board about expense claim %s", expense_id)
 
 
 def _store_pdf(expense, state: dict, document: bytes) -> bool:
@@ -638,9 +657,17 @@ def _print_jpeg(picture: Image.Image, width: float, height: float) -> bytes:
         picture.paste(rgba, mask=rgba.getchannel("A"))
     # thumbnail() only ever shrinks, so a small receipt keeps its pixels.
     picture.thumbnail((max(1, round(width * RECEIPT_DPI / 72)), max(1, round(height * RECEIPT_DPI / 72))))
-    buffer = io.BytesIO()
-    picture.save(buffer, "JPEG", quality=85)
-    return buffer.getvalue()
+    quality = 85
+    while True:
+        buffer = io.BytesIO()
+        picture.save(buffer, "JPEG", quality=quality)
+        if buffer.tell() <= MAX_RECEIPT_JPEG_BYTES:
+            return buffer.getvalue()
+        # A busy photo: lower the quality first, then the size, until it fits.
+        if quality > 40:
+            quality -= 15
+        else:
+            picture = picture.resize((max(1, picture.width // 2), max(1, picture.height // 2)))
 
 
 def _draw_receipts(canvas_, receipts, expense) -> None:

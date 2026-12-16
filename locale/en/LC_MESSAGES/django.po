@@ -4927,8 +4927,13 @@ msgstr "superusers and treasurers"
 msgid "Blanketten med kvittona och kontonumret är bifogad som PDF."
 msgstr "The form with the receipts and the account number is attached as a PDF."
 
-msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
-msgstr "The form could not be attached. The receipts and the account number are in the admin."
 
 msgid "Skattmästaren registrerar beslutet i admin:"
 msgstr "The treasurer records the decision in the admin:"
+
+msgid "PDF-kvittona blir %(size)s MB tillsammans, men bara %(room)s MB ryms i mejlet till styrelsen. Förminska PDF-filerna eller skicka kvittona som bilder: bilder förminskas automatiskt."
+msgstr "The PDF receipts come to %(size)s MB together, but only %(room)s MB fits in the email to the board. Make the PDF files smaller or send the receipts as pictures: pictures are made smaller automatically."
+
+
+msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
+msgstr "The form could not be attached. The receipts and the account number are in the admin."

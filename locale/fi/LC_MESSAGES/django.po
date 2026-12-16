@@ -4951,8 +4951,13 @@ msgstr "pääkäyttäjät ja rahastonhoitajat"
 msgid "Blanketten med kvittona och kontonumret är bifogad som PDF."
 msgstr "Lomake kuitteineen ja tilinumeroineen on liitteenä PDF-tiedostona."
 
-msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
-msgstr "Lomaketta ei voitu liittää. Kuitit ja tilinumero ovat ylläpidossa."
 
 msgid "Skattmästaren registrerar beslutet i admin:"
 msgstr "Rahastonhoitaja kirjaa päätöksen ylläpidossa:"
+
+msgid "PDF-kvittona blir %(size)s MB tillsammans, men bara %(room)s MB ryms i mejlet till styrelsen. Förminska PDF-filerna eller skicka kvittona som bilder: bilder förminskas automatiskt."
+msgstr "PDF-kuitit ovat yhteensä %(size)s Mt, mutta hallitukselle lähtevään sähköpostiin mahtuu vain %(room)s Mt. Pienennä PDF-tiedostoja tai lähetä kuitit kuvina: kuvat pienennetään automaattisesti."
+
+
+msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
+msgstr "Lomaketta ei voitu liittää. Kuitit ja tilinumero ovat ylläpidossa."

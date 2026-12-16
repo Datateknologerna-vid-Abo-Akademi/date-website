@@ -4,7 +4,7 @@ import tempfile
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from smtplib import SMTPDataError, SMTPSenderRefused, SMTPServerDisconnected
+from smtplib import SMTPServerDisconnected
 from unittest.mock import patch
 from urllib.parse import quote
 
@@ -40,7 +40,15 @@ from .admin import (
     ExpenseSignatureAdmin,
     ExpenseSignatureForm,
 )
-from .forms import MAX_RECEIPTS, ExpenseClaimForm
+from .forms import (
+    FORM_PAGE_BYTES,
+    IMAGE_PDF_BYTES,
+    MAX_DESCRIPTION_LENGTH,
+    MAX_MAILED_PDF_BYTES,
+    MAX_RECEIPTS,
+    ExpenseClaimForm,
+    mailed_pdf_bytes,
+)
 from .models import MAX_RECEIPT_BYTES, ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .pdf_state import render_state, state_digest
 from .tasks import (
@@ -51,8 +59,10 @@ from .tasks import (
     LABEL_X,
     LOGO_WIDTH,
     MARGIN,
+    MAX_RECEIPT_JPEG_BYTES,
     NAME_MIN_SIZE,
     NAME_SIZE,
+    PAGE_HEIGHT,
     PAGE_WIDTH,
     SIGNATURE_HEIGHT,
     VALUE_WIDTH,
@@ -62,6 +72,7 @@ from .tasks import (
     _header_layout,
     _logo_geometry,
     _logo_path,
+    _print_jpeg,
     _receipt_image,
     _store_pdf,
     _wrap,
@@ -83,6 +94,13 @@ IMAGE_FORMATS = {
 def image_bytes(image_format='PNG', size=(10, 10)):
     buffer = io.BytesIO()
     Image.new('RGB', size, 'white').save(buffer, image_format)
+    return buffer.getvalue()
+
+
+def noise_png(size):
+    """A picture with no pattern for JPEG to compress: the worst case for its size."""
+    buffer = io.BytesIO()
+    Image.merge('RGB', [Image.effect_noise(size, 90) for _ in range(3)]).save(buffer, 'PNG')
     return buffer.getvalue()
 
 
@@ -583,6 +601,33 @@ class ExpenseClaimFormTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors.as_data()['receipts'][0].code, 'too_large_total')
+
+    def test_ten_pictures_always_fit_in_the_board_mail(self):
+        self.assertLessEqual(FORM_PAGE_BYTES + MAX_RECEIPTS * IMAGE_PDF_BYTES, MAX_MAILED_PDF_BYTES)
+
+    def test_pdf_receipts_too_large_to_mail_are_refused(self):
+        with patch('expenses.forms.MAX_MAILED_PDF_BYTES', FORM_PAGE_BYTES + 100):
+            form = claim_form([pdf_upload()])
+
+            self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors.as_data()['receipts'][0].code, 'too_large_to_mail')
+
+    def test_the_description_is_capped(self):
+        form = ExpenseClaimForm(
+            data=claim_payload(description='x' * (MAX_DESCRIPTION_LENGTH + 1)), files={'receipts': [png_upload()]}
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('description', form.errors)
+        self.assertEqual(form['description'].field.widget.attrs['maxlength'], str(MAX_DESCRIPTION_LENGTH))
+
+    def test_a_line_break_counts_once_like_in_the_browser(self):
+        # The textarea counts a line break as one character, the browser sends CRLF.
+        description = ('x' * 99 + '\r\n') * (MAX_DESCRIPTION_LENGTH // 100)
+
+        form = ExpenseClaimForm(data=claim_payload(description=description), files={'receipts': [png_upload()]})
+
+        self.assertTrue(form.is_valid(), form.errors)
 
     def test_requires_at_least_one_receipt(self):
         form = claim_form()
@@ -1190,6 +1235,34 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         claim.refresh_from_db()
         sizes = [(image['/Width'], image['/Height']) for image in self.embedded_images(claim)]
         self.assertIn((120, 60), sizes)
+
+    def test_the_submission_check_bounds_the_real_form(self):
+        # A busy photo, a plain picture and a text PDF: the form built from them
+        # must not be larger than the check promised the mail.
+        receipts = [
+            ('foto.png', noise_png((1600, 2200))),
+            ('bild.png', image_bytes('PNG', size=(900, 1200))),
+            ('digital.pdf', text_pdf_bytes(('Digitalt kvitto', 'Sida två'))),
+        ]
+        estimate, _merged = mailed_pdf_bytes([SimpleUploadedFile(name, content) for name, content in receipts])
+        claim = make_claim(self.member)
+        for name, content in receipts:
+            make_receipt(claim, name=name, content=content)
+
+        document = _build_document(claim, list(claim.receipts.all()))
+
+        self.assertLessEqual(len(document), estimate)
+
+    def test_the_longest_description_fits_the_form_allowance(self):
+        # Only line breaks is the most lines, and pages, a capped description
+        # makes; a line break counts once, so CRLF is no longer.
+        for description in ('\r\n' * MAX_DESCRIPTION_LENGTH, 'a\n' * (MAX_DESCRIPTION_LENGTH // 2)):
+            with self.subTest(lines=description.count('\n')):
+                claim = make_claim(self.member, description=description)
+
+                document = _build_document(claim, [])
+
+                self.assertLessEqual(len(document), FORM_PAGE_BYTES)
 
     def test_large_receipts_take_the_pages_they_need(self):
         claim = make_claim(self.member)
@@ -2431,6 +2504,13 @@ class ReceiptImageTests(SimpleTestCase):
 
         self.assertEqual(picture.size, (40, 80))
 
+    def test_a_busy_photo_stays_under_the_cap(self):
+        picture = Image.open(io.BytesIO(noise_png((2000, 2800))))
+
+        data = _print_jpeg(picture, CONTENT_WIDTH, PAGE_HEIGHT - 2 * MARGIN)
+
+        self.assertLessEqual(len(data), MAX_RECEIPT_JPEG_BYTES)
+
     def test_a_receipt_without_an_orientation_is_left_as_stored(self):
         picture = _receipt_image(image_bytes('PNG', size=(30, 20)))
 
@@ -3067,11 +3147,15 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
     # The board's mail
 
     def submit(self, **payload):
-        # The mail task runs right away, as a worker would after the commit.
+        # The mail task runs right away, retries included, as a worker would
+        # after the commit.
         self.client.force_login(self.member, backend='members.backends.AuthBackend')
         with (
             patch('expenses.views.generate_expense_pdf.delay'),
-            patch('expenses.views.notify_board_of_claim.delay', side_effect=notify_board_of_claim),
+            patch(
+                'expenses.views.notify_board_of_claim.delay',
+                side_effect=lambda *args: notify_board_of_claim.apply(args=args),
+            ),
             self.captureOnCommitCallbacks(execute=True),
         ):
             self.client.post(reverse('expenses:create'), claim_payload(receipts=[png_upload()], **payload))
@@ -3103,56 +3187,68 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
         self.assertTrue(message.subject.startswith('Ny kostnadsersättning'))
         self.assertIn('Betalningsmetod: Kontant', message.body)
 
-    def test_a_form_too_large_for_a_mail_is_left_out(self):
-        with patch('expenses.emails.MAX_ATTACHED_PDF_BYTES', 10):
+    def test_a_failed_send_is_tried_again_with_the_form(self):
+        send = EmailMessage.send
+        failures = [SMTPServerDisconnected('Connection unexpectedly closed')] * 2
+
+        def flaky(message, *args, **kwargs):
+            if failures:
+                raise failures.pop()
+            return send(message, *args, **kwargs)
+
+        with patch.object(EmailMessage, 'send', autospec=True, side_effect=flaky):
             [message] = self.submit()
 
+        [(filename, _content, _mimetype)] = message.attachments
+        self.assertTrue(filename.startswith('kostnadsersattning-'))
+
+    def test_after_five_more_tries_the_board_gets_the_mail_without_the_form(self):
+        with (
+            patch('expenses.tasks._build_document', side_effect=RuntimeError('broken receipt')) as build,
+            self.assertLogs('date', level='ERROR'),
+        ):
+            [message] = self.submit()
+
+        self.assertEqual(build.call_count, 6)
         self.assertEqual(message.attachments, [])
         self.assertIn('kunde inte bifogas', message.body)
 
-    def send_failing_with_attachments(self, error):
-        send = EmailMessage.send
-
-        def fail(message, *args, **kwargs):
-            if message.attachments:
-                raise error
-            return send(message, *args, **kwargs)
-
-        return patch.object(EmailMessage, 'send', autospec=True, side_effect=fail)
-
-    def test_a_form_the_mail_server_refuses_is_sent_again_without_it(self):
-        refusals = [
-            SMTPDataError(552, b'Message size exceeds fixed limit'),
-            SMTPSenderRefused(552, b'Message size exceeds fixed maximum message size', 'admin@example.org'),
-        ]
-        for refusal in refusals:
-            with self.subTest(refusal=type(refusal).__name__):
-                mail.outbox = []
-                with self.send_failing_with_attachments(refusal), self.assertLogs('date', level='ERROR'):
-                    [message] = self.submit()
-
-                self.assertEqual(message.attachments, [])
-                self.assertIn('kunde inte bifogas', message.body)
-
-    def test_a_dropped_connection_sends_no_second_mail(self):
-        # The server may already have delivered the mail with the form.
+    def test_a_retry_the_broker_cannot_take_sends_the_mail_without_the_form_at_once(self):
         with (
-            self.send_failing_with_attachments(SMTPServerDisconnected('Connection unexpectedly closed')),
+            patch('expenses.tasks._build_document', side_effect=RuntimeError('broken receipt')) as build,
+            patch.object(notify_board_of_claim, 'retry', side_effect=RuntimeError('broker down')),
             self.assertLogs('date', level='ERROR'),
+        ):
+            [message] = self.submit()
+
+        self.assertEqual(build.call_count, 1)
+        self.assertEqual(message.attachments, [])
+        self.assertIn('kunde inte bifogas', message.body)
+
+    def test_a_mail_server_that_stays_down_costs_only_the_mail(self):
+        with (
+            patch.object(EmailMessage, 'send', side_effect=SMTPServerDisconnected('down')) as send,
+            self.assertLogs('date', level='ERROR') as logs,
         ):
             outbox = self.submit()
 
         self.assertEqual(outbox, [])
-
-    def test_a_failed_build_still_mails_the_board(self):
-        with (
-            patch('expenses.tasks._build_document', side_effect=RuntimeError('broken receipt')),
-            self.assertLogs('date', level='ERROR'),
-        ):
-            [message] = self.submit()
-
+        # Six tries with the form, then the last resort without it.
+        self.assertEqual(send.call_count, 7)
         self.assertTrue(ExpenseClaim.objects.filter(submitted_by=self.member).exists())
-        self.assertEqual(message.attachments, [])
+        self.assertTrue(any('Could not mail the board about expense claim' in line for line in logs.output))
+
+    def test_receipts_too_large_to_mail_are_refused_with_what_to_change(self):
+        self.client.force_login(self.member, backend='members.backends.AuthBackend')
+        with patch('expenses.forms.MAX_MAILED_PDF_BYTES', FORM_PAGE_BYTES + IMAGE_PDF_BYTES + 100):
+            response = self.client.post(
+                reverse('expenses:create'), claim_payload(receipts=[png_upload(), pdf_upload()])
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'ryms i mejlet till styrelsen')
+        self.assertContains(response, 'Förminska PDF-filerna eller skicka kvittona som bilder')
+        self.assertFalse(ExpenseClaim.objects.filter(submitted_by=self.member).exists())
 
     def test_building_the_pdf_never_mails_the_board(self):
         claim = make_claim(self.member)

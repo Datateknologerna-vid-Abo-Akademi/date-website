@@ -4883,8 +4883,13 @@ msgstr "superanvändare och skattmästare"
 msgid "Blanketten med kvittona och kontonumret är bifogad som PDF."
 msgstr "Blanketten med kvittona och kontonumret är bifogad som PDF."
 
-msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
-msgstr "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
 
 msgid "Skattmästaren registrerar beslutet i admin:"
 msgstr "Skattmästaren registrerar beslutet i admin:"
+
+msgid "PDF-kvittona blir %(size)s MB tillsammans, men bara %(room)s MB ryms i mejlet till styrelsen. Förminska PDF-filerna eller skicka kvittona som bilder: bilder förminskas automatiskt."
+msgstr "PDF-kvittona blir %(size)s MB tillsammans, men bara %(room)s MB ryms i mejlet till styrelsen. Förminska PDF-filerna eller skicka kvittona som bilder: bilder förminskas automatiskt."
+
+
+msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
+msgstr "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
