@@ -418,7 +418,7 @@ class EventTranslationOptions(TranslationOptions):
 ```
 
 In this case, the newly created title_sv will not contain the data from what was previously just "title",
-to fix this, run the command `docker compose run web python manage.py update_translation_fields`
+to fix this, run the command `docker compose run --rm web python manage.py update_translation_fields`
 
 ### Using django-modeltranslations for non-standard field-types (eg. CKEditor5 instead of models.TextField)
 

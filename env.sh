@@ -58,7 +58,7 @@ date() {
 }
 
 date-manage() {
-    date run web python /code/manage.py "$@"
+    date run --rm web python /code/manage.py "$@"
 }
 
 date-migrate() {
@@ -161,7 +161,7 @@ date-all() {
 }
 
 date-all-manage() {
-    date-all run web python /code/manage.py "$@"
+    date-all run --rm web python /code/manage.py "$@"
 }
 
 date-all-start() {
@@ -246,7 +246,7 @@ date-all-isolated-manage() {
     local variant="$1"
     _date_all_validate_variant "$variant" || return
     shift
-    date-all-isolated --profile "$variant" run "$(_date_all_service_for "$variant")" python /code/manage.py "$@"
+    date-all-isolated --profile "$variant" run --rm "$(_date_all_service_for "$variant")" python /code/manage.py "$@"
 }
 
 date-all-isolated-stop() {
