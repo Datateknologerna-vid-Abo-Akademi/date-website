@@ -23,7 +23,7 @@
 - `CustomPasswordResetForm` overrides `send_mail` to push messages through `send_email_task` (Celery-backed).
 
 ## Views
-- `UserinfoView`: GET shows profile form; POST saves the `MemberEditForm` and redirects.
+- `UserinfoView`: GET shows profile form; POST saves the `MemberEditForm` and redirects. The page links the member's own expense claims (`expenses:list`) only when the site's URLconf has that route (`_expenses_url`), so variants without the app show no link.
 - `CertificateView`: renders a fun membership certificate with a daily icon.
 - `signup`: handles public registrations, enforces captcha, sets user inactive, and emails the board for approval using `account_activation_token`.
 - `activate`: clicks from the activation email mark the user active.

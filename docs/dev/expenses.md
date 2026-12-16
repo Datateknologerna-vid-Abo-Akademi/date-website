@@ -38,7 +38,7 @@ The app is not tied to DaTe in its code. Another association turns it on with se
    ```
 
 5. Move `expenses:list` from the forbidden list to the expected list for that variant in `core/tests/test_url_route_parity.py`.
-6. Run `manage.py migrate` with that `PROJECT_NAME` (it creates the `EXPENSES_TREASURER_GROUP` group with the `expenses` permissions), add that group to the variant's `STAFF_GROUPS`, have a superuser put the treasurer in it, and add the navigation entry to `/expenses/`.
+6. Run `manage.py migrate` with that `PROJECT_NAME` (it creates the `EXPENSES_TREASURER_GROUP` group with the `expenses` permissions), add that group to the variant's `STAFF_GROUPS`, and have a superuser put the treasurer in it. Members find `/expenses/` on their own member page; a navigation entry is optional.
 
 The app's own UI strings are already translated in `sv`, `en` and `fi`; a different role title in the admin wording needs a catalog override. The PDF layout is DaTe's form: the wording is configurable, but a form with different rows or column positions would need the geometry constants in `expenses/tasks.py` changed, not just the text.
 
@@ -107,7 +107,7 @@ Everything in the app beyond a member's own claims (the claims, the receipts, th
 
 All views use `@login_required`. `LOGIN_URL` is `members:login`.
 
-- `expense_list` shows every signed-in member their own claims, board included. The board reviews claims from the notification mail and the admin, so the site tab never lists another member's claim, bank account or receipts.
+- `expense_list` shows every signed-in member their own claims, board included. The board reviews claims from the notification mail, and the treasurer (the role) works them in the admin, so the site tab never lists another member's claim, bank account or receipts. Members reach it from their own member page (`members:info`), which links it whenever the route exists; any signed-in member may submit, and the generated PDF stays with the treasurer.
 - `expense_create` is the submission form and redirects to the new claim's detail page with a success message.
 - `expense_detail` returns the claim only to the member who submitted it. Anyone else gets a 404, not a 403: the URL should not confirm that another member's claim exists. The page shows the decision: a rejected claim opens with the board's **Motivering**, an approved one says it will be paid, a paid one gives the payment date, and the decision date and decider are listed with the claim. Because of this the admin sets `view_on_site = False`.
 - `receipt_file` serves one receipt to the claim's owner or such a reader, and sets `Cache-Control: private, no-store`. It always streams through Django (`FileResponse`) and never redirects to the storage URL. On S3 that costs one download through the web process, but the private bucket's URL is either unsigned or a one-hour presigned link depending on `AWS_S3_PRIVATE_CUSTOM_DOMAIN`, and neither is a guarantee a replayed link has to respect.
@@ -203,7 +203,7 @@ Both run with `core.settings.test` (in-memory SQLite, compiled translations). `e
 
 ## Finding the page
 
-The page is not placed in a code-managed menu. Like `/attendance/`, the link belongs to the editor-managed navigation: add a Static Page Nav or Static URL entry pointing at `/expenses/`, and it disappears again when an editor removes it.
+The member page (`members:info`) links `/expenses/` whenever the route is mounted, so `EXPENSES_ENABLED=False` is the only way to hide it. An editor may also add a menu entry: a Static URL can be limited to logged-in users, but a top-level Static Page Nav category is shown to every visitor, and a logged-out visitor who follows it lands on the login page.
 
 ## Known limits
 
@@ -213,8 +213,8 @@ The page is not placed in a code-managed menu. Like `/attendance/`, the link bel
 - A claim's `submitted_by` cascades, so deleting a member deletes their claims and receipt files (`django_cleanup` removes the files after commit). Django's delete page checks the delete permission of every cascaded claim, so deleting a member who has claims takes a superuser, or someone with `members.delete_member` who is also in the role, and the claims are deleted with the member; this is deliberate (a board decision removes the member with their claims). Export the signed PDFs first if a deletion request has to keep the financial record.
 - A PDF that no longer matches its claim stays in private storage until a rebuild replaces it, and cannot be downloaded in the meantime. If the rebuild cannot succeed, for example because the signature row's file is gone, the old object is never served as the claim's current document.
 - The PDF is generated once and not regenerated when a receipt is added through the admin. Receipts cannot be added or removed in the admin, so the only path to a new receipt is a new claim; the action exists for a manual regeneration after a storage or rendering problem, and it keeps the signing.
-- The treasurer is not modelled as a role. Whoever holds `expenses.change_expenseclaim` can stamp an approved claim with the active signature, and whoever holds the signature permissions can upload it, so the association's groups decide who signs.
-- The uploaded signature is a picture, not a cryptographic signature. Anyone who can open the preview can copy it, and a stamp proves only that a staff account applied it; `signed_by` is the only record of who did.
+- Signing is limited to the role (and superusers), not to one person: everyone a superuser puts in `EXPENSES_TREASURER_GROUP` can stamp an approved claim with the active signature and upload a new one.
+- The uploaded signature is a picture, not a cryptographic signature. Anyone who can open the preview can copy it, and a stamp proves only that a role holder or a superuser applied it; `signed_by` is the only record of who did.
 - Removing a signing rewrites the record and the PDF. Django's admin log records which claims the action touched, but the app keeps no separate audit trail of a stamp that was removed.
 - The form is one page plus the receipts. A description long enough to need a second page pushes the decision and signature rows there, which reads unlike the paper form but keeps every field.
 - In a `DEBUG` deployment Django serves `MEDIA_ROOT` under `MEDIA_URL`, so a receipt's or signature's UUID path is reachable without the login check. That is local development only; production does not serve private media that way, and the file views stream through Django regardless.

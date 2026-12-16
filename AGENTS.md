@@ -174,7 +174,7 @@ django-admin compilemessages
 - `date`: homepage composition, calendar data, language switching, middleware, error views.
 - `events`: events, dynamic registration forms, capacity/sign-up windows, passcodes, captcha, child events, WebSocket attendee updates.
 - `exambank`: exam archive collections and files (replaced `archive.Collection(type="Exams")`); own sign-in/password access gate shared across `archive`, `exambank.archive_urls`, and `exambank.urls`.
-- `expenses`: member-submitted reimbursement claims with receipt uploads, a generated PDF the treasurer signs and dates in the admin, and board approve/reject actions; installed for `date` and gated by `EXPENSES_ENABLED`, so another association can turn it on in its own settings.
+- `expenses`: member-submitted reimbursement claims with receipt uploads, a generated PDF the treasurer signs and dates in the admin, and approve/reject steps that record the board's decision; only the superuser-assigned treasurer role (`EXPENSES_TREASURER_GROUP`) and superusers can open claims; installed for `date` and gated by `EXPENSES_ENABLED`, so another association can turn it on in its own settings.
 - `feedback`: standalone fixed feedback form at `/forms/`, separate from `harassment`'s report form (own model, recipients, and admin section).
 - `functionaries`: yearly functionary roles and assignments, member self-service history, public functionary listing.
 - `gallery`: photo albums and uploads (replaced `archive.Collection(type="Pictures")`); compresses/converts images, including HEIC/HEIF, on save.

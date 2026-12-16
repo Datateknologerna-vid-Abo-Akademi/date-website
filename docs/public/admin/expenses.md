@@ -2,16 +2,16 @@
 
 Expenses is an optional feature: the board of each association turns it on. If you do not see it in your admin, your site does not use it.
 
-Members can ask the association to reimburse a purchase through **Kostnadsersättningar** on the website. The board gets an email for each new claim and records its decision in the admin, and the member gets an email with the decision. The treasurer then signs the claim there, downloads the finished PDF and marks it paid once the money is sent. The app does not move money by itself.
+Members can ask the association to reimburse a purchase through **Kostnadsersättningar** on the website. The board gets an email for each new claim and decides on it at its meeting; the treasurer (a member of the **skattmästare** group) records that decision in the admin, and the member gets an email with it. The treasurer then signs the claim there, downloads the finished PDF and marks it paid once the money is sent. The app does not move money by itself.
 
 ## What the member does
 
-1. Opens **Kostnadsersättningar** and chooses **Skicka in ny kostnadsersättning**.
+1. Opens **Kostnadsersättningar** from their own member page (or a menu link, if the site has one) and chooses **Skicka in ny kostnadsersättning**. Any logged-in member can submit; the board's decision is the check.
 2. Fills in the recipient (usually their own name, the person who should receive the payment), what the purchase was for, the amount in euros (25,50 with a decimal comma on the Swedish and Finnish pages, 25.50 with a dot on the English page) and how they want to be paid. The account number field appears when **Banköverföring** is chosen; the form checks the IBAN and stores it formatted.
 3. Attaches the receipts. Up to ten files, at most 10 MB each and 30 MB in total; JPEG, PNG, GIF, WebP and PDF are accepted. The form rejects a file that is not a real image or PDF, so a mistyped extension is caught immediately.
-4. Submits. The claim gets the status **Väntar**, the PDF is generated in the background, and the association's address (date@abo.fi on DaTe) gets an email with the claim's number, recipient, amount, payment method, description and a link to it in the admin. The account number and the receipts are not in the email; open the link to see them.
+4. Submits. The claim gets the status **Väntar**, the PDF is generated in the background, and the association's address (date@abo.fi on DaTe) gets an email with the claim's number, recipient, amount, payment method, description and a link to it in the admin. The account number and the receipts are not in the email; the link opens them for the treasurer and superusers only, so other board members see the claim in the meeting or ask the treasurer.
 
-The member sees only their own claims, receipts and status, and so does a board member on the website: the board reviews claims from the email and the admin. When the board decides, the member gets an email with the decision, its date and the reason. On the claim page they read the same: a rejected claim shows the board's reason at the top, an approved one says it will be paid, and a paid one shows the day it was paid. They never see the generated PDF; that copy belongs to the treasurer.
+The member sees only their own claims, receipts and status, and so does a board member on the website: the board reviews claims from the email, and the treasurer opens them in the admin. When the board's decision is recorded, the member gets an email with the decision, its date and the reason. On the claim page they read the same: a rejected claim shows the board's reason at the top, an approved one says it will be paid, and a paid one shows the day it was paid. They never see the generated PDF; that copy belongs to the treasurer.
 
 ## What the treasurer does
 
@@ -34,7 +34,7 @@ Only one signature can be active at a time, so ticking **Aktiv** on the new one 
 
 ### The steps: decide, sign, pay
 
-Every claim goes through the same steps in the same order: the board decides, the treasurer signs, the treasurer marks it paid. The list's **Nästa steg** column shows the button for the step each claim is waiting for:
+Every claim goes through the same steps in the same order: the board decides and the treasurer records it, the treasurer signs, the treasurer marks it paid. Only the treasurer and superusers see these buttons. The list's **Nästa steg** column shows the button for the step each claim is waiting for:
 
 | The claim is | **Nästa steg** shows |
 |---|---|

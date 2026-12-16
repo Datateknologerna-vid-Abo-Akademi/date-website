@@ -57,7 +57,8 @@ def _enqueue_pdf_generation(claim_id):
 @login_required
 def expense_list(request):
     # The site is the member's own view, board members included: the board
-    # reviews claims from the notification mail and the admin.
+    # reviews claims from the notification mail, and the treasurer's role works
+    # them in the admin.
     claims = _claim_queryset().filter(submitted_by=request.user)
     page = Paginator(claims, CLAIMS_PER_PAGE).get_page(request.GET.get("page"))
     return render(request, "expenses/list.html", {"claims": page})
