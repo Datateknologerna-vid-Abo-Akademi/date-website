@@ -4164,8 +4164,8 @@ msgstr "Kulukorvaukset"
 msgid "Skicka in ny kostnadsersättning"
 msgstr "Lähetä uusi kulukorvaus"
 
-msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig, skattmästaren och webbplatsens administratörer."
-msgstr "Tässä näet lähettämäsi kulukorvaukset ja niiden tilan. Kuitit näkyvät vain sinulle, rahastonhoitajalle ja sivuston ylläpitäjille."
+msgid "Här ser du dina inskickade utlägg och deras status. Kvittona och kontonumret går bara till styrelsen och webbplatsens administratörer."
+msgstr "Tässä näet lähettämäsi kulukorvaukset ja niiden tilan. Kuitit ja tilinumero menevät vain hallitukselle ja sivuston ylläpitäjille."
 
 msgid "Belopp"
 msgstr "Summa"
@@ -4846,8 +4846,6 @@ msgstr "Uusi kulukorvaus odottaa hallituksen päätöstä."
 msgid "Nummer"
 msgstr "Numero"
 
-msgid "Kvittona och kontonumret finns i admin, där skattmästaren registrerar beslutet:"
-msgstr "Kuitit ja tilinumero ovat ylläpidossa, jossa rahastonhoitaja kirjaa päätöksen:"
 
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
 msgstr "{count} kulukorvausta ohitettiin, koska ne oli jo käsitelty. Palauta ne odottaviksi muuttaaksesi päätöstä."
@@ -4949,3 +4947,12 @@ msgstr "Kulukorvaus allekirjoitettiin, kun sivu oli auki. Lataa sivu uudelleen."
 
 msgid "superanvändare och skattmästare"
 msgstr "pääkäyttäjät ja rahastonhoitajat"
+
+msgid "Blanketten med kvittona och kontonumret är bifogad som PDF."
+msgstr "Lomake kuitteineen ja tilinumeroineen on liitteenä PDF-tiedostona."
+
+msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
+msgstr "Lomaketta ei voitu liittää. Kuitit ja tilinumero ovat ylläpidossa."
+
+msgid "Skattmästaren registrerar beslutet i admin:"
+msgstr "Rahastonhoitaja kirjaa päätöksen ylläpidossa:"

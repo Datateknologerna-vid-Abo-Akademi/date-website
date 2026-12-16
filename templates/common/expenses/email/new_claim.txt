@@ -9,6 +9,7 @@
 {% translate "Beskrivning" %}:
 {{ claim.description }}
 
-{% translate "Kvittona och kontonumret finns i admin, där skattmästaren registrerar beslutet:" %}
+{% if attached %}{% translate "Blanketten med kvittona och kontonumret är bifogad som PDF." %}{% else %}{% translate "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin." %}{% endif %}
+{% translate "Skattmästaren registrerar beslutet i admin:" %}
 {{ admin_url }}
 {% endautoescape %}

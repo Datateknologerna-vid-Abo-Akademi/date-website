@@ -92,6 +92,10 @@ SIGNATURE_HEIGHT = 34.0
 
 # Space between two receipts on the same page.
 RECEIPT_GAP = 0.6 * cm
+# Receipts are embedded as JPEG at this many pixels per inch of their printed
+# size: sharp on paper, and a phone photo takes a few hundred kilobytes instead
+# of the tens of megabytes of raw pixels a decoded picture becomes in a PDF.
+RECEIPT_DPI = 200
 
 # The wording of the association's printed form. The layout is DaTe's form, but
 # another association whose form uses other words can replace any label through
@@ -165,6 +169,36 @@ def _delete_quietly(storage, name: str, claim_id: int, moment: str) -> None:
         storage.delete(name)
     except Exception:
         logger.exception("Could not delete the %s PDF for expense claim %s", moment, claim_id)
+
+
+@shared_task
+def notify_board_of_claim(expense_id: int, base_url: str) -> None:
+    """Mail the board a newly submitted claim with its form attached.
+
+    A task of its own next to the PDF build, with its own copy of the form: the
+    PDF task keeps its old signature, so a worker still running the previous
+    release during a deploy builds the PDF as before, and a lost or failed build
+    cannot take the board's mail with it. A form that cannot be built is left
+    out and the mail says so.
+    """
+    from .emails import notify_board
+    from .models import ExpenseClaim
+
+    try:
+        expense = (
+            ExpenseClaim.objects.select_related("submitted_by", "signature")
+            .prefetch_related("receipts")
+            .get(pk=expense_id)
+        )
+    except ExpenseClaim.DoesNotExist:
+        logger.warning("Expense claim %s was deleted before the board's mail went out", expense_id)
+        return
+    try:
+        document = _build_document(expense, list(expense.receipts.all()))
+    except Exception:
+        logger.exception("Could not build the form for the board's mail about expense claim %s", expense_id)
+        document = None
+    notify_board(expense, base_url, document)
 
 
 def _store_pdf(expense, state: dict, document: bytes) -> bool:
@@ -591,6 +625,24 @@ def _receipt_image(data: bytes) -> Image.Image:
     return picture
 
 
+def _print_jpeg(picture: Image.Image, width: float, height: float) -> bytes:
+    """The receipt as a JPEG file at print resolution for its drawn size.
+
+    reportlab keeps a JPEG file as it is but stores a decoded picture as raw
+    pixels, which made one 12-megapixel photo a 16 MB page: too big to mail.
+    """
+    if picture.mode not in ("RGB", "L"):
+        # JPEG has no transparency: put a transparent receipt on white paper.
+        rgba = picture.convert("RGBA")
+        picture = Image.new("RGB", rgba.size, "white")
+        picture.paste(rgba, mask=rgba.getchannel("A"))
+    # thumbnail() only ever shrinks, so a small receipt keeps its pixels.
+    picture.thumbnail((max(1, round(width * RECEIPT_DPI / 72)), max(1, round(height * RECEIPT_DPI / 72))))
+    buffer = io.BytesIO()
+    picture.save(buffer, "JPEG", quality=85)
+    return buffer.getvalue()
+
+
 def _draw_receipts(canvas_, receipts, expense) -> None:
     """Flow the image receipts onto as many pages as they need.
 
@@ -611,7 +663,7 @@ def _draw_receipts(canvas_, receipts, expense) -> None:
             pixel_width, pixel_height = picture.size
             scale = min(1.0, CONTENT_WIDTH / pixel_width, page_height / pixel_height)
             width, height = pixel_width * scale, pixel_height * scale
-            image = ImageReader(picture)
+            image = ImageReader(io.BytesIO(_print_jpeg(picture, width, height)))
         except Exception:
             logger.exception("Could not embed image receipt %s on claim %s", receipt.pk, expense.pk)
             height = BODY_SIZE + 6

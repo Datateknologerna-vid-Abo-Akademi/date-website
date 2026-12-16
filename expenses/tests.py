@@ -4,6 +4,7 @@ import tempfile
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from smtplib import SMTPDataError, SMTPSenderRefused, SMTPServerDisconnected
 from unittest.mock import patch
 from urllib.parse import quote
 
@@ -11,9 +12,11 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Group, Permission
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.mail import EmailMessage
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.forms.models import model_to_dict
@@ -43,6 +46,7 @@ from .pdf_state import render_state, state_digest
 from .tasks import (
     BODY_SIZE,
     BOLD_FONT,
+    CONTENT_WIDTH,
     HEADER_GAP,
     LABEL_X,
     LOGO_WIDTH,
@@ -63,8 +67,9 @@ from .tasks import (
     _wrap,
     build_signature_preview,
     generate_expense_pdf,
+    notify_board_of_claim,
 )
-from .views import _enqueue_pdf_generation
+from .views import _enqueue
 
 IMAGE_FORMATS = {
     'jpg': 'JPEG',
@@ -981,7 +986,7 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         # when the captured callbacks are executed.
         with (
             patch('expenses.views.generate_expense_pdf.delay') as delay,
-            patch('expenses.emails.send_email_task.delay'),
+            patch('expenses.views.notify_board_of_claim.delay') as board_mail,
             self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.client.post(reverse('expenses:create'), claim_payload(receipts=files))
@@ -994,6 +999,8 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         for receipt in claim.receipts.all():
             self.assertTrue(receipt.file.storage.exists(receipt.file.name))
         delay.assert_called_once_with(claim.pk)
+        # The board's mail is a task of its own, with the site's address for its link.
+        board_mail.assert_called_once_with(claim.pk, 'https://datateknologerna.org')
 
     def test_valid_submission_redirects_with_a_success_message(self):
         self.login(self.poster)
@@ -1150,6 +1157,39 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
 
         claim.refresh_from_db()
         self.assertEqual(len(PdfReader(io.BytesIO(self.read_pdf(claim))).pages), 2)
+
+    def embedded_images(self, claim):
+        images = []
+        for page in PdfReader(io.BytesIO(self.read_pdf(claim))).pages:
+            resources = page.get('/Resources') or {}
+            for xobject in (resources.get('/XObject') or {}).values():
+                xobject = xobject.get_object()
+                if xobject.get('/Subtype') == '/Image':
+                    images.append(xobject)
+        return images
+
+    def test_a_photo_is_embedded_as_jpeg_at_print_resolution(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='foto.png', content=image_bytes('PNG', size=(3000, 4000)))
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        [photo] = [image for image in self.embedded_images(claim) if image['/Height'] > 1000]
+        # reportlab wraps the JPEG in ASCII85; the pixels stay JPEG-compressed.
+        self.assertIn('/DCTDecode', photo['/Filter'])
+        # Drawn at the content width, at 200 pixels per inch.
+        self.assertAlmostEqual(photo['/Width'], CONTENT_WIDTH * 200 / 72, delta=1)
+
+    def test_a_small_receipt_keeps_its_pixels(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='liten.png', content=image_bytes('PNG', size=(120, 60)))
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        sizes = [(image['/Width'], image['/Height']) for image in self.embedded_images(claim)]
+        self.assertIn((120, 60), sizes)
 
     def test_large_receipts_take_the_pages_they_need(self):
         claim = make_claim(self.member)
@@ -2295,7 +2335,7 @@ class EnqueueFailureTests(SimpleTestCase):
     def test_broker_failure_is_logged_and_swallowed(self):
         with patch('expenses.views.generate_expense_pdf.delay', side_effect=RuntimeError('broker down')) as delay:
             with self.assertLogs('date', level='ERROR') as logs:
-                _enqueue_pdf_generation(7)
+                _enqueue(generate_expense_pdf, 7)
 
         delay.assert_called_once_with(7)
         self.assertTrue(any('7' in line for line in logs.output))
@@ -3027,41 +3067,115 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
     # The board's mail
 
     def submit(self, **payload):
+        # The mail task runs right away, as a worker would after the commit.
         self.client.force_login(self.member, backend='members.backends.AuthBackend')
         with (
             patch('expenses.views.generate_expense_pdf.delay'),
-            patch('expenses.emails.send_email_task.delay') as send,
+            patch('expenses.views.notify_board_of_claim.delay', side_effect=notify_board_of_claim),
             self.captureOnCommitCallbacks(execute=True),
         ):
             self.client.post(reverse('expenses:create'), claim_payload(receipts=[png_upload()], **payload))
-        return send
+        return mail.outbox
 
-    def test_a_new_claim_mails_the_board_without_the_account_number(self):
-        send = self.submit(payment_method=ExpenseClaim.PAYMENT_BANK, bank_account='FI2112345600000785')
+    def test_a_new_claim_mails_the_board_with_its_pdf(self):
+        [message] = self.submit(payment_method=ExpenseClaim.PAYMENT_BANK, bank_account='FI2112345600000785')
 
         claim = ExpenseClaim.objects.get(submitted_by=self.member)
-        send.assert_called_once()
-        subject, body, _sender, recipients = send.call_args.args
-        self.assertEqual(recipients, [settings.CONTENT_VARIABLES['ASSOCIATION_EMAIL']])
-        self.assertEqual(subject, f'Ny kostnadsersättning #{claim.pk}: 25,50 EUR')
-        self.assertIn(reverse('admin:expenses_expenseclaim_change', args=[claim.pk]), body)
-        self.assertIn('Tågbiljett till styrelsemöte', body)
-        self.assertNotIn('FI21', body)
-        self.assertNotIn('&', body)
+        self.assertEqual(message.to, [settings.CONTENT_VARIABLES['ASSOCIATION_EMAIL']])
+        self.assertEqual(message.subject, f'Ny kostnadsersättning #{claim.pk}: 25,50 EUR')
+        self.assertIn(reverse('admin:expenses_expenseclaim_change', args=[claim.pk]), message.body)
+        self.assertIn('Tågbiljett till styrelsemöte', message.body)
+        self.assertIn('bifogad som PDF', message.body)
+        # The account number travels in the form, not in the mail's text.
+        self.assertNotIn('FI21', message.body)
+        self.assertNotIn('&', message.body)
+        [(filename, content, mimetype)] = message.attachments
+        self.assertEqual((filename, mimetype), (f'kostnadsersattning-{claim.pk}.pdf', 'application/pdf'))
+        reader = PdfReader(io.BytesIO(content))
+        self.assertIn('FI21', reader.pages[0].extract_text())
+        self.assertEqual(len(reader.pages), 2)
 
     def test_the_board_mail_is_swedish_whatever_the_member_browses_in(self):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = 'en'
 
-        send = self.submit()
+        [message] = self.submit()
 
-        self.assertTrue(send.call_args.args[0].startswith('Ny kostnadsersättning'))
-        self.assertIn('Betalningsmetod: Kontant', send.call_args.args[1])
+        self.assertTrue(message.subject.startswith('Ny kostnadsersättning'))
+        self.assertIn('Betalningsmetod: Kontant', message.body)
 
-    def test_a_mail_that_cannot_be_queued_keeps_the_claim(self):
+    def test_a_form_too_large_for_a_mail_is_left_out(self):
+        with patch('expenses.emails.MAX_ATTACHED_PDF_BYTES', 10):
+            [message] = self.submit()
+
+        self.assertEqual(message.attachments, [])
+        self.assertIn('kunde inte bifogas', message.body)
+
+    def send_failing_with_attachments(self, error):
+        send = EmailMessage.send
+
+        def fail(message, *args, **kwargs):
+            if message.attachments:
+                raise error
+            return send(message, *args, **kwargs)
+
+        return patch.object(EmailMessage, 'send', autospec=True, side_effect=fail)
+
+    def test_a_form_the_mail_server_refuses_is_sent_again_without_it(self):
+        refusals = [
+            SMTPDataError(552, b'Message size exceeds fixed limit'),
+            SMTPSenderRefused(552, b'Message size exceeds fixed maximum message size', 'admin@example.org'),
+        ]
+        for refusal in refusals:
+            with self.subTest(refusal=type(refusal).__name__):
+                mail.outbox = []
+                with self.send_failing_with_attachments(refusal), self.assertLogs('date', level='ERROR'):
+                    [message] = self.submit()
+
+                self.assertEqual(message.attachments, [])
+                self.assertIn('kunde inte bifogas', message.body)
+
+    def test_a_dropped_connection_sends_no_second_mail(self):
+        # The server may already have delivered the mail with the form.
+        with (
+            self.send_failing_with_attachments(SMTPServerDisconnected('Connection unexpectedly closed')),
+            self.assertLogs('date', level='ERROR'),
+        ):
+            outbox = self.submit()
+
+        self.assertEqual(outbox, [])
+
+    def test_a_failed_build_still_mails_the_board(self):
+        with (
+            patch('expenses.tasks._build_document', side_effect=RuntimeError('broken receipt')),
+            self.assertLogs('date', level='ERROR'),
+        ):
+            [message] = self.submit()
+
+        self.assertTrue(ExpenseClaim.objects.filter(submitted_by=self.member).exists())
+        self.assertEqual(message.attachments, [])
+
+    def test_building_the_pdf_never_mails_the_board(self):
+        claim = make_claim(self.member)
+
+        generate_expense_pdf(claim.pk)
+
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_mail_for_a_claim_deleted_meanwhile_is_dropped(self):
+        claim = make_claim(self.member)
+        claim_id = claim.pk
+        claim.delete()
+
+        with self.assertLogs('date', level='WARNING'):
+            notify_board_of_claim(claim_id, 'https://example.org')
+
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_claim_whose_tasks_cannot_be_queued_is_kept(self):
         self.client.force_login(self.member, backend='members.backends.AuthBackend')
         with (
-            patch('expenses.views.generate_expense_pdf.delay'),
-            patch('expenses.emails.send_email_task.delay', side_effect=RuntimeError('broker down')),
+            patch('expenses.views.generate_expense_pdf.delay', side_effect=RuntimeError('broker down')),
+            patch('expenses.views.notify_board_of_claim.delay', side_effect=RuntimeError('broker down')),
             self.assertLogs('date', level='ERROR'),
             self.captureOnCommitCallbacks(execute=True),
         ):
@@ -3073,10 +3187,10 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
     def test_no_board_mail_without_an_association_address(self):
         variables = {key: value for key, value in settings.CONTENT_VARIABLES.items() if key != 'ASSOCIATION_EMAIL'}
         with override_settings(CONTENT_VARIABLES=variables):
-            send = self.submit()
+            outbox = self.submit()
 
         self.assertTrue(ExpenseClaim.objects.filter(submitted_by=self.member).exists())
-        send.assert_not_called()
+        self.assertEqual(outbox, [])
 
 
 class TreasurerRoleTests(TemporaryMediaMixin, TestCase):

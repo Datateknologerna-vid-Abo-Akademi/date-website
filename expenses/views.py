@@ -9,10 +9,11 @@ from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 
-from .emails import notify_board
+from core.utils import site_base
+
 from .forms import ExpenseClaimForm
 from .models import ExpenseClaim, ExpenseReceipt, ExpenseSignature
-from .tasks import build_signature_preview, generate_expense_pdf
+from .tasks import build_signature_preview, generate_expense_pdf, notify_board_of_claim
 
 logger = logging.getLogger("date")
 
@@ -43,15 +44,15 @@ def _can_read_signature(user):
     return user.has_perm(VIEW_SIGNATURE_PERMISSION) or user.has_perm(CHANGE_SIGNATURE_PERMISSION)
 
 
-def _enqueue_pdf_generation(claim_id):
-    """Queue the PDF task without letting a broker outage fail the submission."""
+def _enqueue(task, claim_id, *args):
+    """Queue a claim's task without letting a broker outage fail the submission."""
     try:
-        generate_expense_pdf.delay(claim_id)
+        task.delay(claim_id, *args)
     except Exception:
-        # The claim and its receipts are already committed. Losing the queue
-        # message costs the automatic PDF, which the admin action can rebuild;
-        # it must not show the member an error page for a saved claim.
-        logger.exception("Could not queue PDF generation for expense claim %s", claim_id)
+        # The claim and its receipts are already committed. A lost PDF build can
+        # be redone with the admin action and a lost board mail costs only the
+        # mail; neither may show the member an error page for a saved claim.
+        logger.exception("Could not queue %s for expense claim %s", task.name, claim_id)
 
 
 @login_required
@@ -77,8 +78,9 @@ def expense_create(request):
                     ExpenseReceipt.objects.create(claim=claim, file=uploaded)
                 # The worker would otherwise race the transaction and read a
                 # claim whose receipts are not committed yet.
-                transaction.on_commit(lambda: _enqueue_pdf_generation(claim.pk))
-                transaction.on_commit(lambda: notify_board(request, claim))
+                base_url = site_base(request)
+                transaction.on_commit(lambda: _enqueue(generate_expense_pdf, claim.pk))
+                transaction.on_commit(lambda: _enqueue(notify_board_of_claim, claim.pk, base_url))
             messages.success(request, _("Kostnadsersättningen har skickats in."))
             return redirect("expenses:detail", pk=claim.pk)
     else:
