@@ -4921,6 +4921,9 @@ msgstr "Show the archive"
 msgid "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
 msgstr "The claim was signed while this page was open. Reload the page."
 
+msgid "Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte."
+msgstr "The claim was signed while this page was open, so your changes were not saved."
+
 msgid "superanvändare och skattmästare"
 msgstr "superusers and treasurers"
 

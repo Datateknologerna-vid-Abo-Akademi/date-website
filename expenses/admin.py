@@ -526,6 +526,10 @@ class SignedFilter(admin.SimpleListFilter):
         return queryset
 
 
+class _SignedDuringSave(Exception):
+    """A signing landed between the change form's check and its write."""
+
+
 @admin.register(ExpenseClaim)
 class ExpenseClaimAdmin(ModelAdmin):
     form = ExpenseClaimAdminForm
@@ -541,7 +545,7 @@ class ExpenseClaimAdmin(ModelAdmin):
         "paid_at",
     )
     list_filter = (ArchiveFilter, "status", "payment_method", SignedFilter)
-    list_select_related = ("submitted_by", "reviewed_by")
+    list_select_related = ("submitted_by", "reviewed_by", "signature")
     search_fields = (
         "recipient_name",
         "description",
@@ -637,6 +641,18 @@ class ExpenseClaimAdmin(ModelAdmin):
 
         return StalePageForm
 
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except _SignedDuringSave:
+            # Raised inside the admin's transaction, so nothing of the save stays.
+            self.message_user(
+                request,
+                _("Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte."),
+                level=messages.ERROR,
+            )
+            return HttpResponseRedirect(request.get_full_path())
+
     def get_fields(self, request, obj=None):
         fields = super().get_fields(request, obj)
         if obj is None or not self.has_change_permission(request, obj):
@@ -673,8 +689,19 @@ class ExpenseClaimAdmin(ModelAdmin):
         # write back the signing and PDF columns a concurrent signing or rebuild
         # changed after the change form was loaded, silently undoing it.
         changed_fields = list(form.changed_data)
+        # clean() empties the account when the claim stops being a bank transfer,
+        # but the form only reports the method as changed.
+        if "payment_method" in changed_fields and "bank_account" not in changed_fields:
+            changed_fields.append("bank_account")
         if not changed_fields:
             return
+        if set(changed_fields) & set(self.SIGNED_CLAIM_LOCKED_FIELDS):
+            # get_form() checked the signing when the request began. Lock the row
+            # and check again, so a signing that landed since then is not written
+            # over and none can land before this save commits.
+            current = ExpenseClaim.objects.select_for_update().filter(pk=obj.pk)
+            if current.values_list("signature_id", flat=True).first() is not None:
+                raise _SignedDuringSave
         obj.save(update_fields=changed_fields)
         # The stored PDF has to be redrawn from the new values, after the admin's
         # transaction commits so the worker cannot read the old row. The note and

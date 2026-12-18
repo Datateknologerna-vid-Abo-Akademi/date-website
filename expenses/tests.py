@@ -12,6 +12,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Group, Permission
+from django.contrib.messages import get_messages
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -1921,7 +1922,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
         delay.assert_not_called()
 
-    def test_a_save_does_not_write_back_a_signing_made_while_the_form_was_open(self):
+    def test_a_signing_made_while_the_form_was_saved_refuses_the_edits(self):
         claim = self.other_claim
         signature = make_signature(name='Under sparningen')
         claim.pdf.save(f'kostnadsersattning-{claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
@@ -1938,9 +1939,10 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
             )
             return original_save_form(model_admin, request, form, change)
 
+        url = reverse('admin:expenses_expenseclaim_change', args=[claim.pk])
         with (
             patch.object(ExpenseClaimAdmin, 'save_form', new=save_form),
-            patch('expenses.admin.generate_expense_pdf.delay'),
+            patch('expenses.admin.generate_expense_pdf.delay') as delay,
             self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.client.post(
@@ -1959,11 +1961,44 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
                 },
             )
 
+        # Back to the claim's page, which now shows the locked values, and the
+        # edits were not written under the treasurer's signature.
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.assertIn(
+            'Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte.',
+            [str(message) for message in get_messages(response.wsgi_request)],
+        )
+        # The whole save is rolled back. Here that includes the stand-in signing,
+        # which ran inside the admin's transaction; a real one is committed apart.
+        claim.refresh_from_db()
+        self.assertNotEqual(claim.description, 'Ny beskrivning')
+        self.assertFalse(LogEntry.objects.filter(object_id=str(claim.pk)).exists())
+        delay.assert_not_called()
+
+    def test_changing_a_bank_claim_to_cash_removes_its_account(self):
+        claim = make_claim(self.member, payment_method=ExpenseClaim.PAYMENT_BANK, bank_account='FI21 1234 5600 0007 85')
+
+        with patch('expenses.admin.generate_expense_pdf.delay'), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse('admin:expenses_expenseclaim_change', args=[claim.pk]),
+                {
+                    'recipient_name': claim.recipient_name,
+                    'description': claim.description,
+                    'amount': '25.50',
+                    # The account is still in the form, as the page drew it.
+                    'payment_method': ExpenseClaim.PAYMENT_CASH,
+                    'bank_account': claim.bank_account,
+                    'receipts-TOTAL_FORMS': '0',
+                    'receipts-INITIAL_FORMS': '0',
+                    'receipts-MIN_NUM_FORMS': '0',
+                    'receipts-MAX_NUM_FORMS': '1000',
+                },
+            )
+
         self.assertEqual(response.status_code, 302)
         claim.refresh_from_db()
-        self.assertEqual(claim.description, 'Ny beskrivning')
-        self.assertEqual(claim.signature, signature)
-        self.assertEqual(claim.pdf.name, 'expenses/pdfs/2026/newer.pdf')
+        self.assertEqual(claim.payment_method, ExpenseClaim.PAYMENT_CASH)
+        self.assertEqual(claim.bank_account, '')
 
     def test_the_change_form_does_not_change_the_decision(self):
         # The decision is made through the actions, which write its date, decider
@@ -3083,6 +3118,19 @@ class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
         self.assertNotIn('scale', model_admin.get_readonly_fields(request, unused))
         self.signed_claim()
         self.assertIn('scale', model_admin.get_readonly_fields(request, self.signature))
+
+    def test_a_signature_size_other_than_100_is_part_of_the_pdf_state(self):
+        # A worker of the release before sizes existed drew every signature at
+        # 100 %: its PDF must not pass as current for a signature drawn larger.
+        claim = self.signed_claim()
+        at_100 = state_digest(render_state(claim))
+        self.signature.scale = 150
+        self.signature.save(update_fields=['scale'])
+
+        claim = ExpenseClaim.objects.get(pk=claim.pk)
+        self.assertNotEqual(state_digest(render_state(claim)), at_100)
+        # At 100 % the state is the one built before sizes existed.
+        self.assertNotIn('signature_scale', render_state(make_claim(self.member)))
 
     def test_the_signature_is_drawn_at_its_size(self):
         self.signature.scale = 150

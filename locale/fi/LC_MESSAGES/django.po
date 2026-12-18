@@ -4945,6 +4945,9 @@ msgstr "Näytä arkisto"
 msgid "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
 msgstr "Kulukorvaus allekirjoitettiin, kun sivu oli auki. Lataa sivu uudelleen."
 
+msgid "Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte."
+msgstr "Kulukorvaus allekirjoitettiin, kun sivu oli auki, joten muutoksia ei tallennettu."
+
 msgid "superanvändare och skattmästare"
 msgstr "pääkäyttäjät ja rahastonhoitajat"
 

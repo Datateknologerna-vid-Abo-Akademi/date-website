@@ -4877,6 +4877,9 @@ msgstr "Visa arkivet"
 msgid "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
 msgstr "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
 
+msgid "Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte."
+msgstr "Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte."
+
 msgid "superanvändare och skattmästare"
 msgstr "superanvändare och skattmästare"
 

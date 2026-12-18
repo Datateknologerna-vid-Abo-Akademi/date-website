@@ -27,7 +27,14 @@ RENDERED_FIELDS = (
 
 
 def render_state(expense) -> dict:
-    return {field: getattr(expense, field) for field in RENDERED_FIELDS}
+    state = {field: getattr(expense, field) for field in RENDERED_FIELDS}
+    # The signature is drawn at its size. A size other than 100 % is part of the
+    # state, so a worker of the release before sizes existed, which draws every
+    # signature at 100 %, cannot store a PDF that passes as current. At 100 % the
+    # state is unchanged, so PDFs built before sizes existed stay current.
+    if expense.signature_id is not None and expense.signature.scale != 100:
+        state["signature_scale"] = expense.signature.scale
+    return state
 
 
 def state_digest(state: dict) -> str:
