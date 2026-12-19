@@ -557,6 +557,16 @@ class TwoFactorIntegrationTests(TestCase):
         self.assertIn('key', form_parameters)
         self.assertIn('user', form_parameters)
 
+    def test_profile_page_links_the_members_expense_claims(self):
+        self.client.force_login(self.member, backend='members.backends.AuthBackend')
+
+        self.assertContains(self.client.get(reverse('members:info')), f'href="{reverse("expenses:list")}"')
+        # A site without the expenses routes shows no link rather than failing.
+        with override_settings(ROOT_URLCONF='core.urls.pulterit'):
+            response = self.client.get(reverse('members:info'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '/expenses/')
+
     def test_profile_page_shows_2fa_state(self):
         self.client.force_login(self.member, backend='members.backends.AuthBackend')
         response = self.client.get(reverse('members:info'))

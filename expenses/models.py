@@ -4,7 +4,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator, MinValueValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -107,6 +107,16 @@ class ExpenseClaim(models.Model):
         (STATUS_REJECTED, _("Nekad")),
     ]
 
+    # Where a claim is in the treasurer's workflow: the decision, then the
+    # signing, then the payment. `stage` reads it from a loaded claim and
+    # `in_stages` filters on it in the database; they describe the same states,
+    # so the admin's buttons and its guarded updates cannot disagree.
+    STAGE_PENDING = "pending"
+    STAGE_REJECTED = "rejected"
+    STAGE_APPROVED = "approved"
+    STAGE_SIGNED = "signed"
+    STAGE_PAID = "paid"
+
     recipient_name = models.CharField(
         _("Mottagare"),
         max_length=255,
@@ -145,7 +155,18 @@ class ExpenseClaim(models.Model):
         related_name="reviewed_expense_claims",
         verbose_name=_("Behandlad av"),
     )
-    reviewed_at = models.DateField(_("Behandlad"), null=True, blank=True)
+    # The date the board decided, which is usually a meeting before the day the
+    # treasurer records it or signs. The decision actions ask for it.
+    reviewed_at = models.DateField(_("Beslutsdatum"), null=True, blank=True)
+    # The database default keeps an INSERT from the previous release, which does
+    # not know the column, working while both releases share the database.
+    decision_note = models.TextField(
+        _("Motivering"),
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_("Visas för medlemmen på sidan Kostnadsersättningar. Krävs när utlägget nekas."),
+    )
     signature = models.ForeignKey(
         "ExpenseSignature",
         null=True,
@@ -165,6 +186,15 @@ class ExpenseClaim(models.Model):
         verbose_name=_("Signerad av"),
     )
     treasurer_signature_date = models.DateField(_("Skattmästarens signeringsdatum"), null=True, blank=True)
+    # Paid is a date rather than a fourth status: a paid claim is still the
+    # approved, signed claim its PDF shows, and the status is part of the PDF
+    # fingerprint, so a status change would make every paid claim's file stale.
+    paid_at = models.DateField(
+        _("Betald"),
+        null=True,
+        blank=True,
+        help_text=_("Dagen beloppet betalades ut. En betald kostnadsersättning flyttas till arkivet."),
+    )
 
     pdf = models.FileField(_("PDF"), upload_to=pdf_upload_to, blank=True)
     pdf_generated_at = models.DateTimeField(_("PDF genererad"), null=True, blank=True)
@@ -197,14 +227,41 @@ class ExpenseClaim(models.Model):
     def get_absolute_url(self):
         return reverse("expenses:detail", args=[self.pk])
 
+    @property
+    def stage(self) -> str:
+        if self.paid_at:
+            return self.STAGE_PAID
+        if self.status != self.STATUS_APPROVED:
+            return self.status
+        return self.STAGE_SIGNED if self.signature_id else self.STAGE_APPROVED
+
+    @classmethod
+    def in_stages(cls, *stages: str) -> models.Q:
+        conditions = {
+            cls.STAGE_PENDING: models.Q(status=cls.STATUS_PENDING, paid_at__isnull=True),
+            cls.STAGE_REJECTED: models.Q(status=cls.STATUS_REJECTED, paid_at__isnull=True),
+            cls.STAGE_APPROVED: models.Q(status=cls.STATUS_APPROVED, signature__isnull=True, paid_at__isnull=True),
+            cls.STAGE_SIGNED: models.Q(status=cls.STATUS_APPROVED, signature__isnull=False, paid_at__isnull=True),
+            cls.STAGE_PAID: models.Q(paid_at__isnull=False),
+        }
+        query = models.Q(pk__in=[])
+        for stage in stages:
+            query |= conditions[stage]
+        return query
+
     def clean(self):
         super().clean()
         # A stamped claim carries the signature of the money responsible, which
         # is only meaningful on an approved claim. Changing the decision means
         # removing the signing first, so the record never says signed and
-        # rejected at once.
+        # rejected at once. Paying comes after the decision and the signing.
+        # Both are errors on the claim, not on a field: the admin shows status,
+        # signing and payment read-only, and Django refuses an error for a field
+        # the form does not have with a 500 instead of a message.
         if self.signature_id and self.status != self.STATUS_APPROVED:
-            raise ValidationError({"status": _("Ta bort signaturen innan status ändras.")})
+            raise ValidationError(_("Ta bort signaturen innan status ändras."))
+        if self.paid_at and not self.signature_id:
+            raise ValidationError(_("Bara en signerad kostnadsersättning kan markeras som betald."))
         if self.payment_method != self.PAYMENT_BANK:
             self.bank_account = ""
             return
@@ -298,6 +355,18 @@ class ExpenseSignature(models.Model):
         help_text=_(
             "Bilden placeras på raden Skattmästarens underskrift i PDF:en. "
             "En bild med genomskinlig bakgrund blir snyggast."
+        ),
+    )
+    # How large the image is drawn on the signature line. 100 fits it to the
+    # line's box; a scan with wide margins needs more.
+    scale = models.PositiveSmallIntegerField(
+        _("Storlek (%)"),
+        default=100,
+        db_default=100,
+        validators=[MinValueValidator(50), MaxValueValidator(150)],
+        help_text=_(
+            "Hur stor signaturen ritas på blanketten, 50–150 %. Beskär bilden tätt runt namnteckningen, "
+            "spara och förhandsgranska innan du aktiverar den."
         ),
     )
     is_active = models.BooleanField(

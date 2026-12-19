@@ -17,6 +17,22 @@
           <h1 class="mb-0">{% translate "Kostnadsersättning" %} #{{ claim.pk }}</h1>
           {% include 'expenses/partials/status_badge.html' with claim=claim %}
         </div>
+        {% if claim.status == 'rejected' %}
+          <div class="alert alert-danger" role="status">
+            <p class="fw-semibold mb-1">{% translate "Styrelsen har nekat kostnadsersättningen." %}</p>
+            {% if claim.decision_note %}
+              <p class="mb-0">{{ claim.decision_note|linebreaksbr }}</p>
+            {% endif %}
+          </div>
+        {% elif claim.paid_at %}
+          <div class="alert alert-info" role="status">
+            {% blocktranslate with date=claim.paid_at|date:"d.m.Y" %}Kostnadsersättningen betalades ut {{ date }}.{% endblocktranslate %}
+          </div>
+        {% elif claim.status == 'approved' %}
+          <div class="alert alert-success" role="status">
+            {% translate "Styrelsen har godkänt kostnadsersättningen. Beloppet betalas ut enligt den valda betalningsmetoden." %}
+          </div>
+        {% endif %}
         <dl class="row mb-0">
           <dt class="col-sm-4 fw-semibold">{% translate "Mottagare" %}</dt>
           <dd class="col-sm-8">
@@ -44,16 +60,22 @@
           <dd class="col-sm-8">
             {{ claim.submitted_at|date:"d.m.Y H:i" }}
           </dd>
-          {% if can_review %}
-            <dt class="col-sm-4 fw-semibold">{% translate "Inskickad av" %}</dt>
+          {% if claim.reviewed_at %}
+            <dt class="col-sm-4 fw-semibold">{% translate "Beslutsdatum" %}</dt>
             <dd class="col-sm-8">
-              {{ claim.submitted_by }}
+              {{ claim.reviewed_at|date:"d.m.Y" }}
             </dd>
           {% endif %}
           {% if claim.reviewed_by %}
             <dt class="col-sm-4 fw-semibold">{% translate "Behandlad av" %}</dt>
             <dd class="col-sm-8">
-              {{ claim.reviewed_by }}{% if claim.reviewed_at %}, {{ claim.reviewed_at|date:"d.m.Y" }}{% endif %}
+              {{ claim.reviewed_by }}
+            </dd>
+          {% endif %}
+          {% if claim.decision_note and claim.status != 'rejected' %}
+            <dt class="col-sm-4 fw-semibold">{% translate "Motivering" %}</dt>
+            <dd class="col-sm-8">
+              {{ claim.decision_note|linebreaksbr }}
             </dd>
           {% endif %}
         </dl>
@@ -80,17 +102,6 @@
             </section>
           {% endif %}
         {% endwith %}
-        {% if can_review %}
-          <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
-            {% if claim.pdf_is_current %}
-              <a href="{% url 'expenses:pdf' claim.pk %}" class="btn btn-primary">{% translate "Ladda ned PDF" %}</a>
-            {% elif claim.pdf %}
-              <span class="help-text fst-italic">{% translate "PDF:en är inte uppdaterad än." %}</span>
-            {% else %}
-              <span class="help-text fst-italic">{% translate "PDF:en har inte genererats än." %}</span>
-            {% endif %}
-          </div>
-        {% endif %}
       </div>
     </div>
   </div>

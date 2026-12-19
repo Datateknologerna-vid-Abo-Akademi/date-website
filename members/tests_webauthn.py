@@ -219,7 +219,9 @@ class PasskeyAdminTests(PasskeyTestMixin, TestCase):
         self.login(self._staff_with_permissions('viewonly', 'view_member'))
         response = self.client.get(reverse('admin:members_member_changelist'))
         self.assertEqual(response.status_code, 200)
-        actions = [name for name, _ in response.context['action_form'].fields['action'].choices]
+        # A view-only reader may get no action menu at all.
+        action_form = response.context['action_form']
+        actions = [name for name, _ in action_form.fields['action'].choices] if action_form else []
         self.assertNotIn('disable_two_factor', actions)
 
     def test_non_superuser_cannot_disable_superuser_2fa(self):

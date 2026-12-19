@@ -1132,7 +1132,7 @@ msgstr "tilaukset"
 
 #: members/models.py:141
 msgid "Betald"
-msgstr "Uusiutuu"
+msgstr "Maksettu"
 
 #: members/models.py:143
 msgid "Betald summa"
@@ -4164,8 +4164,8 @@ msgstr "Kulukorvaukset"
 msgid "Skicka in ny kostnadsersättning"
 msgstr "Lähetä uusi kulukorvaus"
 
-msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
-msgstr "Tässä näet lähettämäsi kulukorvaukset ja niiden tilan. Kuitit näkyvät vain sinulle ja hallitukselle."
+msgid "Här ser du dina inskickade utlägg och deras status. Kvittona och kontonumret går bara till styrelsen och webbplatsens administratörer."
+msgstr "Tässä näet lähettämäsi kulukorvaukset ja niiden tilan. Kuitit ja tilinumero menevät vain hallitukselle ja sivuston ylläpitäjille."
 
 msgid "Belopp"
 msgstr "Summa"
@@ -4214,9 +4214,6 @@ msgstr "{count} kulukorvausta merkitty tilaan {label}."
 
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats."
 msgstr "{count} kulukorvausta ohitettiin, koska ne oli jo käsitelty."
-
-msgid "PDF-generering kunde inte startas för {count} utlägg."
-msgstr "PDF:n luontia ei voitu aloittaa {count} kulukorvaukselle."
 
 msgid "Sidnavigering"
 msgstr "Sivunavigointi"
@@ -4759,3 +4756,211 @@ msgstr "Poista valinta kaikista käyttöoikeusalueista, joita et halua myöntä�
 
 msgid "Auktoriseringsfel"
 msgstr "Valtuutusvirhe"
+
+# Expenses: decision, payment and signature size
+
+msgid "Beslutsdatum"
+msgstr "Päätöspäivä"
+
+msgid "Motivering"
+msgstr "Perustelu"
+
+msgid "Visas för medlemmen på sidan Kostnadsersättningar. Krävs när utlägget nekas."
+msgstr "Näytetään jäsenelle Kulukorvaukset-sivulla. Pakollinen, kun kulukorvaus hylätään."
+
+msgid "Dagen beloppet betalades ut. En betald kostnadsersättning flyttas till arkivet."
+msgstr "Päivä, jolloin summa maksettiin. Maksettu kulukorvaus siirtyy arkistoon."
+
+msgid "Bara en signerad kostnadsersättning kan markeras som betald."
+msgstr "Vain allekirjoitetun kulukorvauksen voi merkitä maksetuksi."
+
+msgid "Storlek (%)"
+msgstr "Koko (%)"
+
+msgid "Hur stor signaturen ritas på blanketten, 50–150 %. Beskär bilden tätt runt namnteckningen, spara och förhandsgranska innan du aktiverar den."
+msgstr "Kuinka suurena allekirjoitus piirretään lomakkeelle, 50–150 %. Rajaa kuva tiiviisti nimikirjoituksen ympäriltä, tallenna ja esikatsele se ennen kuin aktivoit sen."
+
+msgid "På blanketten"
+msgstr "Lomakkeella"
+
+msgid "Spara signaturen för att förhandsgranska den på blanketten."
+msgstr "Tallenna allekirjoitus, niin voit esikatsella sitä lomakkeella."
+
+msgid "Förhandsgranska på blanketten"
+msgstr "Esikatsele lomakkeella"
+
+msgid "Skriv en motivering när utlägget nekas. Medlemmen ser den."
+msgstr "Kirjoita perustelu, kun kulukorvaus hylätään. Jäsen näkee sen."
+
+msgid "Datumet kan inte vara i framtiden."
+msgstr "Päivämäärä ei voi olla tulevaisuudessa."
+
+msgid "Dagen styrelsen fattade beslutet, till exempel mötesdatumet. Det skrivs på blanketten."
+msgstr "Päivä, jona hallitus teki päätöksen, esimerkiksi kokouspäivä. Se tulostetaan lomakkeelle."
+
+msgid "Dagen beloppet betalades ut."
+msgstr "Päivä, jolloin summa maksettiin."
+
+msgid "Betalda"
+msgstr "Maksetut"
+
+msgid "Alla"
+msgstr "Kaikki"
+
+msgid "Obetalda"
+msgstr "Maksamattomat"
+
+msgid "{count} utlägg är betalda och behöll signaturen. Ta bort betalningsdatumet först."
+msgstr "{count} kulukorvausta on maksettu, ja ne säilyttivät allekirjoituksensa. Poista ensin maksupäivä."
+
+msgid "Neka"
+msgstr "Hylkää"
+
+msgid "Markera valda som betalda"
+msgstr "Merkitse valitut kulukorvaukset maksetuiksi"
+
+msgid "Markera som betalda"
+msgstr "Merkitse maksetuiksi"
+
+msgid "{count} utlägg markerade som betalda och arkiverade."
+msgstr "{count} kulukorvausta merkitty maksetuiksi ja arkistoitu."
+
+msgid "{count} utlägg hoppades över eftersom de inte var signerade eller redan var betalda."
+msgstr "{count} kulukorvausta ohitettiin, koska niitä ei ollut allekirjoitettu tai ne oli jo maksettu."
+
+msgid "Ny kostnadsersättning #%(pk)s: %(amount)s EUR"
+msgstr "Uusi kulukorvaus #%(pk)s: %(amount)s EUR"
+
+msgid "Styrelsen har nekat kostnadsersättningen."
+msgstr "Hallitus on hylännyt kulukorvauksen."
+
+msgid "Kostnadsersättningen betalades ut %(date)s."
+msgstr "Kulukorvaus maksettiin %(date)s."
+
+msgid "Styrelsen har godkänt kostnadsersättningen. Beloppet betalas ut enligt den valda betalningsmetoden."
+msgstr "Hallitus on hyväksynyt kulukorvauksen. Summa maksetaan valitsemallasi maksutavalla."
+
+msgid "En ny kostnadsersättning väntar på styrelsens beslut."
+msgstr "Uusi kulukorvaus odottaa hallituksen päätöstä."
+
+msgid "Nummer"
+msgstr "Numero"
+
+
+msgid "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
+msgstr "{count} kulukorvausta ohitettiin, koska ne oli jo käsitelty. Palauta ne odottaviksi muuttaaksesi päätöstä."
+
+msgid "Återställ valda till Väntar"
+msgstr "Palauta valitut odottaviksi"
+
+msgid "{count} utlägg återställda till Väntar."
+msgstr "{count} kulukorvausta palautettiin odottaviksi."
+
+msgid "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
+msgstr "{count} kulukorvausta ohitettiin, koska ne odottivat jo tai oli allekirjoitettu."
+
+msgid "Godkänn kostnadsersättningen"
+msgstr "Hyväksy kulukorvaus"
+
+msgid "{count} utlägg markerade som godkända."
+msgstr "{count} kulukorvausta merkitty hyväksytyiksi."
+
+msgid "{count} utlägg hoppades över eftersom de inte väntade på beslut."
+msgstr "{count} kulukorvausta ohitettiin, koska ne eivät odottaneet päätöstä."
+
+msgid "Neka kostnadsersättningen"
+msgstr "Hylkää kulukorvaus"
+
+msgid "{count} utlägg markerade som nekade."
+msgstr "{count} kulukorvausta merkitty hylätyiksi."
+
+msgid "Signera"
+msgstr "Allekirjoita"
+
+msgid "{count} utlägg hoppades över eftersom de inte var godkända eller redan var signerade."
+msgstr "{count} kulukorvausta ohitettiin, koska niitä ei ollut hyväksytty tai ne oli jo allekirjoitettu."
+
+msgid "Markera betald"
+msgstr "Merkitse maksetuksi"
+
+msgid "Markera som betald"
+msgstr "Merkitse maksetuksi"
+
+msgid "Återställ till Väntar"
+msgstr "Palauta odottavaksi"
+
+msgid "Beslutet, beslutsdatumet och motiveringen tas bort, så att utlägget kan behandlas på nytt."
+msgstr "Päätös, päätöspäivä ja perustelu poistetaan, jotta kulukorvaus voidaan käsitellä uudelleen."
+
+msgid "Signaturen tas bort och PDF:en ritas om utan den. Sedan kan uppgifterna rättas."
+msgstr "Allekirjoitus poistetaan ja PDF piirretään uudelleen ilman sitä. Sen jälkeen tietoja voi korjata."
+
+msgid "Ångra betalningen"
+msgstr "Peru maksu"
+
+msgid "{count} betalningar ångrade."
+msgstr "{count} maksua peruttu."
+
+msgid "{count} utlägg hoppades över eftersom de inte var betalda."
+msgstr "{count} kulukorvausta ohitettiin, koska niitä ei ollut maksettu."
+
+msgid "Betalningsdatumet tas bort och utlägget flyttas tillbaka från arkivet."
+msgstr "Maksupäivä poistetaan ja kulukorvaus siirtyy takaisin arkistosta."
+
+msgid "Nästa steg"
+msgstr "Seuraava vaihe"
+
+msgid "Signaturen {name} stämplas på blanketten med dagens datum."
+msgstr "Allekirjoitus {name} leimataan lomakkeeseen tämän päivän päivämäärällä."
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har godkänts"
+msgstr "Kulukorvauksesi #%(pk)s on hyväksytty"
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har nekats"
+msgstr "Kulukorvauksesi #%(pk)s on hylätty"
+
+msgid "Styrelsen har godkänt din kostnadsersättning."
+msgstr "Hallitus on hyväksynyt kulukorvauksesi."
+
+msgid "Styrelsen har nekat din kostnadsersättning."
+msgstr "Hallitus on hylännyt kulukorvauksesi."
+
+msgid "Du ser kostnadsersättningen och beslutet här:"
+msgstr "Näet kulukorvauksen ja päätöksen täällä:"
+
+msgid "PDF:en kunde inte köas för {claims}."
+msgstr "PDF:ää ei voitu lisätä jonoon: {claims}."
+
+msgid "Visa dem och kör Generera PDF på nytt."
+msgstr "Näytä ne ja aja Luo PDF uudelleen."
+
+msgid "Bara en superanvändare kan skapa den här gruppen."
+msgstr "Vain pääkäyttäjä voi luoda tämän ryhmän."
+
+msgid "Visa arkivet"
+msgstr "Näytä arkisto"
+
+msgid "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
+msgstr "Kulukorvaus allekirjoitettiin, kun sivu oli auki. Lataa sivu uudelleen."
+
+msgid "Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte."
+msgstr "Kulukorvaus allekirjoitettiin, kun sivu oli auki, joten muutoksia ei tallennettu."
+
+msgid "superanvändare och skattmästare"
+msgstr "pääkäyttäjät ja rahastonhoitajat"
+
+msgid "Blanketten med kvittona och kontonumret är bifogad som PDF."
+msgstr "Lomake kuitteineen ja tilinumeroineen on liitteenä PDF-tiedostona."
+
+
+msgid "Skattmästaren registrerar beslutet i admin:"
+msgstr "Rahastonhoitaja kirjaa päätöksen ylläpidossa:"
+
+msgid "PDF-kvittona blir %(size)s MB tillsammans, men bara %(room)s MB ryms i mejlet till styrelsen. Förminska PDF-filerna eller skicka kvittona som bilder: bilder förminskas automatiskt."
+msgstr "PDF-kuitit ovat yhteensä %(size)s Mt, mutta hallitukselle lähtevään sähköpostiin mahtuu vain %(room)s Mt. Pienennä PDF-tiedostoja tai lähetä kuitit kuvina: kuvat pienennetään automaattisesti."
+
+
+msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
+msgstr "Lomaketta ei voitu liittää. Kuitit ja tilinumero ovat ylläpidossa."

@@ -73,6 +73,11 @@
               <a href="{% url 'members:functionary' %}"
                  class="theme-button d-block h-100">{% trans 'Positions of trust' %}<i class="fas fa-chevron-right"></i></a>
             </div>
+            {% if expenses_url %}
+              <div class="col-6">
+                <a href="{{ expenses_url }}" class="theme-button d-block h-100">{% trans 'Kostnadsersättningar' %}<i class="fas fa-chevron-right"></i></a>
+              </div>
+            {% endif %}
           </div>
           <p class="userinfo-note mt-2">
             {% blocktrans %}To change your username or email address, contact the board at {{ ASSOCIATION_EMAIL }}{% endblocktrans %}

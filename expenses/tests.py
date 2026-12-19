@@ -1,24 +1,31 @@
 import io
 import shutil
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
+from smtplib import SMTPServerDisconnected
 from unittest.mock import patch
 from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib import admin
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Group, Permission
+from django.contrib.messages import get_messages
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.mail import EmailMessage
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
+from django.forms.models import model_to_dict
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone, translation
 from django.utils.datastructures import MultiValueDict
+from django.utils.http import urlencode
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import A4
@@ -34,19 +41,31 @@ from .admin import (
     ExpenseSignatureAdmin,
     ExpenseSignatureForm,
 )
-from .forms import MAX_RECEIPTS, ExpenseClaimForm
+from .forms import (
+    FORM_PAGE_BYTES,
+    IMAGE_PDF_BYTES,
+    MAX_DESCRIPTION_LENGTH,
+    MAX_MAILED_PDF_BYTES,
+    MAX_RECEIPTS,
+    ExpenseClaimForm,
+    mailed_pdf_bytes,
+)
 from .models import MAX_RECEIPT_BYTES, ExpenseClaim, ExpenseReceipt, ExpenseSignature
 from .pdf_state import render_state, state_digest
 from .tasks import (
     BODY_SIZE,
     BOLD_FONT,
+    CONTENT_WIDTH,
     HEADER_GAP,
     LABEL_X,
     LOGO_WIDTH,
     MARGIN,
+    MAX_RECEIPT_JPEG_BYTES,
     NAME_MIN_SIZE,
     NAME_SIZE,
+    PAGE_HEIGHT,
     PAGE_WIDTH,
+    SIGNATURE_HEIGHT,
     VALUE_WIDTH,
     VALUE_X,
     _build_document,
@@ -54,12 +73,15 @@ from .tasks import (
     _header_layout,
     _logo_geometry,
     _logo_path,
+    _print_jpeg,
     _receipt_image,
     _store_pdf,
     _wrap,
+    build_signature_preview,
     generate_expense_pdf,
+    notify_board_of_claim,
 )
-from .views import _enqueue_pdf_generation
+from .views import _enqueue
 
 IMAGE_FORMATS = {
     'jpg': 'JPEG',
@@ -73,6 +95,13 @@ IMAGE_FORMATS = {
 def image_bytes(image_format='PNG', size=(10, 10)):
     buffer = io.BytesIO()
     Image.new('RGB', size, 'white').save(buffer, image_format)
+    return buffer.getvalue()
+
+
+def noise_png(size):
+    """A picture with no pattern for JPEG to compress: the worst case for its size."""
+    buffer = io.BytesIO()
+    Image.merge('RGB', [Image.effect_noise(size, 90) for _ in range(3)]).save(buffer, 'PNG')
     return buffer.getvalue()
 
 
@@ -128,10 +157,26 @@ def make_member(username, **overrides):
     return Member.objects.create_user(username=username, password='pwd', email=f'{username}@example.com', **overrides)
 
 
+def give_treasurer_role(member):
+    """Put a member in the treasurer's role, which only opens the gate here.
+
+    Outside these tests the role carries every expense permission; emptied, a
+    test's own permission list decides what its user may do, as before the role.
+    Each test's transaction restores the role's permissions.
+    """
+    role = Group.objects.get(name=settings.EXPENSES_TREASURER_GROUP)
+    role.permissions.clear()
+    member.groups.add(role)
+
+
 def make_staff_member(username, permissions=()):
+    """A staff member; one given expense permissions also holds the treasurer's role,
+    without which those permissions grant nothing (expenses/auth.py)."""
     group, _created = Group.objects.get_or_create(name=settings.STAFF_GROUPS[0])
     member = make_member(username)
     member.groups.add(group)
+    if permissions:
+        give_treasurer_role(member)
     for codename in permissions:
         member.user_permissions.add(Permission.objects.get(content_type__app_label='expenses', codename=codename))
     return member
@@ -366,7 +411,7 @@ class ExpenseClaimCleanTests(SimpleTestCase):
         with self.assertRaises(ValidationError) as caught:
             claim.clean()
 
-        self.assertIn('status', caught.exception.message_dict)
+        self.assertIn('Ta bort signaturen innan status ändras.', caught.exception.messages)
 
     def test_a_signed_approved_claim_passes_clean(self):
         claim = self.claim(status=ExpenseClaim.STATUS_APPROVED)
@@ -558,6 +603,33 @@ class ExpenseClaimFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors.as_data()['receipts'][0].code, 'too_large_total')
 
+    def test_ten_pictures_always_fit_in_the_board_mail(self):
+        self.assertLessEqual(FORM_PAGE_BYTES + MAX_RECEIPTS * IMAGE_PDF_BYTES, MAX_MAILED_PDF_BYTES)
+
+    def test_pdf_receipts_too_large_to_mail_are_refused(self):
+        with patch('expenses.forms.MAX_MAILED_PDF_BYTES', FORM_PAGE_BYTES + 100):
+            form = claim_form([pdf_upload()])
+
+            self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors.as_data()['receipts'][0].code, 'too_large_to_mail')
+
+    def test_the_description_is_capped(self):
+        form = ExpenseClaimForm(
+            data=claim_payload(description='x' * (MAX_DESCRIPTION_LENGTH + 1)), files={'receipts': [png_upload()]}
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('description', form.errors)
+        self.assertEqual(form['description'].field.widget.attrs['maxlength'], str(MAX_DESCRIPTION_LENGTH))
+
+    def test_a_line_break_counts_once_like_in_the_browser(self):
+        # The textarea counts a line break as one character, the browser sends CRLF.
+        description = ('x' * 99 + '\r\n') * (MAX_DESCRIPTION_LENGTH // 100)
+
+        form = ExpenseClaimForm(data=claim_payload(description=description), files={'receipts': [png_upload()]})
+
+        self.assertTrue(form.is_valid(), form.errors)
+
     def test_requires_at_least_one_receipt(self):
         form = claim_form()
 
@@ -690,14 +762,16 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         self.assertContains(response, 'Eva Testare')
         self.assertNotContains(response, 'Olle Annan')
 
-    def test_staff_list_shows_every_claim(self):
+    def test_the_board_sees_only_its_own_claims_on_the_site(self):
+        # The board reviews from the notification mail and the admin; the site
+        # tab is every member's own view.
         self.login(self.staff)
 
         response = self.client.get(reverse('expenses:list'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Eva Testare')
-        self.assertContains(response, 'Olle Annan')
+        self.assertNotContains(response, 'Eva Testare')
+        self.assertNotContains(response, 'Olle Annan')
 
     def test_owner_can_read_the_claim_detail_page(self):
         self.login(self.owner)
@@ -709,13 +783,12 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         # Rendered through the Swedish locale, so the decimal separator is a comma.
         self.assertContains(response, '25,50 EUR')
 
-    def test_staff_can_read_any_claim_detail_page(self):
+    def test_the_board_gets_a_404_for_someone_elses_claim_page(self):
         self.login(self.staff)
 
         response = self.client.get(reverse('expenses:detail', args=[self.other_claim.pk]))
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Olle Annan')
+        self.assertEqual(response.status_code, 404)
 
     def test_another_member_gets_a_404_for_someone_elses_claim(self):
         self.login(self.other)
@@ -762,14 +835,14 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_a_reader_with_the_claim_permission_reads_every_claim(self):
+    def test_a_reader_with_the_claim_permission_sees_only_their_own_claims_on_the_site(self):
         self.login(self.reader)
 
         response = self.client.get(reverse('expenses:list'))
 
-        self.assertContains(response, 'Eva Testare')
-        self.assertContains(response, 'Olle Annan')
-        self.assertContains(response, 'Inskickad av')
+        self.assertNotContains(response, 'Eva Testare')
+        self.assertNotContains(response, 'Olle Annan')
+        self.assertNotContains(response, 'Inskickad av')
 
     def test_the_signature_needs_its_own_permission(self):
         self.login(self.reader)
@@ -778,13 +851,6 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_a_reviewer_sees_the_pdf_action_on_the_detail_page(self):
-        self.login(self.staff)
-
-        response = self.client.get(reverse('expenses:detail', args=[self.pdf_claim.pk]))
-
-        self.assertContains(response, reverse('expenses:pdf', args=[self.pdf_claim.pk]))
-
     def test_a_member_does_not_see_the_pdf_action(self):
         self.login(self.owner)
 
@@ -792,8 +858,9 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
 
         self.assertNotContains(response, reverse('expenses:pdf', args=[self.pdf_claim.pk]))
 
-    def test_a_reader_with_only_the_change_permission_reads_claims_and_files(self):
+    def test_a_reader_with_only_the_change_permission_reads_the_files_the_admin_links(self):
         changer = make_member('expenses-change-only')
+        give_treasurer_role(changer)
         changer.user_permissions.add(
             Permission.objects.get(content_type__app_label='expenses', codename='change_expenseclaim')
         )
@@ -804,14 +871,16 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         receipt = self.client.get(reverse('expenses:receipt', args=[self.receipt.pk]))
         pdf = self.client.get(reverse('expenses:pdf', args=[self.pdf_claim.pk]))
 
-        self.assertContains(listing, 'Eva Testare')
-        self.assertContains(listing, 'Inskickad av')
-        self.assertEqual(detail.status_code, 200)
+        # The receipt and PDF views serve the admin's links; the claim pages on
+        # the site stay the member's own.
+        self.assertNotContains(listing, 'Eva Testare')
+        self.assertEqual(detail.status_code, 404)
         self.assertEqual(receipt.status_code, 200)
         self.assertEqual(pdf.status_code, 200)
 
     def test_a_reader_with_only_the_change_signature_permission_reads_the_signature(self):
         changer = make_member('expenses-signature-changer')
+        give_treasurer_role(changer)
         changer.user_permissions.add(
             Permission.objects.get(content_type__app_label='expenses', codename='change_expensesignature')
         )
@@ -831,19 +900,8 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         self.login(self.staff)
 
         download = self.client.get(reverse('expenses:pdf', args=[claim.pk]))
-        detail = self.client.get(reverse('expenses:detail', args=[claim.pk]))
 
         self.assertEqual(download.status_code, 404)
-        self.assertContains(detail, 'PDF:en är inte uppdaterad än.')
-        self.assertNotContains(detail, reverse('expenses:pdf', args=[claim.pk]))
-
-    def test_the_detail_page_says_the_pdf_is_not_generated_yet(self):
-        self.login(self.staff)
-
-        response = self.client.get(reverse('expenses:detail', args=[self.no_pdf_claim.pk]))
-
-        self.assertContains(response, 'PDF:en har inte genererats än.')
-        self.assertNotContains(response, 'PDF:en genereras')
 
     def test_owner_can_stream_their_receipt_file(self):
         self.login(self.owner)
@@ -972,7 +1030,11 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         # The task is queued on commit so the worker cannot read a claim whose
         # receipts are still uncommitted; the test transaction only commits
         # when the captured callbacks are executed.
-        with patch('expenses.views.generate_expense_pdf.delay') as delay, self.captureOnCommitCallbacks(execute=True):
+        with (
+            patch('expenses.views.generate_expense_pdf.delay') as delay,
+            patch('expenses.views.notify_board_of_claim.delay') as board_mail,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             response = self.client.post(reverse('expenses:create'), claim_payload(receipts=files))
 
         claim = ExpenseClaim.objects.get(submitted_by=self.poster)
@@ -983,6 +1045,8 @@ class ExpenseClaimViewTests(TemporaryMediaMixin, TestCase):
         for receipt in claim.receipts.all():
             self.assertTrue(receipt.file.storage.exists(receipt.file.name))
         delay.assert_called_once_with(claim.pk)
+        # The board's mail is a task of its own, with the site's address for its link.
+        board_mail.assert_called_once_with(claim.pk, 'https://datateknologerna.org')
 
     def test_valid_submission_redirects_with_a_success_message(self):
         self.login(self.poster)
@@ -1139,6 +1203,67 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
 
         claim.refresh_from_db()
         self.assertEqual(len(PdfReader(io.BytesIO(self.read_pdf(claim))).pages), 2)
+
+    def embedded_images(self, claim):
+        images = []
+        for page in PdfReader(io.BytesIO(self.read_pdf(claim))).pages:
+            resources = page.get('/Resources') or {}
+            for xobject in (resources.get('/XObject') or {}).values():
+                xobject = xobject.get_object()
+                if xobject.get('/Subtype') == '/Image':
+                    images.append(xobject)
+        return images
+
+    def test_a_photo_is_embedded_as_jpeg_at_print_resolution(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='foto.png', content=image_bytes('PNG', size=(3000, 4000)))
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        [photo] = [image for image in self.embedded_images(claim) if image['/Height'] > 1000]
+        # reportlab wraps the JPEG in ASCII85; the pixels stay JPEG-compressed.
+        self.assertIn('/DCTDecode', photo['/Filter'])
+        # Drawn at the content width, at 200 pixels per inch.
+        self.assertAlmostEqual(photo['/Width'], CONTENT_WIDTH * 200 / 72, delta=1)
+
+    def test_a_small_receipt_keeps_its_pixels(self):
+        claim = make_claim(self.member)
+        make_receipt(claim, name='liten.png', content=image_bytes('PNG', size=(120, 60)))
+
+        generate_expense_pdf(claim.pk)
+
+        claim.refresh_from_db()
+        sizes = [(image['/Width'], image['/Height']) for image in self.embedded_images(claim)]
+        self.assertIn((120, 60), sizes)
+
+    def test_the_submission_check_bounds_the_real_form(self):
+        # A busy photo, a plain picture and a text PDF: the form built from them
+        # must not be larger than the check promised the mail.
+        receipts = [
+            ('foto.png', noise_png((1600, 2200))),
+            ('bild.png', image_bytes('PNG', size=(900, 1200))),
+            ('digital.pdf', text_pdf_bytes(('Digitalt kvitto', 'Sida två'))),
+        ]
+        estimate, _merged = mailed_pdf_bytes([SimpleUploadedFile(name, content) for name, content in receipts])
+        claim = make_claim(self.member)
+        for name, content in receipts:
+            make_receipt(claim, name=name, content=content)
+
+        document = _build_document(claim, list(claim.receipts.all()))
+
+        self.assertLessEqual(len(document), estimate)
+
+    def test_the_longest_description_fits_the_form_allowance(self):
+        # Only line breaks is the most lines, and pages, a capped description
+        # makes; a line break counts once, so CRLF is no longer.
+        for description in ('\r\n' * MAX_DESCRIPTION_LENGTH, 'a\n' * (MAX_DESCRIPTION_LENGTH // 2)):
+            with self.subTest(lines=description.count('\n')):
+                claim = make_claim(self.member, description=description)
+
+                document = _build_document(claim, [])
+
+                self.assertLessEqual(len(document), FORM_PAGE_BYTES)
 
     def test_large_receipts_take_the_pages_they_need(self):
         claim = make_claim(self.member)
@@ -1349,7 +1474,7 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         claim = make_claim(self.member)
         make_receipt(claim, name='bild.png')
         state = render_state(claim)
-        document = _build_document(claim)
+        document = _build_document(claim, list(claim.receipts.all()))
         claim.description = 'Ändrad medan PDF:en byggdes'
         claim.save(update_fields=['description'])
         year = timezone.localdate(claim.submitted_at).year
@@ -1381,7 +1506,7 @@ class GenerateExpensePdfTests(TemporaryMediaMixin, TestCase):
         claim = make_claim(self.member)
         make_receipt(claim, name='bild.png')
         state = render_state(claim)
-        document = _build_document(claim)
+        document = _build_document(claim, list(claim.receipts.all()))
         year = timezone.localdate(claim.submitted_at).year
         before = stored_pdfs(claim.pdf.storage, year)
 
@@ -1604,6 +1729,34 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
             follow=follow,
         )
 
+    def confirm_action(self, action, claims, follow=False, **form):
+        """Submit the page on which an action asks for its date (and reason)."""
+        return self.client.post(
+            reverse('admin:expenses_expenseclaim_changelist'),
+            {
+                'action': action,
+                'select_across': '0',
+                '_selected_action': [str(claim.pk) for claim in claims],
+                'apply': '1',
+                **form,
+            },
+            follow=follow,
+        )
+
+    def step(self, claim, name, follow=False, **form):
+        """Make one step from the claim's own buttons and submit its page."""
+        return self.client.post(
+            reverse('admin:expenses_expenseclaim_step', args=[claim.pk, name]),
+            {'apply': '1', **form},
+            follow=follow,
+        )
+
+    def decide(self, action, claims, follow=False, **form):
+        form.setdefault('reviewed_at', timezone.localdate().isoformat())
+        if action == 'mark_rejected':
+            form.setdefault('decision_note', 'Kvittot saknas.')
+        return self.confirm_action(action, claims, follow=follow, **form)
+
     def approve(self, claim):
         claim.status = ExpenseClaim.STATUS_APPROVED
         claim.reviewed_by = self.staff
@@ -1625,7 +1778,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_mark_approved_updates_only_the_selected_rows(self, delay):
-        response = self.post_action('mark_approved', [self.claim])
+        response = self.decide('mark_approved', [self.claim])
 
         self.assertEqual(response.status_code, 302)
         self.claim.refresh_from_db()
@@ -1641,13 +1794,13 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         # The rebuild is queued on commit; the test transaction only commits when
         # the captured callbacks are executed.
         with self.captureOnCommitCallbacks(execute=True):
-            self.post_action('mark_approved', [self.claim])
+            self.decide('mark_approved', [self.claim])
 
         delay.assert_called_once_with(self.claim.pk)
 
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_mark_rejected_updates_only_the_selected_rows(self, delay):
-        response = self.post_action('mark_rejected', [self.other_claim])
+        response = self.decide('mark_rejected', [self.other_claim])
 
         self.assertEqual(response.status_code, 302)
         self.claim.refresh_from_db()
@@ -1660,7 +1813,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
     @patch('expenses.admin.generate_expense_pdf.delay', side_effect=RuntimeError('broker down'))
     def test_a_decision_that_cannot_queue_the_pdf_still_records_the_decision(self, delay):
         with self.assertLogs('date', level='ERROR'), self.captureOnCommitCallbacks(execute=True):
-            response = self.post_action('mark_approved', [self.claim])
+            response = self.decide('mark_approved', [self.claim])
 
         self.assertEqual(response.status_code, 302)
         self.claim.refresh_from_db()
@@ -1695,7 +1848,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         self.claim.status = ExpenseClaim.STATUS_REJECTED
         self.claim.save(update_fields=['status'])
 
-        self.post_action('mark_approved', [self.claim])
+        self.decide('mark_approved', [self.claim])
 
         self.claim.refresh_from_db()
         self.assertEqual(self.claim.status, ExpenseClaim.STATUS_REJECTED)
@@ -1769,7 +1922,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
         delay.assert_not_called()
 
-    def test_a_save_does_not_write_back_a_signing_made_while_the_form_was_open(self):
+    def test_a_signing_made_while_the_form_was_saved_refuses_the_edits(self):
         claim = self.other_claim
         signature = make_signature(name='Under sparningen')
         claim.pdf.save(f'kostnadsersattning-{claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
@@ -1786,9 +1939,10 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
             )
             return original_save_form(model_admin, request, form, change)
 
+        url = reverse('admin:expenses_expenseclaim_change', args=[claim.pk])
         with (
             patch.object(ExpenseClaimAdmin, 'save_form', new=save_form),
-            patch('expenses.admin.generate_expense_pdf.delay'),
+            patch('expenses.admin.generate_expense_pdf.delay') as delay,
             self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.client.post(
@@ -1807,46 +1961,72 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
                 },
             )
 
+        # Back to the claim's page, which now shows the locked values, and the
+        # edits were not written under the treasurer's signature.
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.assertIn(
+            'Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte.',
+            [str(message) for message in get_messages(response.wsgi_request)],
+        )
+        # The whole save is rolled back. Here that includes the stand-in signing,
+        # which ran inside the admin's transaction; a real one is committed apart.
+        claim.refresh_from_db()
+        self.assertNotEqual(claim.description, 'Ny beskrivning')
+        self.assertFalse(LogEntry.objects.filter(object_id=str(claim.pk)).exists())
+        delay.assert_not_called()
+
+    def test_changing_a_bank_claim_to_cash_removes_its_account(self):
+        claim = make_claim(self.member, payment_method=ExpenseClaim.PAYMENT_BANK, bank_account='FI21 1234 5600 0007 85')
+
+        with patch('expenses.admin.generate_expense_pdf.delay'), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse('admin:expenses_expenseclaim_change', args=[claim.pk]),
+                {
+                    'recipient_name': claim.recipient_name,
+                    'description': claim.description,
+                    'amount': '25.50',
+                    # The account is still in the form, as the page drew it.
+                    'payment_method': ExpenseClaim.PAYMENT_CASH,
+                    'bank_account': claim.bank_account,
+                    'receipts-TOTAL_FORMS': '0',
+                    'receipts-INITIAL_FORMS': '0',
+                    'receipts-MIN_NUM_FORMS': '0',
+                    'receipts-MAX_NUM_FORMS': '1000',
+                },
+            )
+
         self.assertEqual(response.status_code, 302)
         claim.refresh_from_db()
-        self.assertEqual(claim.description, 'Ny beskrivning')
-        self.assertEqual(claim.signature, signature)
-        self.assertEqual(claim.pdf.name, 'expenses/pdfs/2026/newer.pdf')
+        self.assertEqual(claim.payment_method, ExpenseClaim.PAYMENT_CASH)
+        self.assertEqual(claim.bank_account, '')
 
-    def test_the_admin_form_refuses_a_decision_without_a_date_and_a_reviewer(self):
-        form = ExpenseClaimAdminForm(
-            instance=self.other_claim,
-            data={
-                'recipient_name': self.other_claim.recipient_name,
-                'description': self.other_claim.description,
-                'amount': '25.50',
-                'payment_method': ExpenseClaim.PAYMENT_CASH,
-                'bank_account': '',
-                'status': ExpenseClaim.STATUS_APPROVED,
-                'reviewed_by': '',
-                'reviewed_at': '',
-            },
-        )
+    def test_the_change_form_does_not_change_the_decision(self):
+        # The decision is made through the actions, which write its date, decider
+        # and reason together; a posted status is not a form field.
+        with patch('expenses.admin.generate_expense_pdf.delay'), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse('admin:expenses_expenseclaim_change', args=[self.other_claim.pk]),
+                {
+                    'recipient_name': self.other_claim.recipient_name,
+                    'description': self.other_claim.description,
+                    'amount': '25.50',
+                    'payment_method': ExpenseClaim.PAYMENT_CASH,
+                    'bank_account': '',
+                    'status': ExpenseClaim.STATUS_APPROVED,
+                    'reviewed_by': self.staff.pk,
+                    'reviewed_at': '2026-11-29',
+                    'receipts-TOTAL_FORMS': '0',
+                    'receipts-INITIAL_FORMS': '0',
+                    'receipts-MIN_NUM_FORMS': '0',
+                    'receipts-MAX_NUM_FORMS': '1000',
+                },
+            )
 
-        self.assertFalse(form.is_valid())
-        self.assertIn('Ett beslut kräver beslutsdatum och beslutsfattare.', form.non_field_errors())
-
-    def test_the_admin_form_accepts_a_decision_with_a_date_and_a_reviewer(self):
-        form = ExpenseClaimAdminForm(
-            instance=self.other_claim,
-            data={
-                'recipient_name': self.other_claim.recipient_name,
-                'description': self.other_claim.description,
-                'amount': '25.50',
-                'payment_method': ExpenseClaim.PAYMENT_CASH,
-                'bank_account': '',
-                'status': ExpenseClaim.STATUS_APPROVED,
-                'reviewed_by': self.staff.pk,
-                'reviewed_at': '2026-11-29',
-            },
-        )
-
-        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(response.status_code, 302)
+        self.other_claim.refresh_from_db()
+        self.assertEqual(self.other_claim.status, ExpenseClaim.STATUS_PENDING)
+        self.assertIsNone(self.other_claim.reviewed_at)
+        self.assertIsNone(self.other_claim.reviewed_by)
 
     def test_a_used_signature_image_cannot_be_replaced(self):
         signature = make_signature(name='Använd')
@@ -1861,7 +2041,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
         self.client.post(
             reverse('admin:expenses_expensesignature_change', args=[signature.pk]),
-            {'name': signature.name, 'image': signature_upload('ny.png'), 'is_active': 'on'},
+            {'name': signature.name, 'image': signature_upload('ny.png'), 'scale': '100', 'is_active': 'on'},
         )
 
         signature.refresh_from_db()
@@ -1874,7 +2054,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
         self.client.post(
             reverse('admin:expenses_expensesignature_change', args=[signature.pk]),
-            {'name': signature.name, 'image': signature_upload('ny.png'), 'is_active': 'on'},
+            {'name': signature.name, 'image': signature_upload('ny.png'), 'scale': '100', 'is_active': 'on'},
         )
 
         signature.refresh_from_db()
@@ -1912,7 +2092,8 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         signature = make_signature(name='Eva Skattmästare', active=True)
         claim = self.approve(self.claim)
 
-        response = self.post_action('stamp_signature', [claim])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.confirm_action('stamp_signature', [claim])
 
         self.assertEqual(response.status_code, 302)
         claim.refresh_from_db()
@@ -1925,12 +2106,12 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
     def test_stamp_signature_leaves_a_claim_that_is_not_approved_alone(self, delay):
         make_signature(active=True)
 
-        response = self.post_action('stamp_signature', [self.claim], follow=True)
+        response = self.confirm_action('stamp_signature', [self.claim], follow=True)
 
         self.claim.refresh_from_db()
         self.assertIsNone(self.claim.signature)
         delay.assert_not_called()
-        self.assertContains(response, 'var inte godkända')
+        self.assertContains(response, 'inte var godkända')
 
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_stamp_signature_does_not_replace_an_existing_signature(self, delay):
@@ -1940,7 +2121,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         claim.save(update_fields=['signature'])
         make_signature(name='I år', active=True)
 
-        self.post_action('stamp_signature', [claim])
+        self.confirm_action('stamp_signature', [claim])
 
         claim.refresh_from_db()
         self.assertEqual(claim.signature, previous)
@@ -1949,24 +2130,47 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
     def test_stamp_signature_without_an_active_signature_signs_nothing(self):
         claim = self.approve(self.claim)
 
-        response = self.post_action('stamp_signature', [claim], follow=True)
+        response = self.confirm_action('stamp_signature', [claim], follow=True)
 
         claim.refresh_from_db()
         self.assertIsNone(claim.signature)
         self.assertContains(response, 'Ingen aktiv signatur finns')
 
     @patch('expenses.admin.generate_expense_pdf.delay', side_effect=RuntimeError('broker down'))
-    def test_stamp_signature_rolls_the_claim_back_when_the_task_cannot_be_queued(self, delay):
-        make_signature(active=True)
+    def test_a_signing_stands_when_its_pdf_cannot_be_queued(self, delay):
+        signature = make_signature(active=True)
         claim = self.approve(self.claim)
+        claim.pdf.save(f'kostnadsersattning-{claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
+        mark_pdf_current(claim)
+        model_admin = ExpenseClaimAdmin(ExpenseClaim, admin.site)
+        self.assertTrue(model_admin.pdf_ready(claim))
 
-        with self.assertLogs('date', level='ERROR'):
-            self.post_action('stamp_signature', [claim])
+        # The warning is written after commit, when the test client's response
+        # is already done, so it is read from the admin call itself.
+        with (
+            patch.object(ExpenseClaimAdmin, 'message_user') as message_user,
+            self.assertLogs('date', level='ERROR'),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.confirm_action('stamp_signature', [claim])
 
+        url = (
+            reverse('admin:expenses_expenseclaim_changelist') + '?' + urlencode({'id__in': claim.pk, 'archive': 'all'})
+        )
+        self.assertIn(
+            f'PDF:en kunde inte köas för {claim}. '
+            f'<a href="{url.replace("&", "&amp;")}">Visa dem och kör Generera PDF på nytt.</a>',
+            [str(call.args[1]) for call in message_user.call_args_list],
+        )
+        # The link lists just that claim, whatever filter the step returned to.
+        self.assertEqual(self.client.get(url).context['cl'].result_count, 1)
+        delay.assert_called_once_with(claim.pk)
         claim.refresh_from_db()
-        self.assertIsNone(claim.signature)
-        self.assertIsNone(claim.signed_by)
-        self.assertIsNone(claim.treasurer_signature_date)
+        self.assertEqual(claim.signature, signature)
+        # The unsigned file no longer matches the claim: it is not offered for
+        # download, and the list's PDF column shows it as out of date.
+        self.assertFalse(claim.pdf_is_current)
+        self.assertFalse(model_admin.pdf_ready(claim))
 
     @patch('expenses.admin.generate_expense_pdf.delay')
     def test_clear_signature_removes_the_signing_and_rebuilds_the_pdf(self, delay):
@@ -1977,7 +2181,8 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
         claim.treasurer_signature_date = timezone.localdate()
         claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date'])
 
-        self.post_action('clear_signature', [claim])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.step(claim, 'unsign')
 
         claim.refresh_from_db()
         self.assertIsNone(claim.signature)
@@ -1988,7 +2193,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
     def test_a_new_signature_upload_records_the_uploader(self):
         response = self.client.post(
             reverse('admin:expenses_expensesignature_add'),
-            {'name': 'Eva Skattmästare', 'image': signature_upload(), 'is_active': 'on'},
+            {'name': 'Eva Skattmästare', 'image': signature_upload(), 'scale': '100', 'is_active': 'on'},
         )
 
         self.assertEqual(response.status_code, 302)
@@ -2002,7 +2207,7 @@ class ExpenseClaimAdminTests(TemporaryMediaMixin, TestCase):
 
         self.client.post(
             reverse('admin:expenses_expensesignature_change', args=[renewed.pk]),
-            {'name': renewed.name, 'image': signature_upload(), 'is_active': 'on'},
+            {'name': renewed.name, 'image': signature_upload(), 'scale': '100', 'is_active': 'on'},
         )
 
         previous.refresh_from_db()
@@ -2238,7 +2443,7 @@ class EnqueueFailureTests(SimpleTestCase):
     def test_broker_failure_is_logged_and_swallowed(self):
         with patch('expenses.views.generate_expense_pdf.delay', side_effect=RuntimeError('broker down')) as delay:
             with self.assertLogs('date', level='ERROR') as logs:
-                _enqueue_pdf_generation(7)
+                _enqueue(generate_expense_pdf, 7)
 
         delay.assert_called_once_with(7)
         self.assertTrue(any('7' in line for line in logs.output))
@@ -2334,7 +2539,1084 @@ class ReceiptImageTests(SimpleTestCase):
 
         self.assertEqual(picture.size, (40, 80))
 
+    def test_a_busy_photo_stays_under_the_cap(self):
+        picture = Image.open(io.BytesIO(noise_png((2000, 2800))))
+
+        data = _print_jpeg(picture, CONTENT_WIDTH, PAGE_HEIGHT - 2 * MARGIN)
+
+        self.assertLessEqual(len(data), MAX_RECEIPT_JPEG_BYTES)
+
     def test_a_receipt_without_an_orientation_is_left_as_stored(self):
         picture = _receipt_image(image_bytes('PNG', size=(30, 20)))
 
         self.assertEqual(picture.size, (30, 20))
+
+
+class TreasurerWorkflowTests(TemporaryMediaMixin, TestCase):
+    """Decision date and reason, payment and archive, signature size, board mail."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = make_staff_member(
+            'workflow-treasurer',
+            permissions=(
+                'view_expenseclaim',
+                'change_expenseclaim',
+                'view_expensesignature',
+                'change_expensesignature',
+            ),
+        )
+        cls.member = make_member('workflow-member', first_name='Eva', last_name='Testare')
+        cls.signature = make_signature(name='Skattmästare 2026', active=True)
+        cls.meeting = timezone.localdate() - timedelta(days=14)
+
+    def setUp(self):
+        self.client.force_login(self.staff, backend='members.backends.AuthBackend')
+
+    def confirm(self, action, claims, **form):
+        return self.client.post(
+            reverse('admin:expenses_expenseclaim_changelist'),
+            {
+                'action': action,
+                'select_across': '0',
+                '_selected_action': [str(claim.pk) for claim in claims],
+                'apply': '1',
+                **form,
+            },
+        )
+
+    def step(self, claim, name, query='', **form):
+        return self.client.post(
+            reverse('admin:expenses_expenseclaim_step', args=[claim.pk, name]) + query,
+            {'apply': '1', **form},
+        )
+
+    def signed_claim(self, paid_at=None, **overrides):
+        claim = make_claim(
+            self.member,
+            status=ExpenseClaim.STATUS_APPROVED,
+            reviewed_by=self.staff,
+            reviewed_at=self.meeting,
+            **overrides,
+        )
+        # Signed and paid in one save: the database refuses a paid claim
+        # without a signature, even for a moment.
+        claim.signature = self.signature
+        claim.signed_by = self.staff
+        claim.treasurer_signature_date = timezone.localdate()
+        claim.paid_at = paid_at
+        claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date', 'paid_at'])
+        return claim
+
+    # The decision page
+
+    def test_a_decision_action_first_asks_for_the_date_and_changes_nothing(self):
+        claim = make_claim(self.member)
+
+        response = self.client.post(
+            reverse('admin:expenses_expenseclaim_changelist'),
+            {'action': 'mark_approved', '_selected_action': [str(claim.pk)], 'index': '0'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Beslutsdatum')
+        self.assertContains(response, f'value="{timezone.localdate().isoformat()}"')
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_PENDING)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_approving_records_the_boards_date_not_today(self, delay):
+        claim = make_claim(self.member)
+
+        response = self.confirm('mark_approved', [claim], reviewed_at=self.meeting.isoformat())
+
+        self.assertEqual(response.status_code, 302)
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_APPROVED)
+        self.assertEqual(claim.reviewed_at, self.meeting)
+        self.assertEqual(claim.reviewed_by, self.staff)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_rejecting_needs_a_reason_and_records_it(self, delay):
+        claim = make_claim(self.member)
+
+        refused = self.confirm('mark_rejected', [claim], reviewed_at=self.meeting.isoformat(), decision_note='  ')
+        claim.refresh_from_db()
+        self.assertEqual(refused.status_code, 200)
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_PENDING)
+
+        self.confirm('mark_rejected', [claim], reviewed_at=self.meeting.isoformat(), decision_note='Kvittot saknas.')
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_REJECTED)
+        self.assertEqual(claim.decision_note, 'Kvittot saknas.')
+
+    def test_a_decision_date_in_the_future_is_refused(self):
+        claim = make_claim(self.member)
+        tomorrow = timezone.localdate() + timedelta(days=1)
+
+        response = self.confirm('mark_approved', [claim], reviewed_at=tomorrow.isoformat())
+
+        self.assertContains(response, 'Datumet kan inte vara i framtiden.')
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_PENDING)
+
+    # Paid and the archive
+
+    def test_paying_records_the_date_on_signed_claims_only(self):
+        signed = self.signed_claim()
+        unsigned = make_claim(
+            self.member, status=ExpenseClaim.STATUS_APPROVED, reviewed_by=self.staff, reviewed_at=self.meeting
+        )
+        already = self.signed_claim(paid_at=self.meeting)
+        paid_on = timezone.localdate() - timedelta(days=1)
+
+        response = self.confirm('mark_paid', [signed, unsigned, already], paid_at=paid_on.isoformat())
+
+        self.assertEqual(response.status_code, 302)
+        for claim in (signed, unsigned, already):
+            claim.refresh_from_db()
+        self.assertEqual(signed.paid_at, paid_on)
+        self.assertIsNone(unsigned.paid_at)
+        self.assertEqual(already.paid_at, self.meeting)
+
+    def test_paying_says_where_the_claim_went(self):
+        # A paid claim leaves the default list, so the message links the archive.
+        claim = self.signed_claim()
+
+        response = self.client.post(
+            reverse('admin:expenses_expenseclaim_step', args=[claim.pk, 'pay']),
+            {'apply': '1', 'paid_at': self.meeting.isoformat()},
+            follow=True,
+        )
+
+        archive = reverse('admin:expenses_expenseclaim_changelist') + '?archive=paid'
+        self.assertContains(response, f'<a href="{archive}">Visa arkivet</a>', html=True)
+
+    def test_the_archive_is_a_tab_over_the_list(self):
+        from core.admin_ui import get_tabs
+
+        url = reverse('admin:expenses_expenseclaim_changelist')
+        for query, active in (('', 'Obetalda'), ('?archive=paid', 'Betalda'), ('?archive=all', 'Alla')):
+            request = RequestFactory().get(url + query)
+            (tabs,) = get_tabs(request)
+            self.assertEqual(tabs['models'], ['expenses.expenseclaim'])
+            self.assertEqual([str(item['title']) for item in tabs['items'] if item['active'](request)], [active])
+
+    def test_a_page_drawn_before_the_signing_does_not_drop_its_edits(self):
+        # The page still had the fields the signing locked; the claim was signed
+        # before it was saved.
+        claim = self.signed_claim()
+
+        response = self.client.post(
+            reverse('admin:expenses_expenseclaim_change', args=[claim.pk]),
+            self.change_form_data(claim, recipient_name='Rättat namn'),
+        )
+
+        self.assertContains(response, 'Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan.')
+        claim.refresh_from_db()
+        self.assertNotEqual(claim.recipient_name, 'Rättat namn')
+
+    def test_paying_does_not_make_the_signed_pdf_stale(self):
+        claim = self.signed_claim()
+        before = state_digest(render_state(claim))
+
+        self.confirm('mark_paid', [claim], paid_at=timezone.localdate().isoformat())
+
+        claim.refresh_from_db()
+        self.assertIsNotNone(claim.paid_at)
+        self.assertEqual(state_digest(render_state(claim)), before)
+
+    def test_the_list_hides_paid_claims_until_the_archive_is_chosen(self):
+        self.signed_claim(recipient_name='Betald Person', paid_at=self.meeting)
+        make_claim(self.member, recipient_name='Öppen Person')
+        url = reverse('admin:expenses_expenseclaim_changelist')
+
+        open_list = self.client.get(url)
+        archive = self.client.get(url, {'archive': 'paid'})
+        everything = self.client.get(url, {'archive': 'all'})
+
+        self.assertContains(open_list, 'Öppen Person')
+        self.assertNotContains(open_list, 'Betald Person')
+        self.assertContains(archive, 'Betald Person')
+        self.assertNotContains(archive, 'Öppen Person')
+        self.assertContains(everything, 'Betald Person')
+        self.assertContains(everything, 'Öppen Person')
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_a_paid_claim_keeps_its_signature(self, delay):
+        claim = self.signed_claim(paid_at=self.meeting)
+
+        self.step(claim, 'unsign')
+
+        claim.refresh_from_db()
+        self.assertEqual(claim.signature, self.signature)
+        delay.assert_not_called()
+
+    def test_an_unsigned_claim_cannot_be_paid(self):
+        # The model rule; the database constraint follows in the next release,
+        # once no running release can unsign a paid claim.
+        claim = make_claim(self.member)
+        claim.paid_at = self.meeting
+
+        with self.assertRaises(ValidationError) as caught:
+            claim.full_clean()
+        self.assertIn('Bara en signerad kostnadsersättning kan markeras som betald.', caught.exception.messages)
+
+    # The steps: stages, buttons, the step page, history and the member's mail
+
+    def claims_in_every_stage(self):
+        pending = make_claim(self.member, recipient_name='Väntande')
+        rejected = make_claim(
+            self.member,
+            recipient_name='Nekad',
+            status=ExpenseClaim.STATUS_REJECTED,
+            reviewed_by=self.staff,
+            reviewed_at=self.meeting,
+            decision_note='Kvittot saknas.',
+        )
+        approved = make_claim(
+            self.member,
+            recipient_name='Godkänd',
+            status=ExpenseClaim.STATUS_APPROVED,
+            reviewed_by=self.staff,
+            reviewed_at=self.meeting,
+        )
+        signed = self.signed_claim(recipient_name='Signerad')
+        paid = self.signed_claim(recipient_name='Betald', paid_at=self.meeting)
+        return {'pending': pending, 'rejected': rejected, 'approved': approved, 'signed': signed, 'paid': paid}
+
+    def test_the_stage_and_its_database_filter_agree(self):
+        claims = self.claims_in_every_stage()
+
+        for stage, claim in claims.items():
+            self.assertEqual(claim.stage, stage)
+            matching = set(ExpenseClaim.objects.filter(ExpenseClaim.in_stages(stage)).values_list('pk', flat=True))
+            self.assertEqual(matching, {claim.pk}, stage)
+
+    def step_url(self, claim, name):
+        return reverse('admin:expenses_expenseclaim_step', args=[claim.pk, name])
+
+    def test_each_row_offers_only_the_next_forward_step(self):
+        claims = self.claims_in_every_stage()
+
+        response = self.client.get(reverse('admin:expenses_expenseclaim_changelist'), {'archive': 'all'})
+
+        self.assertContains(response, self.step_url(claims['pending'], 'approve'))
+        self.assertContains(response, self.step_url(claims['pending'], 'reject'))
+        self.assertContains(response, self.step_url(claims['approved'], 'sign'))
+        self.assertContains(response, self.step_url(claims['signed'], 'pay'))
+        self.assertNotContains(response, self.step_url(claims['pending'], 'sign'))
+        # Undoing is on the claim's own page, never one click from the list.
+        for claim in claims.values():
+            for undo in ('reset', 'unsign', 'unpay'):
+                self.assertNotContains(response, self.step_url(claim, undo))
+
+    def test_the_claim_page_offers_the_undo_step(self):
+        claims = self.claims_in_every_stage()
+
+        for stage, undo in (('rejected', 'reset'), ('signed', 'unsign'), ('paid', 'unpay')):
+            response = self.client.get(reverse('admin:expenses_expenseclaim_change', args=[claims[stage].pk]))
+            self.assertContains(response, self.step_url(claims[stage], undo))
+
+    def test_a_reader_without_the_change_permission_gets_no_steps(self):
+        reader = make_staff_member('workflow-reader', permissions=('view_expenseclaim',))
+        claim = make_claim(self.member)
+        self.client.force_login(reader, backend='members.backends.AuthBackend')
+
+        listing = self.client.get(reverse('admin:expenses_expenseclaim_changelist'))
+        page = self.client.get(self.step_url(claim, 'approve'))
+        post = self.step(claim, 'approve', reviewed_at=self.meeting.isoformat())
+
+        self.assertNotContains(listing, self.step_url(claim, 'approve'))
+        self.assertEqual(page.status_code, 403)
+        self.assertEqual(post.status_code, 403)
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_PENDING)
+
+    def test_a_step_asks_first_and_returns_to_the_list_it_came_from(self):
+        claim = make_claim(self.member)
+        back = reverse('admin:expenses_expenseclaim_changelist') + '?archive=all'
+        query = '?' + urlencode({'next': back})
+
+        page = self.client.get(self.step_url(claim, 'approve') + query)
+        with patch('expenses.admin.generate_expense_pdf.delay'), self.captureOnCommitCallbacks(execute=True):
+            response = self.step(claim, 'approve', query, reviewed_at=self.meeting.isoformat())
+
+        self.assertContains(page, 'Beslutsdatum')
+        self.assertRedirects(response, back, fetch_redirect_response=False)
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_APPROVED)
+        self.assertEqual(claim.reviewed_at, self.meeting)
+
+    def test_a_step_does_not_return_to_another_site(self):
+        claim = make_claim(self.member)
+        query = '?' + urlencode({'next': 'https://evil.example/'})
+
+        with patch('expenses.admin.generate_expense_pdf.delay'):
+            response = self.step(claim, 'approve', query, reviewed_at=self.meeting.isoformat())
+
+        self.assertRedirects(
+            response,
+            reverse('admin:expenses_expenseclaim_change', args=[claim.pk]),
+            fetch_redirect_response=False,
+        )
+
+    def test_a_button_drawn_before_the_claim_moved_changes_nothing(self):
+        claim = self.signed_claim()
+
+        page = self.client.get(self.step_url(claim, 'approve'), follow=True)
+        response = self.step(claim, 'reset')
+
+        self.assertContains(page, 'inte väntade på beslut')
+        self.assertEqual(response.status_code, 302)
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_APPROVED)
+        self.assertEqual(claim.signature, self.signature)
+
+    def test_each_step_is_written_to_the_claims_history(self):
+        claim = make_claim(self.member)
+
+        with patch('expenses.admin.generate_expense_pdf.delay'), self.captureOnCommitCallbacks(execute=True):
+            self.step(claim, 'reject', reviewed_at=self.meeting.isoformat(), decision_note='Kvittot saknas.')
+
+        entry = LogEntry.objects.get(object_id=str(claim.pk))
+        self.assertEqual(entry.user, self.staff)
+        self.assertIn('Neka kostnadsersättningen', entry.change_message)
+
+    def test_undoing_a_payment_moves_the_claim_out_of_the_archive(self):
+        claim = self.signed_claim(paid_at=self.meeting)
+
+        self.step(claim, 'unpay')
+
+        claim.refresh_from_db()
+        self.assertIsNone(claim.paid_at)
+        self.assertEqual(claim.signature, self.signature)
+
+    def test_the_reason_and_the_paid_date_are_not_edited_in_the_change_form(self):
+        pending = make_claim(self.member)
+        paid = self.signed_claim(paid_at=self.meeting, decision_note='Godkänt.')
+
+        pending_page = self.client.get(reverse('admin:expenses_expenseclaim_change', args=[pending.pk]))
+        paid_page = self.client.get(reverse('admin:expenses_expenseclaim_change', args=[paid.pk]))
+
+        self.assertNotContains(pending_page, 'name="decision_note"')
+        self.assertContains(paid_page, 'name="decision_note"')
+        self.assertNotContains(paid_page, 'name="paid_at"')
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_the_member_is_mailed_the_decision_and_the_reason(self, _pdf):
+        claim = make_claim(self.member)
+
+        with (
+            patch('expenses.emails.send_email_task.delay') as send,
+            translation.override('en'),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.step(claim, 'reject', reviewed_at='2026-12-01', decision_note='Kvittot för taxin & bussen saknas.')
+
+        send.assert_called_once()
+        subject, body, _sender, recipients = send.call_args.args
+        self.assertEqual(recipients, [self.member.email])
+        self.assertEqual(subject, f'Din kostnadsersättning #{claim.pk} har nekats')
+        self.assertIn('Styrelsen har nekat din kostnadsersättning.', body)
+        self.assertIn('Kvittot för taxin & bussen saknas.', body)
+        self.assertIn('1.12.2026', body)
+        self.assertIn(reverse('expenses:detail', args=[claim.pk]), body)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_a_bulk_decision_mails_each_member_once(self, _pdf):
+        other = make_member('workflow-other')
+        claims = [make_claim(self.member), make_claim(other)]
+
+        with patch('expenses.emails.send_email_task.delay') as send, self.captureOnCommitCallbacks(execute=True):
+            self.confirm('mark_approved', claims, reviewed_at=self.meeting.isoformat())
+
+        self.assertEqual(
+            sorted(call.args[3][0] for call in send.call_args_list), sorted([self.member.email, other.email])
+        )
+        self.assertTrue(all('har godkänts' in call.args[0] for call in send.call_args_list))
+
+    def test_a_page_drawn_while_pending_does_not_wipe_a_later_reason(self):
+        # The page was drawn while the claim waited, so it had no reason field;
+        # the board decided before it was saved.
+        claim = make_claim(
+            self.member,
+            status=ExpenseClaim.STATUS_APPROVED,
+            reviewed_by=self.staff,
+            reviewed_at=self.meeting,
+            decision_note='Godkänt på mötet 1.12.',
+        )
+        data = self.change_form_data(claim, description='Tågbiljett, rättad')
+        del data['decision_note']
+
+        with patch('expenses.admin.generate_expense_pdf.delay'), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse('admin:expenses_expenseclaim_change', args=[claim.pk]), data)
+
+        self.assertEqual(response.status_code, 302)
+        claim.refresh_from_db()
+        self.assertEqual(claim.description, 'Tågbiljett, rättad')
+        self.assertEqual(claim.decision_note, 'Godkänt på mötet 1.12.')
+
+    def test_a_paid_claim_without_a_signature_shows_an_error_not_a_crash(self):
+        # What the previous release's unsigning can leave behind during a deploy.
+        claim = self.signed_claim(paid_at=self.meeting)
+        ExpenseClaim.objects.filter(pk=claim.pk).update(signature=None, signed_by=None, treasurer_signature_date=None)
+        claim.refresh_from_db()
+
+        response = self.client.post(
+            reverse('admin:expenses_expenseclaim_change', args=[claim.pk]),
+            self.change_form_data(claim, description='Rättad'),
+        )
+
+        self.assertContains(response, 'Bara en signerad kostnadsersättning kan markeras som betald.')
+        self.assertContains(response, self.step_url(claim, 'unpay'))
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_a_mail_that_cannot_be_built_keeps_the_decision_and_the_rest(self, pdf):
+        # With the expenses pages switched off there is no claim page to link to.
+        claims = [make_claim(self.member), make_claim(self.member)]
+
+        with (
+            patch('expenses.emails.reverse', side_effect=NoReverseMatch('expenses:detail')),
+            patch('expenses.emails.send_email_task.delay') as send,
+            self.assertLogs('date', level='ERROR'),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.confirm('mark_approved', claims, reviewed_at=self.meeting.isoformat())
+
+        self.assertEqual(response.status_code, 302)
+        send.assert_not_called()
+        self.assertEqual(sorted(call.args[0] for call in pdf.call_args_list), sorted(claim.pk for claim in claims))
+        for claim in claims:
+            claim.refresh_from_db()
+            self.assertEqual(claim.status, ExpenseClaim.STATUS_APPROVED)
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_no_decision_mail_without_an_address_or_for_a_reset(self, _pdf):
+        silent = make_member('workflow-silent')
+        silent.email = ''
+        silent.save(update_fields=['email'])
+        claim = make_claim(silent)
+        decided = self.rejected_claim()
+
+        with patch('expenses.emails.send_email_task.delay') as send, self.captureOnCommitCallbacks(execute=True):
+            self.step(claim, 'approve', reviewed_at=self.meeting.isoformat())
+            self.step(decided, 'reset')
+
+        send.assert_not_called()
+
+    # The change form
+
+    def change_form_data(self, claim, **overrides):
+        data = {
+            'recipient_name': claim.recipient_name,
+            'description': claim.description,
+            'amount': '25.50',
+            'payment_method': ExpenseClaim.PAYMENT_CASH,
+            'bank_account': '',
+            'status': claim.status,
+            'reviewed_by': claim.reviewed_by_id or '',
+            'reviewed_at': claim.reviewed_at.isoformat() if claim.reviewed_at else '',
+            'decision_note': claim.decision_note,
+            'paid_at': '',
+            'receipts-TOTAL_FORMS': '0',
+            'receipts-INITIAL_FORMS': '0',
+            'receipts-MIN_NUM_FORMS': '0',
+            'receipts-MAX_NUM_FORMS': '1000',
+        }
+        if claim.signature_id:
+            for name in ExpenseClaimAdmin.SIGNED_CLAIM_LOCKED_FIELDS:
+                del data[name]
+        data.update(overrides)
+        return data
+
+    def rejected_claim(self):
+        return make_claim(
+            self.member,
+            status=ExpenseClaim.STATUS_REJECTED,
+            reviewed_by=self.staff,
+            reviewed_at=self.meeting,
+            decision_note='Kvittot saknas.',
+        )
+
+    def test_the_change_form_keeps_a_reason_on_a_rejection(self):
+        claim = self.rejected_claim()
+
+        form = ExpenseClaimAdminForm(instance=claim, data=self.change_form_data(claim, decision_note='  '))
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('decision_note', form.errors)
+
+    def test_the_change_form_corrects_the_reason(self):
+        claim = self.rejected_claim()
+
+        form = ExpenseClaimAdminForm(
+            instance=claim, data=self.change_form_data(claim, decision_note='Kvittot för taxin saknas.')
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['decision_note'], 'Kvittot för taxin saknas.')
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_reset_clears_the_whole_decision(self, delay):
+        claim = self.rejected_claim()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.step(claim, 'reset')
+
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_PENDING)
+        self.assertIsNone(claim.reviewed_at)
+        self.assertIsNone(claim.reviewed_by)
+        self.assertEqual(claim.decision_note, '')
+        delay.assert_called_once_with(claim.pk)
+
+    def test_reset_skips_a_signed_claim(self):
+        claim = self.signed_claim(decision_note='Godkänt på mötet.')
+
+        self.step(claim, 'reset')
+
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_APPROVED)
+        self.assertEqual(claim.decision_note, 'Godkänt på mötet.')
+
+    def test_a_reversed_rejection_is_decided_again_with_its_own_date_and_reason(self):
+        claim = self.rejected_claim()
+        with patch('expenses.admin.generate_expense_pdf.delay'), self.captureOnCommitCallbacks(execute=True):
+            self.step(claim, 'reset')
+
+        self.confirm('mark_approved', [claim], reviewed_at='2026-12-10', decision_note='')
+
+        claim.refresh_from_db()
+        self.assertEqual(claim.status, ExpenseClaim.STATUS_APPROVED)
+        self.assertEqual(claim.reviewed_at, date(2026, 12, 10))
+        self.assertEqual(claim.decision_note, '')
+
+    @patch('expenses.admin.generate_expense_pdf.delay')
+    def test_changing_only_the_reason_does_not_rebuild_the_pdf(self, delay):
+        claim = self.signed_claim(decision_note='Godkänt på mötet.')
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse('admin:expenses_expenseclaim_change', args=[claim.pk]),
+                {**self.change_form_data(claim), 'decision_note': 'Godkänt på styrelsemöte 12.'},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        claim.refresh_from_db()
+        self.assertEqual(claim.decision_note, 'Godkänt på styrelsemöte 12.')
+        delay.assert_not_called()
+
+    # The signature size and preview
+
+    def test_the_size_is_locked_once_the_signature_has_signed_a_claim(self):
+        request = RequestFactory().get('/')
+        request.user = self.staff
+        model_admin = ExpenseSignatureAdmin(ExpenseSignature, admin.site)
+        unused = make_signature(name='Oanvänd')
+
+        self.assertNotIn('scale', model_admin.get_readonly_fields(request, unused))
+        self.signed_claim()
+        self.assertIn('scale', model_admin.get_readonly_fields(request, self.signature))
+
+    def test_a_signature_size_other_than_100_is_part_of_the_pdf_state(self):
+        # A worker of the release before sizes existed drew every signature at
+        # 100 %: its PDF must not pass as current for a signature drawn larger.
+        claim = self.signed_claim()
+        at_100 = state_digest(render_state(claim))
+        self.signature.scale = 150
+        self.signature.save(update_fields=['scale'])
+
+        claim = ExpenseClaim.objects.get(pk=claim.pk)
+        self.assertNotEqual(state_digest(render_state(claim)), at_100)
+        # At 100 % the state is the one built before sizes existed.
+        self.assertNotIn('signature_scale', render_state(make_claim(self.member)))
+
+    def test_the_signature_is_drawn_at_its_size(self):
+        self.signature.scale = 150
+        self.signature.save(update_fields=['scale'])
+
+        with patch.object(canvas.Canvas, 'drawImage', autospec=True, side_effect=canvas.Canvas.drawImage) as draw:
+            build_signature_preview(self.signature)
+
+        heights = [call.kwargs.get('height') for call in draw.call_args_list]
+        self.assertIn(SIGNATURE_HEIGHT * 1.5, heights)
+
+    def test_the_preview_is_the_claim_form_with_the_signature(self):
+        response = self.client.get(reverse('expenses:signature-preview', args=[self.signature.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+        data = response.content
+        self.assertEqual(len(page_images_of_size(data, (240, 90))), 1)
+        self.assertIn('Skattmästarens underskrift:', PdfReader(io.BytesIO(data)).pages[0].extract_text())
+
+    def test_the_preview_needs_the_signature_permission(self):
+        self.client.force_login(make_staff_member('preview-photographer'), backend='members.backends.AuthBackend')
+
+        response = self.client.get(reverse('expenses:signature-preview', args=[self.signature.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_the_signature_page_links_the_preview(self):
+        response = self.client.get(reverse('admin:expenses_expensesignature_change', args=[self.signature.pk]))
+
+        self.assertContains(response, reverse('expenses:signature-preview', args=[self.signature.pk]))
+
+    # What the member sees
+
+    def test_the_member_reads_why_the_claim_was_rejected(self):
+        claim = make_claim(
+            self.member,
+            status=ExpenseClaim.STATUS_REJECTED,
+            reviewed_by=self.staff,
+            reviewed_at=self.meeting,
+            decision_note='Kvittot saknas.',
+        )
+        self.client.force_login(self.member, backend='members.backends.AuthBackend')
+
+        response = self.client.get(reverse('expenses:detail', args=[claim.pk]))
+
+        self.assertContains(response, 'Styrelsen har nekat kostnadsersättningen.')
+        self.assertContains(response, 'Kvittot saknas.')
+        self.assertContains(response, self.meeting.strftime('%d.%m.%Y'))
+
+    def test_the_member_sees_a_paid_claim_as_paid(self):
+        claim = self.signed_claim(paid_at=self.meeting)
+        self.client.force_login(self.member, backend='members.backends.AuthBackend')
+
+        listing = self.client.get(reverse('expenses:list'))
+        detail = self.client.get(reverse('expenses:detail', args=[claim.pk]))
+
+        self.assertContains(listing, 'Betald')
+        self.assertContains(detail, f'betalades ut {self.meeting:%d.%m.%Y}')
+
+    # The board's mail
+
+    def submit(self, **payload):
+        # The mail task runs right away, retries included, as a worker would
+        # after the commit.
+        self.client.force_login(self.member, backend='members.backends.AuthBackend')
+        with (
+            patch('expenses.views.generate_expense_pdf.delay'),
+            patch(
+                'expenses.views.notify_board_of_claim.delay',
+                side_effect=lambda *args: notify_board_of_claim.apply(args=args),
+            ),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.client.post(reverse('expenses:create'), claim_payload(receipts=[png_upload()], **payload))
+        return mail.outbox
+
+    def test_a_new_claim_mails_the_board_with_its_pdf(self):
+        [message] = self.submit(payment_method=ExpenseClaim.PAYMENT_BANK, bank_account='FI2112345600000785')
+
+        claim = ExpenseClaim.objects.get(submitted_by=self.member)
+        self.assertEqual(message.to, [settings.CONTENT_VARIABLES['ASSOCIATION_EMAIL']])
+        self.assertEqual(message.subject, f'Ny kostnadsersättning #{claim.pk}: 25,50 EUR')
+        self.assertIn(reverse('admin:expenses_expenseclaim_change', args=[claim.pk]), message.body)
+        self.assertIn('Tågbiljett till styrelsemöte', message.body)
+        self.assertIn('bifogad som PDF', message.body)
+        # The account number travels in the form, not in the mail's text.
+        self.assertNotIn('FI21', message.body)
+        self.assertNotIn('&', message.body)
+        [(filename, content, mimetype)] = message.attachments
+        self.assertEqual((filename, mimetype), (f'kostnadsersattning-{claim.pk}.pdf', 'application/pdf'))
+        reader = PdfReader(io.BytesIO(content))
+        self.assertIn('FI21', reader.pages[0].extract_text())
+        self.assertEqual(len(reader.pages), 2)
+
+    def test_the_board_mail_is_swedish_whatever_the_member_browses_in(self):
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = 'en'
+
+        [message] = self.submit()
+
+        self.assertTrue(message.subject.startswith('Ny kostnadsersättning'))
+        self.assertIn('Betalningsmetod: Kontant', message.body)
+
+    def test_a_failed_send_is_tried_again_with_the_form(self):
+        send = EmailMessage.send
+        failures = [SMTPServerDisconnected('Connection unexpectedly closed')] * 2
+
+        def flaky(message, *args, **kwargs):
+            if failures:
+                raise failures.pop()
+            return send(message, *args, **kwargs)
+
+        with patch.object(EmailMessage, 'send', autospec=True, side_effect=flaky):
+            [message] = self.submit()
+
+        [(filename, _content, _mimetype)] = message.attachments
+        self.assertTrue(filename.startswith('kostnadsersattning-'))
+
+    def test_after_five_more_tries_the_board_gets_the_mail_without_the_form(self):
+        with (
+            patch('expenses.tasks._build_document', side_effect=RuntimeError('broken receipt')) as build,
+            self.assertLogs('date', level='ERROR'),
+        ):
+            [message] = self.submit()
+
+        self.assertEqual(build.call_count, 6)
+        self.assertEqual(message.attachments, [])
+        self.assertIn('kunde inte bifogas', message.body)
+
+    def test_a_retry_the_broker_cannot_take_sends_the_mail_without_the_form_at_once(self):
+        with (
+            patch('expenses.tasks._build_document', side_effect=RuntimeError('broken receipt')) as build,
+            patch.object(notify_board_of_claim, 'retry', side_effect=RuntimeError('broker down')),
+            self.assertLogs('date', level='ERROR'),
+        ):
+            [message] = self.submit()
+
+        self.assertEqual(build.call_count, 1)
+        self.assertEqual(message.attachments, [])
+        self.assertIn('kunde inte bifogas', message.body)
+
+    def test_a_mail_server_that_stays_down_costs_only_the_mail(self):
+        with (
+            patch.object(EmailMessage, 'send', side_effect=SMTPServerDisconnected('down')) as send,
+            self.assertLogs('date', level='ERROR') as logs,
+        ):
+            outbox = self.submit()
+
+        self.assertEqual(outbox, [])
+        # Six tries with the form, then the last resort without it.
+        self.assertEqual(send.call_count, 7)
+        self.assertTrue(ExpenseClaim.objects.filter(submitted_by=self.member).exists())
+        self.assertTrue(any('Could not mail the board about expense claim' in line for line in logs.output))
+
+    def test_receipts_too_large_to_mail_are_refused_with_what_to_change(self):
+        self.client.force_login(self.member, backend='members.backends.AuthBackend')
+        with patch('expenses.forms.MAX_MAILED_PDF_BYTES', FORM_PAGE_BYTES + IMAGE_PDF_BYTES + 100):
+            response = self.client.post(
+                reverse('expenses:create'), claim_payload(receipts=[png_upload(), pdf_upload()])
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'ryms i mejlet till styrelsen')
+        self.assertContains(response, 'Förminska PDF-filerna eller skicka kvittona som bilder')
+        self.assertFalse(ExpenseClaim.objects.filter(submitted_by=self.member).exists())
+
+    def test_building_the_pdf_never_mails_the_board(self):
+        claim = make_claim(self.member)
+
+        generate_expense_pdf(claim.pk)
+
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_mail_for_a_claim_deleted_meanwhile_is_dropped(self):
+        claim = make_claim(self.member)
+        claim_id = claim.pk
+        claim.delete()
+
+        with self.assertLogs('date', level='WARNING'):
+            notify_board_of_claim(claim_id, 'https://example.org')
+
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_claim_whose_tasks_cannot_be_queued_is_kept(self):
+        self.client.force_login(self.member, backend='members.backends.AuthBackend')
+        with (
+            patch('expenses.views.generate_expense_pdf.delay', side_effect=RuntimeError('broker down')),
+            patch('expenses.views.notify_board_of_claim.delay', side_effect=RuntimeError('broker down')),
+            self.assertLogs('date', level='ERROR'),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.client.post(reverse('expenses:create'), claim_payload(receipts=[png_upload()]))
+
+        claim = ExpenseClaim.objects.get(submitted_by=self.member)
+        self.assertRedirects(response, reverse('expenses:detail', args=[claim.pk]))
+
+    def test_no_board_mail_without_an_association_address(self):
+        variables = {key: value for key, value in settings.CONTENT_VARIABLES.items() if key != 'ASSOCIATION_EMAIL'}
+        with override_settings(CONTENT_VARIABLES=variables):
+            outbox = self.submit()
+
+        self.assertTrue(ExpenseClaim.objects.filter(submitted_by=self.member).exists())
+        self.assertEqual(outbox, [])
+
+
+class TreasurerRoleTests(TemporaryMediaMixin, TestCase):
+    """Claims are the treasurer's, and only a superuser hands out that role."""
+
+    @classmethod
+    def setUpTestData(cls):
+        # A board member who holds every expense permission, and may edit
+        # members and groups, but not the treasurer's role.
+        cls.board = make_member('role-board')
+        cls.board.groups.add(Group.objects.get_or_create(name=settings.STAFF_GROUPS[0])[0])
+        cls.board.user_permissions.add(
+            *Permission.objects.filter(content_type__app_label='expenses'),
+            *Permission.objects.filter(
+                content_type__app_label__in=('members', 'auth'),
+                codename__in=('view_member', 'change_member', 'view_group', 'add_group', 'change_group'),
+            ),
+        )
+        cls.role = Group.objects.get(name=settings.EXPENSES_TREASURER_GROUP)
+        cls.claim = make_claim(make_member('role-claimant'))
+        cls.claim.pdf.save(f'kostnadsersattning-{cls.claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
+        mark_pdf_current(cls.claim)
+
+    def login(self, user):
+        self.client.force_login(user, backend='members.backends.AuthBackend')
+
+    def test_migrate_creates_the_role_with_the_expense_permissions(self):
+        codenames = set(self.role.permissions.values_list('codename', flat=True))
+        self.assertLessEqual(
+            {'view_expenseclaim', 'change_expenseclaim', 'delete_expenseclaim', 'change_expensesignature'}, codenames
+        )
+
+    def test_expense_permissions_outside_the_role_grant_nothing(self):
+        self.login(self.board)
+
+        self.assertEqual(self.client.get(reverse('admin:expenses_expenseclaim_changelist')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin:expenses_expensesignature_changelist')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('expenses:pdf', args=[self.claim.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('admin:index')), 'Expense claims')
+        self.assertFalse(Member.objects.get(pk=self.board.pk).has_module_perms('expenses'))
+
+    def test_the_role_gives_the_treasurer_access(self):
+        treasurer = make_member('role-treasurer')
+        treasurer.groups.add(self.role)
+        self.login(treasurer)
+
+        self.assertEqual(self.client.get(reverse('admin:expenses_expenseclaim_changelist')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('expenses:pdf', args=[self.claim.pk])).status_code, 200)
+
+    def save_member(self, editor, member, groups):
+        """Save a member's admin form as `editor`, with the groups it posts."""
+        model_admin = admin.site._registry[Member]
+        request = RequestFactory().post('/')
+        request.user = editor
+        form_class = model_admin.get_form(request, member, change=True)
+        data = {key: value for key, value in model_to_dict(member).items() if value is not None}
+        data.update(membership_type=member.membership_type_id, groups=[group.pk for group in groups])
+        form = form_class(data, instance=member)
+        if not form.is_valid():
+            return form
+        saved = model_admin.save_form(request, form, change=True)
+        model_admin.save_model(request, saved, form, change=True)
+        model_admin.save_related(request, form, [], change=True)
+        return form
+
+    def test_a_member_editor_cannot_hand_out_the_role(self):
+        member = make_member('role-candidate')
+
+        form = self.save_member(self.board, member, [self.role])
+
+        self.assertIn('groups', form.errors)
+        self.assertFalse(member.groups.filter(pk=self.role.pk).exists())
+
+    def test_a_treasurer_editing_their_own_page_keeps_the_role(self):
+        # Another editor cannot change the treasurer at all; the treasurer may
+        # edit their own page, whose form neither shows the role nor posts it.
+        treasurer = self.board
+        staff = Group.objects.get(name=settings.STAFF_GROUPS[0])
+        treasurer.groups.add(self.role)
+
+        form = self.save_member(treasurer, treasurer, [staff])
+
+        self.assertFalse(form.errors)
+        self.assertNotIn(self.role, form.fields['groups'].queryset)
+        self.assertEqual(set(treasurer.groups.all()), {self.role, staff})
+
+    def test_a_superuser_hands_out_the_role(self):
+        member = make_member('role-chosen')
+        superuser = Member.objects.create_superuser('role-superuser', 'pwd', email='role-superuser@example.com')
+
+        form = self.save_member(superuser, member, [self.role])
+
+        self.assertFalse(form.errors)
+        self.assertTrue(member.groups.filter(pk=self.role.pk).exists())
+
+    def test_a_group_editor_cannot_see_rename_or_recreate_the_role(self):
+        self.login(self.board)
+
+        changelist = self.client.get(reverse('admin:auth_group_changelist'))
+        self.assertNotContains(changelist, settings.EXPENSES_TREASURER_GROUP)
+        self.assertNotEqual(self.client.get(reverse('admin:auth_group_change', args=[self.role.pk])).status_code, 200)
+        other = Group.objects.create(name='kassakommitté')
+        self.role.delete()
+        response = self.client.post(
+            reverse('admin:auth_group_change', args=[other.pk]), {'name': settings.EXPENSES_TREASURER_GROUP}
+        )
+        self.assertContains(response, 'Bara en superanvändare kan skapa den här gruppen.')
+        self.assertFalse(Group.objects.filter(name=settings.EXPENSES_TREASURER_GROUP).exists())
+
+    def test_a_member_editor_cannot_take_over_the_treasurers_account(self):
+        # Through the account, a new email, GitHub id, password or removed 2FA
+        # would hand the editor the role without ever joining the group.
+        from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+
+        self.board.user_permissions.add(Permission.objects.get(codename='delete_member'))
+        treasurer = make_member('role-account')
+        treasurer.groups.add(self.role)
+        TOTPDevice.objects.create(user=treasurer, name='phone', confirmed=True)
+        self.login(self.board)
+        change = reverse('admin:members_member_change', args=[treasurer.pk])
+        changelist = reverse('admin:members_member_changelist')
+
+        self.assertEqual(self.client.get(change).status_code, 200)
+        self.assertEqual(self.client.post(change, {'email': 'editor@example.com'}).status_code, 403)
+        password = reverse('admin:auth_user_password_change', args=[treasurer.pk])
+        self.assertEqual(self.client.get(password).status_code, 403)
+        for action in ('disable_two_factor', 'deactivate_user'):
+            self.client.post(changelist, {'action': action, ACTION_CHECKBOX_NAME: [treasurer.pk]})
+        self.assertEqual(
+            self.client.post(
+                changelist, {'action': 'delete_selected', ACTION_CHECKBOX_NAME: [treasurer.pk], 'post': 'yes'}
+            ).status_code,
+            403,
+        )
+
+        treasurer.refresh_from_db()
+        self.assertEqual(treasurer.email, 'role-account@example.com')
+        self.assertTrue(treasurer.is_active)
+        self.assertTrue(TOTPDevice.objects.filter(user=treasurer).exists())
+
+    def test_the_async_permission_check_follows_the_same_rule(self):
+        from asgiref.sync import async_to_sync
+
+        treasurer = make_member('role-async')
+        treasurer.groups.add(self.role)
+
+        self.assertFalse(async_to_sync(Member.objects.get(pk=self.board.pk).ahas_perm)('expenses.view_expenseclaim'))
+        self.assertTrue(async_to_sync(Member.objects.get(pk=treasurer.pk).ahas_perm)('expenses.view_expenseclaim'))
+
+    def test_the_admin_log_keeps_claims_from_readers_outside_the_role(self):
+        # A log entry names the claim: its recipient and amount.
+        from django.contrib.admin.models import CHANGE, LogEntry
+        from django.contrib.contenttypes.models import ContentType
+
+        LogEntry.objects.log_actions(self.board.pk, [self.claim], CHANGE, change_message='Godkänn', single_object=True)
+        self.board.user_permissions.add(Permission.objects.get(codename='view_logentry'))
+        self.login(self.board)
+
+        response = self.client.get(reverse('admin:admin_logentry_changelist'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, str(self.claim))
+        self.assertFalse(
+            response.context['cl']
+            .queryset.filter(content_type=ContentType.objects.get_for_model(ExpenseClaim))
+            .exists()
+        )
+
+    def test_a_renamed_role_must_stay_superuser_only(self):
+        from .apps import check_treasurer_role_is_protected
+
+        self.assertEqual(check_treasurer_role_is_protected(None), [])
+        for change in ({'EXPENSES_TREASURER_GROUP': 'skattis'}, {'SUPERUSER_ONLY_GROUPS': 'skattmästare'}):
+            with self.subTest(change), override_settings(**change):
+                self.assertEqual([error.id for error in check_treasurer_role_is_protected(None)], ['expenses.E001'])
+
+    def test_a_member_viewer_cannot_deactivate_members(self):
+        from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+
+        viewer = make_member('role-viewer')
+        viewer.groups.add(Group.objects.get(name=settings.STAFF_GROUPS[0]))
+        viewer.user_permissions.add(Permission.objects.get(codename='view_member'))
+        member = make_member('role-target')
+        self.login(viewer)
+
+        self.client.post(
+            reverse('admin:members_member_changelist'),
+            {'action': 'deactivate_user', ACTION_CHECKBOX_NAME: [member.pk]},
+        )
+
+        member.refresh_from_db()
+        self.assertTrue(member.is_active)
+
+    def test_an_oauth_token_cannot_be_pointed_at_the_treasurer(self):
+        # The MCP bridge acts as the token's user: a token re-pointed in the
+        # admin would carry the editor into the role.
+        from datetime import timedelta
+
+        from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+        from django.utils import timezone
+        from oauth2_provider.models import AccessToken
+
+        self.board.user_permissions.add(
+            *Permission.objects.filter(codename__in=['view_accesstoken', 'change_accesstoken'])
+        )
+        treasurer = make_member('role-oauth')
+        treasurer.groups.add(self.role)
+        token = AccessToken.objects.create(
+            user=self.board, token='editor-token', expires=timezone.now() + timedelta(days=1), scope='read:expenses'
+        )
+        change = reverse('admin:oauth2_provider_accesstoken_change', args=[token.pk])
+        self.login(self.board)
+
+        self.assertEqual(self.client.get(change).status_code, 200)
+        # The change form, valid as posted, with only the user changed.
+        expires = timezone.localtime(token.expires)
+        self.client.post(
+            change,
+            {
+                'user': treasurer.pk,
+                'token_checksum': token.token_checksum,
+                'expires_0': expires.strftime('%Y-%m-%d'),
+                'expires_1': expires.strftime('%H:%M:%S'),
+                'scope': token.scope,
+                'resource': '[]',
+            },
+        )
+        token.refresh_from_db()
+        self.assertEqual(token.user, self.board)
+        # Revoking still works without the change permission.
+        self.client.post(
+            reverse('admin:oauth2_provider_accesstoken_changelist'),
+            {'action': 'revoke_tokens', ACTION_CHECKBOX_NAME: [token.pk]},
+        )
+        self.assertFalse(AccessToken.objects.filter(pk=token.pk).exists())
+
+    def paid_claim(self, member):
+        claim = make_claim(
+            member, status=ExpenseClaim.STATUS_APPROVED, reviewed_by=self.board, reviewed_at=timezone.localdate()
+        )
+        claim.signature = make_signature()
+        claim.signed_by = self.board
+        claim.treasurer_signature_date = timezone.localdate()
+        claim.paid_at = timezone.localdate()
+        claim.save(update_fields=['signature', 'signed_by', 'treasurer_signature_date', 'paid_at'])
+        return claim
+
+    def test_only_the_treasurer_deletes_a_paid_claim(self):
+        claim = self.paid_claim(make_member('role-paid-owner'))
+        delete = reverse('admin:expenses_expenseclaim_delete', args=[claim.pk])
+        self.login(self.board)
+
+        self.assertEqual(self.client.post(delete, {'post': 'yes'}).status_code, 403)
+        self.assertTrue(ExpenseClaim.objects.filter(pk=claim.pk).exists())
+
+        give_treasurer_role(self.board)
+        self.client.post(delete, {'post': 'yes'})
+        self.assertFalse(ExpenseClaim.objects.filter(pk=claim.pk).exists())
+
+    def test_deleting_a_member_takes_their_claims_when_the_treasurer_does_it(self):
+        # A board decision removes the member and their claims together; the
+        # signed and paid ones may only go through the treasurer or a superuser.
+        self.board.user_permissions.add(Permission.objects.get(codename='delete_member'))
+        leaver = make_member('role-leaver')
+        claim = self.paid_claim(leaver)
+        claim.pdf.save(f'kostnadsersattning-{claim.pk}.pdf', ContentFile(pdf_bytes()), save=True)
+        stored = [Path(settings.MEDIA_ROOT, name) for name in (claim.pdf.name, make_receipt(claim).file.name)]
+        self.assertTrue(all(path.exists() for path in stored))
+        delete = reverse('admin:members_member_delete', args=[leaver.pk])
+        self.login(self.board)
+
+        page = self.client.get(delete)
+        self.assertIn(ExpenseClaim._meta.verbose_name, page.context['perms_lacking'])
+        self.assertNotContains(page, str(claim))
+        self.client.post(delete, {'post': 'yes'})
+        self.assertTrue(Member.objects.filter(pk=leaver.pk).exists())
+
+        give_treasurer_role(self.board)
+        # django-cleanup removes the files once the deletion commits.
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(delete, {'post': 'yes'})
+        self.assertFalse(Member.objects.filter(pk=leaver.pk).exists())
+        self.assertFalse(ExpenseClaim.objects.filter(pk=claim.pk).exists())
+        self.assertFalse(any(path.exists() for path in stored))

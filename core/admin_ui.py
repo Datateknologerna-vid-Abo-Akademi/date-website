@@ -350,3 +350,30 @@ SIDEBAR_NAVIGATION = (
 
 def get_sidebar_navigation(request):
     return [group for item in SIDEBAR_NAVIGATION if (group := item.resolve(request)) is not None]
+
+
+def get_tabs(request):
+    """Tabs over the expense claim list, so the archive is one click away.
+
+    The list opens on the unpaid claims and a paid claim leaves it; with Unfold
+    the filter is behind a button, which hid the archive. Nothing on an
+    association without the app.
+    """
+    try:
+        url = reverse('admin:expenses_expenseclaim_changelist')
+    except NoReverseMatch:
+        return []
+
+    def showing(value):
+        return lambda request: request.GET.get('archive') == value
+
+    return [
+        {
+            'models': ['expenses.expenseclaim'],
+            'items': [
+                {'title': _('Obetalda'), 'link': url, 'active': showing(None)},
+                {'title': _('Betalda'), 'link': f'{url}?archive=paid', 'active': showing('paid')},
+                {'title': _('Alla'), 'link': f'{url}?archive=all', 'active': showing('all')},
+            ],
+        }
+    ]

@@ -129,6 +129,7 @@ Do not commit real secrets, production bucket names, API keys, or filled product
 - Celery remains the production background task backend. When tasks depend on saved database rows, enqueue after transaction commit.
 - The Django admin is intentionally custom. `date.apps.DateAdminConfig` installs `core.admin.FixedLanguageAdminSite`, preserves optional 2FA enforcement, and re-installs that site when Unfold would otherwise replace it. Register admin models through normal `admin.site` imports after that setup has run.
 - `AUTH_USER_MODEL` is `members.Member`. Staff status is group-based through `settings.STAFF_GROUPS` (plus superuser), not an `is_staff` database field.
+- `AUTHENTICATION_BACKENDS` starts with `expenses.auth.TreasurerOnlyBackend`, a permission gate that never logs anyone in: name the login backend (`members.backends.AuthBackend`) explicitly instead of taking the first entry.
 
 ## Storage And Files
 
@@ -173,7 +174,7 @@ django-admin compilemessages
 - `date`: homepage composition, calendar data, language switching, middleware, error views.
 - `events`: events, dynamic registration forms, capacity/sign-up windows, passcodes, captcha, child events, WebSocket attendee updates.
 - `exambank`: exam archive collections and files (replaced `archive.Collection(type="Exams")`); own sign-in/password access gate shared across `archive`, `exambank.archive_urls`, and `exambank.urls`.
-- `expenses`: member-submitted reimbursement claims with receipt uploads, a generated PDF the treasurer signs and dates in the admin, and board approve/reject actions; installed for `date` and gated by `EXPENSES_ENABLED`, so another association can turn it on in its own settings.
+- `expenses`: member-submitted reimbursement claims with receipt uploads, a generated PDF the treasurer signs and dates in the admin, and approve/reject steps that record the board's decision; only the superuser-assigned treasurer role (`EXPENSES_TREASURER_GROUP`) and superusers can open claims; installed for `date` and gated by `EXPENSES_ENABLED`, so another association can turn it on in its own settings.
 - `feedback`: standalone fixed feedback form at `/forms/`, separate from `harassment`'s report form (own model, recipients, and admin section).
 - `functionaries`: yearly functionary roles and assignments, member self-service history, public functionary listing.
 - `gallery`: photo albums and uploads (replaced `archive.Collection(type="Pictures")`); compresses/converts images, including HEIC/HEIF, on save.

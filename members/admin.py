@@ -6,6 +6,7 @@ from django.contrib import admin
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import admin as auth_admin
 from django.contrib.auth.models import Group, Permission
+from django.core.exceptions import ValidationError
 from django.db.models import CharField, Exists, F, OuterRef, Q, Value
 from django.db.models.functions import Lower, Replace
 from django.urls import reverse
@@ -22,6 +23,48 @@ from members.gdpr_admin import GDPRAdminMixin
 from members.models import Member, MembershipType, Subscription, SubscriptionPayment
 
 logger = logging.getLogger('date')
+
+
+if getattr(settings, 'USE_UNFOLD', False):
+
+    class _GroupAdminBase(ModelAdmin, auth_admin.GroupAdmin):
+        pass
+else:
+    _GroupAdminBase = auth_admin.GroupAdmin  # type: ignore[misc, assignment]
+
+
+class ProtectedGroupAdmin(_GroupAdminBase):
+    """Django's group admin, without the groups only a superuser may touch.
+
+    A member editor who could rename or edit such a group could rename another
+    group to its name and so hand its role to everyone in that group.
+    """
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        if not request.user.is_superuser:
+            queryset = queryset.exclude(name__in=settings.SUPERUSER_ONLY_GROUPS)
+        return queryset
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if request.user.is_superuser:
+            return form
+
+        class GroupForm(form):  # type: ignore[valid-type, misc]
+            def clean_name(self):
+                name = self.cleaned_data['name']
+                if name in settings.SUPERUSER_ONLY_GROUPS:
+                    raise ValidationError(_('Bara en superanvändare kan skapa den här gruppen.'))
+                return name
+
+        return GroupForm
+
+
+# `auth_admin` above registered Django's GroupAdmin on import.
+if admin.site.is_registered(Group):
+    admin.site.unregister(Group)
+admin.site.register(Group, ProtectedGroupAdmin)
 
 
 @admin.register(Permission)
@@ -225,10 +268,53 @@ class UserAdmin(GDPRAdminMixin, _UserAdminBase):
         return self._has_restricted_object_access(request, obj) and super().has_view_permission(request, obj)
 
     def has_change_permission(self, request, obj=None):
-        return self._has_restricted_object_access(request, obj) and super().has_change_permission(request, obj)
+        return (
+            self._has_restricted_object_access(request, obj)
+            and not self._is_protected_member(request, obj)
+            and super().has_change_permission(request, obj)
+        )
 
     def has_delete_permission(self, request, obj=None):
-        return self._has_restricted_object_access(request, obj) and super().has_delete_permission(request, obj)
+        return (
+            self._has_restricted_object_access(request, obj)
+            and not self._is_protected_member(request, obj)
+            and super().has_delete_permission(request, obj)
+        )
+
+    def _is_protected_member(self, request, obj):
+        """Whether `obj` is a superuser or holds a role only a superuser hands out,
+        and so is not a member editor's to change.
+
+        A new email, GitHub id or password, or removed 2FA, would let the editor
+        log in as that member and take the role with them. The change permission
+        also guards Django's password view. Editors still see these members.
+        """
+        if obj is None or request.user.is_superuser or obj.pk == request.user.pk:
+            return False
+        return obj.is_superuser or obj.groups.filter(name__in=settings.SUPERUSER_ONLY_GROUPS).exists()
+
+    def _editable(self, request, queryset):
+        """The selected members a bulk action may touch (see _is_protected_member)."""
+        if request.user.is_superuser:
+            return queryset
+        return queryset.exclude(is_superuser=True).exclude(groups__name__in=settings.SUPERUSER_ONLY_GROUPS)
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        formfield = super().formfield_for_manytomany(db_field, request, **kwargs)
+        if db_field.name == 'groups' and formfield is not None and not request.user.is_superuser:
+            # A role only a superuser hands out is neither offered nor shown, so
+            # it cannot be added; save_related keeps it where it already is.
+            formfield.queryset = formfield.queryset.exclude(name__in=settings.SUPERUSER_ONLY_GROUPS)
+        return formfield
+
+    def save_related(self, request, form, formsets, change):
+        kept = []
+        if change and not request.user.is_superuser:
+            kept = list(form.instance.groups.filter(name__in=settings.SUPERUSER_ONLY_GROUPS))
+        super().save_related(request, form, formsets, change)
+        if kept:
+            # The form set the groups to what it showed, which leaves these out.
+            form.instance.groups.add(*kept)
 
     def get_deleted_objects(self, objs, request):
         # Deleting a member cascades into that member's admin log entries
@@ -242,6 +328,9 @@ class UserAdmin(GDPRAdminMixin, _UserAdminBase):
         # label discard rather than a model comparison.
         to_delete, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
         perms_needed.discard(LogEntry._meta.verbose_name)
+        # The bulk delete asks this, not has_delete_permission(obj), for each row.
+        if any(self._is_protected_member(request, obj) for obj in objs):
+            perms_needed.add(_('superanvändare och skattmästare'))
         return to_delete, model_count, perms_needed, protected
 
     def get_search_results(self, request, queryset, search_term):
@@ -326,20 +415,19 @@ class UserAdmin(GDPRAdminMixin, _UserAdminBase):
     def has_two_factor(self, obj):
         return obj._has_two_factor
 
-    @admin.action(description="Aktivera användare")
+    @admin.action(description="Aktivera användare", permissions=['change'])
     def activate_user(self, request, queryset):
-        updated = queryset.update(is_active=True)
+        updated = self._editable(request, queryset).update(is_active=True)
         self.message_user(request, _("Aktiverade %(count)d användare.") % {'count': updated})
 
-    @admin.action(description="Deaktivera användare")
+    @admin.action(description="Deaktivera användare", permissions=['change'])
     def deactivate_user(self, request, queryset):
-        updated = queryset.update(is_active=False)
+        updated = self._editable(request, queryset).update(is_active=False)
         self.message_user(request, _("Deaktiverade %(count)d användare.") % {'count': updated})
 
     @admin.action(description="Inaktivera 2FA", permissions=['change'])
     def disable_two_factor(self, request, queryset):
-        if not request.user.is_superuser:
-            queryset = queryset.filter(is_superuser=False)
+        queryset = self._editable(request, queryset)
         device_querysets = [
             model.objects.filter(user__in=queryset) for model in (TOTPDevice, WebAuthnCredential, StaticDevice)
         ]

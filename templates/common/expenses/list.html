@@ -16,7 +16,7 @@
           <div>
             <h1 class="mb-2">{% translate "Kostnadsersättningar" %}</h1>
             <p class="help-text mb-0">
-              {% translate "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen." %}
+              {% translate "Här ser du dina inskickade utlägg och deras status. Kvittona och kontonumret går bara till styrelsen och webbplatsens administratörer." %}
             </p>
           </div>
           <a href="{% url 'expenses:create' %}"
@@ -34,9 +34,6 @@
                   <th scope="col" class="d-none d-md-table-cell text-nowrap">{% translate "Betalningsmetod" %}</th>
                   <th scope="col">{% translate "Status" %}</th>
                   <th scope="col" class="d-none d-lg-table-cell text-nowrap">{% translate "Inskickad" %}</th>
-                  {% if can_review %}
-                    <th scope="col" class="d-none d-lg-table-cell text-nowrap">{% translate "Inskickad av" %}</th>
-                  {% endif %}
                   <th scope="col"><span class="visually-hidden">{% translate "Åtgärder" %}</span></th>
                 </tr>
               </thead>
@@ -50,7 +47,6 @@
                     <td class="d-none d-md-table-cell text-nowrap">{{ claim.get_payment_method_display }}</td>
                     <td>{% include 'expenses/partials/status_badge.html' with claim=claim %}</td>
                     <td class="d-none d-lg-table-cell text-nowrap">{{ claim.submitted_at|date:"d.m.Y" }}</td>
-                    {% if can_review %}<td class="d-none d-lg-table-cell text-nowrap">{{ claim.submitted_by }}</td>{% endif %}
                     <td class="text-end">
                       <a href="{% url 'expenses:detail' claim.pk %}"
                          aria-label="{% translate 'Kostnadsersättning' %} #{{ claim.pk }}: {% translate 'Visa' %}">{% translate "Visa" %}</a>

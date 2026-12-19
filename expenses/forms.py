@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxLengthValidator
 from django.utils import formats
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
@@ -10,6 +11,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from .models import MAX_RECEIPT_BYTES, RECEIPT_EXTENSIONS, ExpenseClaim
+from .tasks import MAX_RECEIPT_JPEG_BYTES
 
 MAX_RECEIPTS = 10
 MAX_TOTAL_BYTES = 30 * 1024 * 1024
@@ -17,10 +19,52 @@ MAX_TOTAL_BYTES = 30 * 1024 * 1024
 # compressed file from expanding into a large decode in the worker.
 MAX_IMAGE_PIXELS = 40_000_000
 MAX_PDF_PAGES = 50
+# A few sentences; it also bounds the form's own pages in the mailed PDF.
+MAX_DESCRIPTION_LENGTH = 2_000
+# The board's mail carries the claim's whole form, and Gmail and Microsoft 365
+# take 25 MB per message, base64 growing an attachment by a third. A claim
+# whose form would be larger is refused at submission, saying what to change;
+# the room left under 25 MB absorbs pypdf writing a receipt PDF a little larger
+# than it came.
+MAX_MAILED_PDF_BYTES = 15 * 1024 * 1024
+# The form's own pages with the logo and a description at its longest, well
+# rounded up.
+FORM_PAGE_BYTES = 512 * 1024
+# A receipt picture at its cap in the build, plus the quarter reportlab's
+# ASCII85 encoding adds and the image's own PDF objects.
+IMAGE_PDF_BYTES = MAX_RECEIPT_JPEG_BYTES * 5 // 4 + 16 * 1024
 # Pillow identifies the content itself, so a BMP named .jpg would otherwise pass
 # the extension check and be served later as image/jpeg.
 IMAGE_FORMATS = frozenset({"JPEG", "PNG", "GIF", "WEBP"})
 ALLOWED_RECEIPT_TYPES = _("JPEG-, PNG-, GIF- eller WebP-bilder och PDF-filer")
+
+
+def mailed_pdf_bytes(files) -> tuple[int, int]:
+    """About the most the claim's form will weigh, and the part its PDF receipts take.
+
+    A PDF receipt counts at its upload size: the build appends its pages as they
+    are. A picture counts at the most the build lets one take, whatever its
+    upload size, because the build shrinks it. Nothing is parsed here, so the
+    check costs the web request no time.
+    """
+    pdfs = sum(uploaded.size for uploaded in files if Path(uploaded.name).suffix.lower() == ".pdf")
+    images = sum(1 for uploaded in files if Path(uploaded.name).suffix.lower() != ".pdf")
+    return FORM_PAGE_BYTES + images * IMAGE_PDF_BYTES + pdfs, pdfs
+
+
+def _megabytes(size: int) -> str:
+    return formats.number_format(size / (1024 * 1024), 1)
+
+
+class BrowserMaxLengthValidator(MaxLengthValidator):
+    """Count a line break as one character, the way the browser's maxlength does.
+
+    The browser sends it as CRLF, which a plain length counts twice, so a
+    description the textarea accepted would come back too long.
+    """
+
+    def clean(self, x):
+        return len(x.replace("\r\n", "\n"))
 
 
 class MoneyInput(forms.TextInput):
@@ -70,6 +114,10 @@ class MultipleReceiptField(forms.FileField):
         "invalid": _("Filen är inte en giltig bild eller PDF."),
         "too_many_pixels": _("Bilden har för många pixlar. Förminska den och försök igen."),
         "too_many_pages": _("PDF:en har för många sidor."),
+        "too_large_to_mail": _(
+            "PDF-kvittona blir %(size)s MB tillsammans, men bara %(room)s MB ryms i mejlet till styrelsen. "
+            "Förminska PDF-filerna eller skicka kvittona som bilder: bilder förminskas automatiskt."
+        ),
     }
 
     def __init__(self, *args, **kwargs):
@@ -110,6 +158,13 @@ class MultipleReceiptField(forms.FileField):
                 )
             self._validate_contents(uploaded)
             files.append(uploaded)
+        size, merged = mailed_pdf_bytes(files)
+        if size > MAX_MAILED_PDF_BYTES:
+            raise ValidationError(
+                self.error_messages["too_large_to_mail"]
+                % {"size": _megabytes(merged), "room": _megabytes(MAX_MAILED_PDF_BYTES - (size - merged))},
+                code="too_large_to_mail",
+            )
         return files
 
     def _validate_contents(self, uploaded) -> None:
@@ -177,6 +232,10 @@ class ExpenseClaimForm(forms.ModelForm):
             *(choice for choice in payment_choices if choice[0]),
         ]
         localize_money_field(self.fields["amount"])
+        description = self.fields["description"]
+        description.max_length = MAX_DESCRIPTION_LENGTH
+        description.validators.append(BrowserMaxLengthValidator(MAX_DESCRIPTION_LENGTH))
+        description.widget.attrs["maxlength"] = str(MAX_DESCRIPTION_LENGTH)
         self.fields["bank_account"].widget.attrs.update({"placeholder": "FI21 1234 5600 0007 85"})
 
     def add_error(self, field, error):

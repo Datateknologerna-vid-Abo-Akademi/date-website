@@ -1,0 +1,13 @@
+{# Plain text, so no autoescape: a reason with "&" must not arrive as &amp;. #}{% load i18n %}{% autoescape off %}{% if approved %}{% translate "Styrelsen har godkänt din kostnadsersättning." %}{% else %}{% translate "Styrelsen har nekat din kostnadsersättning." %}{% endif %}
+
+{% translate "Nummer" %}: #{{ claim.pk }}
+{% translate "Mottagare" %}: {{ claim.recipient_name }}
+{% translate "Belopp" %}: {{ amount }} EUR
+{% translate "Beslutsdatum" %}: {{ claim.reviewed_at|date:"j.n.Y" }}
+{% if claim.decision_note %}
+{% translate "Motivering" %}:
+{{ claim.decision_note }}
+{% endif %}
+{% translate "Du ser kostnadsersättningen och beslutet här:" %}
+{{ url }}
+{% endautoescape %}

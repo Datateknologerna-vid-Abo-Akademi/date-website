@@ -1,0 +1,64 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}
+  {{ title }} | {{ site_title|default:_("Django site admin") }}
+{% endblock %}
+{# The page carries its own heading; the stock admin would print the title a second time. #}
+{% block content_title %}
+{% endblock content_title %}
+{% block content %}
+  <div class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
+    <div class="p-4">
+      <h1 class="font-semibold mb-2 text-font-important-light text-lg dark:text-font-important-dark">{{ title }}</h1>
+      <ul class="divide-y divide-base-200 text-sm dark:divide-base-800">
+        {% for claim in claims %}
+          <li class="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between">
+            <span class="font-medium text-font-important-light dark:text-font-important-dark">#{{ claim.pk }} {{ claim }}</span>
+            <span class="text-font-subtle-light dark:text-font-subtle-dark">{{ claim.get_status_display }}{% if claim.paid_at %} · {% translate "Betald" %}{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if explain %}<p class="mt-3 text-font-default-light text-sm dark:text-font-default-dark">{{ explain }}</p>{% endif %}
+    </div>
+    <form method="post"
+          action=""
+          class="border-base-200 border-t p-4 dark:border-base-800">
+      {% csrf_token %}
+      {# A bulk step posts the action and the selection back to the list; a claim's own step posts to its page. #}
+      {% if action %}
+        <input type="hidden" name="action" value="{{ action }}">
+        <input type="hidden" name="select_across" value="0">
+        {% for claim in claims %}
+          <input type="hidden"
+                 name="{{ action_checkbox_name }}"
+                 value="{{ claim.pk }}">
+        {% endfor %}
+      {% endif %}
+      <input type="hidden" name="apply" value="1">
+      {% for field in form %}
+        <div class="form-row mb-4">
+          <label for="{{ field.id_for_label }}"
+                 class="block font-semibold mb-2 text-font-important-light text-sm dark:text-font-important-dark">
+            {{ field.label }}
+            {% if field.field.required %}*{% endif %}
+          </label>
+          {{ field }}
+          {% for error in field.errors %}<p class="errornote mt-1 text-red-600 text-sm dark:text-red-500">{{ error }}</p>{% endfor %}
+          {% if field.help_text %}
+            <p class="help mt-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">{{ field.help_text }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <div class="flex flex-col gap-3 md:flex-row md:items-center">
+        <a href="{{ back }}"
+           class="border border-base-200 flex font-medium items-center justify-center px-3 py-2 rounded-default text-sm text-font-default-light transition hover:bg-base-50 dark:border-base-700 dark:text-font-default-dark dark:hover:bg-base-800">
+          {% translate "Avbryt" %}
+        </a>
+        <button type="submit"
+                class="{% if danger %}bg-red-600 hover:bg-red-700{% else %}bg-primary-600 hover:bg-primary-700{% endif %} border border-transparent cursor-pointer flex font-medium items-center justify-center px-3 py-2 rounded-default text-sm text-white transition md:ml-auto">
+          {{ button }}
+        </button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

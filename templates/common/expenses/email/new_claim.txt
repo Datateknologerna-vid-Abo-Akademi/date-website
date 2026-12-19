@@ -1,0 +1,15 @@
+{# Plain text, so no autoescape: a recipient named O'Brien must not arrive as O&#x27;Brien. #}{% load i18n %}{% autoescape off %}{% translate "En ny kostnadsersättning väntar på styrelsens beslut." %}
+
+{% translate "Nummer" %}: #{{ claim.pk }}
+{% translate "Mottagare" %}: {{ claim.recipient_name }}
+{% translate "Belopp" %}: {{ claim.amount }} EUR
+{% translate "Betalningsmetod" %}: {{ claim.get_payment_method_display }}
+{% translate "Inskickad av" %}: {{ submitter }}
+
+{% translate "Beskrivning" %}:
+{{ claim.description }}
+
+{% if attached %}{% translate "Blanketten med kvittona och kontonumret är bifogad som PDF." %}{% else %}{% translate "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin." %}{% endif %}
+{% translate "Skattmästaren registrerar beslutet i admin:" %}
+{{ admin_url }}
+{% endautoescape %}

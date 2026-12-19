@@ -8,6 +8,7 @@
   - Ad banners (`AdUrl`) and Instagram embeds (`instagram.IgUrl`).
 - Anonymous homepages cache the whole context (pickled model instances) for 300 seconds. The key carries the project, a fingerprint of the cached models' fields (`_homepage_schema()`), the language, and a version that every Event/Post/AdUrl/IgUrl save bumps. The fingerprint keeps blue-green releases with different model fields off each other's entries, because an instance pickled without a new field would cost a deferred-field query on every access.
 - Also provides the homepage-template selection logic, language switching endpoint, and custom 404/500 handlers.
+- `date/admin.py:LogEntryAdmin` is the read-only admin log. A non-superuser sees only the entries for models they may view or change, because each entry stores `str(obj)` (an expense claim's recipient and amount, for one).
 
 ## Homepage Variants
 - `get_homepage_template_name()` returns the standard `date/start.html` template for most sites.

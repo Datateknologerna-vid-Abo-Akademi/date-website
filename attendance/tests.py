@@ -152,7 +152,7 @@ async def connect_to(path, user):
         session = session_store()
         if user.is_authenticated:
             session[SESSION_KEY] = str(user.pk)
-            session[BACKEND_SESSION_KEY] = settings.AUTHENTICATION_BACKENDS[0]
+            session[BACKEND_SESSION_KEY] = 'members.backends.AuthBackend'
             session[HASH_SESSION_KEY] = user.get_session_auth_hash()
         session.save()
         return session

@@ -4096,8 +4096,8 @@ msgstr "Kostnadsersättningar"
 msgid "Skicka in ny kostnadsersättning"
 msgstr "Skicka in ny kostnadsersättning"
 
-msgid "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
-msgstr "Här ser du dina inskickade utlägg och deras status. Kvittona är bara synliga för dig och för styrelsen."
+msgid "Här ser du dina inskickade utlägg och deras status. Kvittona och kontonumret går bara till styrelsen och webbplatsens administratörer."
+msgstr "Här ser du dina inskickade utlägg och deras status. Kvittona och kontonumret går bara till styrelsen och webbplatsens administratörer."
 
 msgid "Belopp"
 msgstr "Belopp"
@@ -4146,9 +4146,6 @@ msgstr "{count} utlägg markerade som {label}."
 
 msgid "{count} utlägg hoppades över eftersom de redan hade behandlats."
 msgstr "{count} utlägg hoppades över eftersom de redan hade behandlats."
-
-msgid "PDF-generering kunde inte startas för {count} utlägg."
-msgstr "PDF-generering kunde inte startas för {count} utlägg."
 
 msgid "Sidnavigering"
 msgstr "Sidnavigering"
@@ -4691,3 +4688,211 @@ msgstr "Avmarkera eventuella behörighetsområden som du inte vill ge klienten. 
 
 msgid "Auktoriseringsfel"
 msgstr "Auktoriseringsfel"
+
+# Expenses: decision, payment and signature size
+
+msgid "Beslutsdatum"
+msgstr "Beslutsdatum"
+
+msgid "Motivering"
+msgstr "Motivering"
+
+msgid "Visas för medlemmen på sidan Kostnadsersättningar. Krävs när utlägget nekas."
+msgstr "Visas för medlemmen på sidan Kostnadsersättningar. Krävs när utlägget nekas."
+
+msgid "Dagen beloppet betalades ut. En betald kostnadsersättning flyttas till arkivet."
+msgstr "Dagen beloppet betalades ut. En betald kostnadsersättning flyttas till arkivet."
+
+msgid "Bara en signerad kostnadsersättning kan markeras som betald."
+msgstr "Bara en signerad kostnadsersättning kan markeras som betald."
+
+msgid "Storlek (%)"
+msgstr "Storlek (%)"
+
+msgid "Hur stor signaturen ritas på blanketten, 50–150 %. Beskär bilden tätt runt namnteckningen, spara och förhandsgranska innan du aktiverar den."
+msgstr "Hur stor signaturen ritas på blanketten, 50–150 %. Beskär bilden tätt runt namnteckningen, spara och förhandsgranska innan du aktiverar den."
+
+msgid "På blanketten"
+msgstr "På blanketten"
+
+msgid "Spara signaturen för att förhandsgranska den på blanketten."
+msgstr "Spara signaturen för att förhandsgranska den på blanketten."
+
+msgid "Förhandsgranska på blanketten"
+msgstr "Förhandsgranska på blanketten"
+
+msgid "Skriv en motivering när utlägget nekas. Medlemmen ser den."
+msgstr "Skriv en motivering när utlägget nekas. Medlemmen ser den."
+
+msgid "Datumet kan inte vara i framtiden."
+msgstr "Datumet kan inte vara i framtiden."
+
+msgid "Dagen styrelsen fattade beslutet, till exempel mötesdatumet. Det skrivs på blanketten."
+msgstr "Dagen styrelsen fattade beslutet, till exempel mötesdatumet. Det skrivs på blanketten."
+
+msgid "Dagen beloppet betalades ut."
+msgstr "Dagen beloppet betalades ut."
+
+msgid "Betalda"
+msgstr "Betalda"
+
+msgid "Alla"
+msgstr "Alla"
+
+msgid "Obetalda"
+msgstr "Obetalda"
+
+msgid "{count} utlägg är betalda och behöll signaturen. Ta bort betalningsdatumet först."
+msgstr "{count} utlägg är betalda och behöll signaturen. Ta bort betalningsdatumet först."
+
+msgid "Neka"
+msgstr "Neka"
+
+msgid "Markera valda som betalda"
+msgstr "Markera valda som betalda"
+
+msgid "Markera som betalda"
+msgstr "Markera som betalda"
+
+msgid "{count} utlägg markerade som betalda och arkiverade."
+msgstr "{count} utlägg markerade som betalda och arkiverade."
+
+msgid "{count} utlägg hoppades över eftersom de inte var signerade eller redan var betalda."
+msgstr "{count} utlägg hoppades över eftersom de inte var signerade eller redan var betalda."
+
+msgid "Ny kostnadsersättning #%(pk)s: %(amount)s EUR"
+msgstr "Ny kostnadsersättning #%(pk)s: %(amount)s EUR"
+
+msgid "Styrelsen har nekat kostnadsersättningen."
+msgstr "Styrelsen har nekat kostnadsersättningen."
+
+msgid "Kostnadsersättningen betalades ut %(date)s."
+msgstr "Kostnadsersättningen betalades ut %(date)s."
+
+msgid "Styrelsen har godkänt kostnadsersättningen. Beloppet betalas ut enligt den valda betalningsmetoden."
+msgstr "Styrelsen har godkänt kostnadsersättningen. Beloppet betalas ut enligt den valda betalningsmetoden."
+
+msgid "En ny kostnadsersättning väntar på styrelsens beslut."
+msgstr "En ny kostnadsersättning väntar på styrelsens beslut."
+
+msgid "Nummer"
+msgstr "Nummer"
+
+
+msgid "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
+msgstr "{count} utlägg hoppades över eftersom de redan hade behandlats. Återställ dem till Väntar för att ändra beslutet."
+
+msgid "Återställ valda till Väntar"
+msgstr "Återställ valda till Väntar"
+
+msgid "{count} utlägg återställda till Väntar."
+msgstr "{count} utlägg återställda till Väntar."
+
+msgid "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
+msgstr "{count} utlägg hoppades över eftersom de väntade redan eller var signerade."
+
+msgid "Godkänn kostnadsersättningen"
+msgstr "Godkänn kostnadsersättningen"
+
+msgid "{count} utlägg markerade som godkända."
+msgstr "{count} utlägg markerade som godkända."
+
+msgid "{count} utlägg hoppades över eftersom de inte väntade på beslut."
+msgstr "{count} utlägg hoppades över eftersom de inte väntade på beslut."
+
+msgid "Neka kostnadsersättningen"
+msgstr "Neka kostnadsersättningen"
+
+msgid "{count} utlägg markerade som nekade."
+msgstr "{count} utlägg markerade som nekade."
+
+msgid "Signera"
+msgstr "Signera"
+
+msgid "{count} utlägg hoppades över eftersom de inte var godkända eller redan var signerade."
+msgstr "{count} utlägg hoppades över eftersom de inte var godkända eller redan var signerade."
+
+msgid "Markera betald"
+msgstr "Markera betald"
+
+msgid "Markera som betald"
+msgstr "Markera som betald"
+
+msgid "Återställ till Väntar"
+msgstr "Återställ till Väntar"
+
+msgid "Beslutet, beslutsdatumet och motiveringen tas bort, så att utlägget kan behandlas på nytt."
+msgstr "Beslutet, beslutsdatumet och motiveringen tas bort, så att utlägget kan behandlas på nytt."
+
+msgid "Signaturen tas bort och PDF:en ritas om utan den. Sedan kan uppgifterna rättas."
+msgstr "Signaturen tas bort och PDF:en ritas om utan den. Sedan kan uppgifterna rättas."
+
+msgid "Ångra betalningen"
+msgstr "Ångra betalningen"
+
+msgid "{count} betalningar ångrade."
+msgstr "{count} betalningar ångrade."
+
+msgid "{count} utlägg hoppades över eftersom de inte var betalda."
+msgstr "{count} utlägg hoppades över eftersom de inte var betalda."
+
+msgid "Betalningsdatumet tas bort och utlägget flyttas tillbaka från arkivet."
+msgstr "Betalningsdatumet tas bort och utlägget flyttas tillbaka från arkivet."
+
+msgid "Nästa steg"
+msgstr "Nästa steg"
+
+msgid "Signaturen {name} stämplas på blanketten med dagens datum."
+msgstr "Signaturen {name} stämplas på blanketten med dagens datum."
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har godkänts"
+msgstr "Din kostnadsersättning #%(pk)s har godkänts"
+
+#, python-format
+msgid "Din kostnadsersättning #%(pk)s har nekats"
+msgstr "Din kostnadsersättning #%(pk)s har nekats"
+
+msgid "Styrelsen har godkänt din kostnadsersättning."
+msgstr "Styrelsen har godkänt din kostnadsersättning."
+
+msgid "Styrelsen har nekat din kostnadsersättning."
+msgstr "Styrelsen har nekat din kostnadsersättning."
+
+msgid "Du ser kostnadsersättningen och beslutet här:"
+msgstr "Du ser kostnadsersättningen och beslutet här:"
+
+msgid "PDF:en kunde inte köas för {claims}."
+msgstr "PDF:en kunde inte köas för {claims}."
+
+msgid "Visa dem och kör Generera PDF på nytt."
+msgstr "Visa dem och kör Generera PDF på nytt."
+
+msgid "Bara en superanvändare kan skapa den här gruppen."
+msgstr "Bara en superanvändare kan skapa den här gruppen."
+
+msgid "Visa arkivet"
+msgstr "Visa arkivet"
+
+msgid "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
+msgstr "Kostnadsersättningen signerades medan sidan var öppen. Ladda om sidan."
+
+msgid "Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte."
+msgstr "Kostnadsersättningen signerades medan sidan var öppen, så ändringarna sparades inte."
+
+msgid "superanvändare och skattmästare"
+msgstr "superanvändare och skattmästare"
+
+msgid "Blanketten med kvittona och kontonumret är bifogad som PDF."
+msgstr "Blanketten med kvittona och kontonumret är bifogad som PDF."
+
+
+msgid "Skattmästaren registrerar beslutet i admin:"
+msgstr "Skattmästaren registrerar beslutet i admin:"
+
+msgid "PDF-kvittona blir %(size)s MB tillsammans, men bara %(room)s MB ryms i mejlet till styrelsen. Förminska PDF-filerna eller skicka kvittona som bilder: bilder förminskas automatiskt."
+msgstr "PDF-kvittona blir %(size)s MB tillsammans, men bara %(room)s MB ryms i mejlet till styrelsen. Förminska PDF-filerna eller skicka kvittona som bilder: bilder förminskas automatiskt."
+
+
+msgid "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."
+msgstr "Blanketten kunde inte bifogas. Kvittona och kontonumret finns i admin."

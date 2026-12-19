@@ -10,7 +10,7 @@ from django.contrib.sites.shortcuts import get_current_site
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
-from django.urls import reverse, reverse_lazy
+from django.urls import NoReverseMatch, reverse, reverse_lazy
 from django.utils.decorators import method_decorator
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -27,6 +27,14 @@ from .two_factor import two_factor_context
 logger = logging.getLogger('date')
 
 
+def _expenses_url():
+    # Only a site whose URLconf mounts the expenses app, with it enabled, links it.
+    try:
+        return reverse('expenses:list')
+    except NoReverseMatch:
+        return None
+
+
 class UserinfoView(View):
     @method_decorator(login_required)
     def get(self, request):
@@ -36,6 +44,7 @@ class UserinfoView(View):
             "user": user,
             "form": form,
             "mcp_enabled": getattr(settings, "MCP_ENABLED", False),
+            "expenses_url": _expenses_url(),
             **two_factor_context(user),
         }
         return render(request, 'members/userinfo.html', context)
@@ -52,6 +61,7 @@ class UserinfoView(View):
             "user": user,
             "form": form,
             "mcp_enabled": getattr(settings, "MCP_ENABLED", False),
+            "expenses_url": _expenses_url(),
             **two_factor_context(user),
         }
         return render(request, 'members/userinfo.html', context)
