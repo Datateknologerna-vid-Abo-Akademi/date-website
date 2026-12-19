@@ -1,8 +1,11 @@
 # DaTe Website 2.0
 
-DaTe Website 2.0 powers [Datateknologerna vid Åbo Akademi rf](https://date.abo.fi)'s public site, membership tools, alumni portal, polls, and a handful of seasonal or one-off apps. The stack is Django 6.0 running on Python 3.14 inside Docker Compose with Celery workers, Channels, PostgreSQL, Valkey (Redis compatible), and S3-compatible storage.
+> [!NOTE]
+> **Retirement notice:** After more than eight years of development (2018-2026), `date-website` (DaTe 2.0) is being retired as the sites move over to [`date-platform`](https://github.com/Datateknologerna-vid-Abo-Akademi/date-platform), a new multi-association platform built on Cloudflare Workers. The code is new, but `date-platform` builds directly on the features and years of volunteer work from DaTe 2.0.
+>
+> Read [HISTORY.md](HISTORY.md) for the project's full history and acknowledgements of everyone who made DaTe 2.0 possible.
 
-> Active development happens on `main`. QA and production are environments, not branches; production is promoted from an image already tested in QA.
+DaTe Website 2.0 powers [Datateknologerna vid Åbo Akademi rf](https://date.abo.fi)'s public site, membership tools, alumni portal, polls, and a handful of seasonal or one-off apps. The stack is Django 6.1 running on Python 3.14 inside Docker Compose with Celery workers, Channels, PostgreSQL, Valkey (Redis compatible), and S3-compatible storage.
 
 
 ## Requirements
