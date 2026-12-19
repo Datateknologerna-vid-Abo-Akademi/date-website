@@ -68,6 +68,14 @@ dev = [
     "websockets>=17.4",
 ]
 
+[tool.uv]
+# Target CPython only (Alpine Docker, Linux, macOS, Windows) so universal lock
+# resolution does not split packages on PyPy-only markers (e.g. autobahn's PyPy
+# cbor2 pin, which kept older vulnerable autobahn releases in uv.lock).
+environments = [
+    "platform_python_implementation == 'CPython'",
+]
+
 [tool.ruff]
 target-version = "py314"
 line-length = 120
