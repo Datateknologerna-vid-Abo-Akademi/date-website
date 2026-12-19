@@ -1,11 +1,18 @@
 {% extends 'core/base.html' %}
 {% load i18n %}
+{% load static %}
 {% block title %}
   {% trans 'Godkänn agentåtkomst' %}
 {% endblock %}
+{% block extra_head %}
+  {{ block.super }}
+  <link rel="stylesheet"
+        href="{% static 'agentaccess/css/agentaccess.css' %}"
+        type="text/css">
+{% endblock %}
 {% block content %}
   <div class="container-md min-vh-100 container-margin-top">
-    <div class="container-size">
+    <div class="container-size agentaccess-page">
       <div class="content">
         {% if not error %}
           <h3>{% blocktrans with app_name=application.name|default:application.client_id %}Godkänn {{ app_name }}?{% endblocktrans %}</h3>
@@ -32,70 +39,72 @@
                 <p class="form-text">
                   {% trans 'Avmarkera eventuella behörighetsområden som du inte vill ge klienten. Skrivåtkomst ger aldrig raderingsåtkomst.' %}
                 </p>
-                <table class="table table-sm table-striped">
-                  <thead>
-                    <tr>
-                      <th>{% trans 'App' %}</th>
-                      <th>{% trans 'Läs' %}</th>
-                      <th>{% trans 'Skriv' %}</th>
-                      <th>{% trans 'Radera' %}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% for group in scope_groups %}
+                <div class="table-responsive">
+                  <table class="table table-sm table-striped agentaccess-table">
+                    <thead>
                       <tr>
-                        <td>
-                          <strong>{{ group.verbose_name }}</strong>
-                          <small class="text-muted">({{ group.app_label }})</small>
-                        </td>
-                        <td>
-                          {% if group.read_scope in available_scopes %}
-                            <label>
-                              <input type="checkbox"
-                                     name="approved_scopes"
-                                     value="{{ group.read_scope }}"
-                                     {% if group.read_scope in selected_scopes %}checked{% endif %}>
-                              <code>{{ group.read_scope }}</code>
-                            </label>
-                          {% else %}
-                            -
-                          {% endif %}
-                        </td>
-                        <td>
-                          {% if group.write_scope in available_scopes %}
-                            <label>
-                              <input type="checkbox"
-                                     name="approved_scopes"
-                                     value="{{ group.write_scope }}"
-                                     {% if group.write_scope in selected_scopes %}checked{% endif %}>
-                              <code>{{ group.write_scope }}</code>
-                            </label>
-                          {% else %}
-                            -
-                          {% endif %}
-                        </td>
-                        <td>
-                          {% if group.delete_scope in available_scopes %}
-                            <label>
-                              <input type="checkbox"
-                                     name="approved_scopes"
-                                     value="{{ group.delete_scope }}"
-                                     {% if group.delete_scope in selected_scopes %}checked{% endif %}>
-                              <code>{{ group.delete_scope }}</code>
-                            </label>
-                          {% else %}
-                            -
-                          {% endif %}
-                        </td>
+                        <th scope="col">{% trans 'App' %}</th>
+                        <th scope="col">{% trans 'Läs' %}</th>
+                        <th scope="col">{% trans 'Skriv' %}</th>
+                        <th scope="col">{% trans 'Radera' %}</th>
                       </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {% for group in scope_groups %}
+                        <tr>
+                          <td class="agentaccess-card-title">
+                            <strong>{{ group.verbose_name }}</strong>
+                            <small class="agentaccess-app-label">({{ group.app_label }})</small>
+                          </td>
+                          <td data-label="{% trans 'Läs' %}">
+                            {% if group.read_scope in available_scopes %}
+                              <label class="agentaccess-scope-option">
+                                <input type="checkbox"
+                                       name="approved_scopes"
+                                       value="{{ group.read_scope }}"
+                                       {% if group.read_scope in selected_scopes %}checked{% endif %}>
+                                <code>{{ group.read_scope }}</code>
+                              </label>
+                            {% else %}
+                              <span class="agentaccess-empty">-</span>
+                            {% endif %}
+                          </td>
+                          <td data-label="{% trans 'Skriv' %}">
+                            {% if group.write_scope in available_scopes %}
+                              <label class="agentaccess-scope-option">
+                                <input type="checkbox"
+                                       name="approved_scopes"
+                                       value="{{ group.write_scope }}"
+                                       {% if group.write_scope in selected_scopes %}checked{% endif %}>
+                                <code>{{ group.write_scope }}</code>
+                              </label>
+                            {% else %}
+                              <span class="agentaccess-empty">-</span>
+                            {% endif %}
+                          </td>
+                          <td data-label="{% trans 'Radera' %}">
+                            {% if group.delete_scope in available_scopes %}
+                              <label class="agentaccess-scope-option">
+                                <input type="checkbox"
+                                       name="approved_scopes"
+                                       value="{{ group.delete_scope }}"
+                                       {% if group.delete_scope in selected_scopes %}checked{% endif %}>
+                                <code>{{ group.delete_scope }}</code>
+                              </label>
+                            {% else %}
+                              <span class="agentaccess-empty">-</span>
+                            {% endif %}
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
               </fieldset>
             {% else %}
               <p>{% trans 'Du kan inte ge klienten något av de begärda behörighetsområdena.' %}</p>
             {% endif %}
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
               {% if scope_groups %}
                 <button type="submit" name="allow" value="true" class="theme-button">{% trans 'Godkänn' %}</button>
               {% endif %}

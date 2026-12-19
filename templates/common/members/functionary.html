@@ -16,34 +16,36 @@
       <div class="content">
         <!-- Functionary Table Section -->
         <h4>Funktionärsposter</h4>
-        <table id="table" class="table table-striped">
-          <thead>
-            <tr>
-              <th>Årtal</th>
-              <th>Titel</th>
-              <th>{% trans 'Radera' %}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for functionary in functionaries %}
+        <div class="table-responsive">
+          <table id="table" class="table table-striped">
+            <thead>
               <tr>
-                <td>{{ functionary.year }}</td>
-                <td>{{ functionary.functionary_role.title }}</td>
-                <td>
-                  <form id="deleteForm{{ functionary.id }}" method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="functionary_id" value="{{ functionary.id }}">
-                    <a href="#"
-                       class="btn-link-delete"
-                       onclick="submitDeleteForm('{{ functionary.id }}'); return false;">
-                      <i class="fas fa-times-circle"></i>
-                    </a>
-                  </form>
-                </td>
+                <th>Årtal</th>
+                <th>Titel</th>
+                <th>{% trans 'Radera' %}</th>
               </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {% for functionary in functionaries %}
+                <tr>
+                  <td>{{ functionary.year }}</td>
+                  <td>{{ functionary.functionary_role.title }}</td>
+                  <td>
+                    <form id="deleteForm{{ functionary.id }}" method="post">
+                      {% csrf_token %}
+                      <input type="hidden" name="functionary_id" value="{{ functionary.id }}">
+                      <a href="#"
+                         class="btn-link-delete"
+                         onclick="submitDeleteForm('{{ functionary.id }}'); return false;">
+                        <i class="fas fa-times-circle"></i>
+                      </a>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
         <h4>Lägg till funktionärspost</h4>
         {% if form.non_field_errors %}
           <div class="alert alert-danger" role="alert">

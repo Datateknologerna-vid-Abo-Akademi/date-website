@@ -36,3 +36,66 @@
 .userinfo-subsection {
     margin-top: 1.5rem;
 }
+
+.userinfo-table td:last-child {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.userinfo-edit-table input,
+.userinfo-edit-table select {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--defaultRadius, 5px);
+}
+
+.userinfo-action-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+
+.userinfo-action-button span {
+    min-width: 0;
+}
+
+.userinfo-action-button .fa-chevron-right {
+    flex-shrink: 0;
+}
+
+@media (max-width: 767.98px) {
+    .userinfo-action-button {
+        font-size: 0.9rem;
+        padding: 0.65rem 0.85rem;
+    }
+}
+
+@media screen and (max-width: 575.98px) {
+    .userinfo-edit-table tr {
+        display: block;
+    }
+
+    .userinfo-edit-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .userinfo-edit-table td:first-child {
+        padding-bottom: 0.25rem;
+        border-bottom: 0;
+        font-weight: 600;
+    }
+
+    .userinfo-edit-table td:last-child {
+        padding-top: 0.25rem;
+    }
+}

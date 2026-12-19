@@ -10,6 +10,7 @@ class PersonalTokenCreateForm(forms.Form):
         label=_('Namn'),
         max_length=120,
         help_text=_('Ett beskrivande namn, till exempel Claude Code eller Cursor.'),
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
     )
     ttl_days = forms.IntegerField(
         label=_('Giltighetstid (dagar)'),
@@ -21,6 +22,7 @@ class PersonalTokenCreateForm(forms.Form):
             default_days=DEFAULT_TOKEN_TTL_DAYS,
             max_days=MAX_TOKEN_TTL_DAYS,
         ),
+        widget=forms.NumberInput(attrs={'class': 'form-control'}),
     )
     scopes = forms.MultipleChoiceField(
         label=_('Behörighetsområden'),

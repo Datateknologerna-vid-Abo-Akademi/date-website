@@ -23,7 +23,7 @@
             <a href="{% url 'archive:exams' %}"><i class="fa fa-arrow-left" aria-hidden="true"></i></a> {{ collection.title }} <i class="fas fa-book-dead"></i>
           </h1>
         </div>
-        <div class="custom-table-container">{% render_table table 'django_tables2/bootstrap.html' %}</div>
+        <div class="custom-table-container table-responsive">{% render_table table 'django_tables2/bootstrap.html' %}</div>
       </div>
     </div>
   </div>

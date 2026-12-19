@@ -634,9 +634,25 @@
 
 .booking-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     margin-left: auto;
+}
+
+.booking-cancel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.booking-cancel-actions .booking-code-form {
+    margin: 0;
+}
+
+.booking-cancel-actions .theme-button {
+    margin: 0;
 }
 
 .booking-actions .booking-cancel-form {
@@ -651,6 +667,14 @@
 @media (max-width: 768px) {
     .booking-actions {
         margin-left: 0;
+    }
+
+    .booking-cancel-actions {
+        flex-direction: column;
+    }
+
+    .booking-cancel-actions .booking-code-form {
+        max-width: 100%;
     }
 }
 

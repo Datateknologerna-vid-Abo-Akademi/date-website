@@ -11,3 +11,12 @@
   outline: 2px solid var(--linkColorLight, currentColor);
   outline-offset: 2px;
 }
+
+/* The members form sheet switches the input outline off (members/style.css,
+ * ".members-form input"), which also took the focus ring away from the pages
+ * that use that form, the password reset confirmation included. Restore one
+ * for keyboard users from the same shared sheet as the button ring. */
+.members-form input:focus-visible {
+  outline: 2px solid var(--linkColorLight, currentColor);
+  outline-offset: 2px;
+}

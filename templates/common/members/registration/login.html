@@ -67,14 +67,12 @@
           </a>
         </div>
       {% endif %}
-      <a href="{% url 'members:password_reset' %}">
-        <p>{% trans 'Glömt lösenordet?' %}</p>
-      </a>
-      {% if MEMBERS_SIGNUP_ENABLED %}
-        <a href="{% url 'members:signup' %}">
-          <p>{% trans 'Registrera dig' %}</p>
-        </a>
-      {% endif %}
+      <div class="login-links">
+        <a href="{% url 'members:password_reset' %}">{% trans 'Glömt lösenordet?' %}</a>
+        {% if MEMBERS_SIGNUP_ENABLED %}
+          <a href="{% url 'members:signup' %}">{% trans 'Registrera dig' %}</a>
+        {% endif %}
+      </div>
     {% endif %}
   </div>
 {% endblock %}

@@ -28,12 +28,11 @@
             {% for error in field.errors %}<p style="color: red">{{ error }}</p>{% endfor %}
           </p>
         {% endfor %}
-      </p>
-      <div class="cf-turnstile"
-           data-sitekey="{{ CAPTCHA_SITE_KEY }}"
-           data-callback="javascriptCallback"></div>
-      <button class="button" type="submit">Registrera dig</button>
-    </form>
-  </div>
+        <div class="cf-turnstile"
+             data-sitekey="{{ CAPTCHA_SITE_KEY }}"
+             data-callback="javascriptCallback"></div>
+        <button class="button" type="submit">Registrera dig</button>
+      </form>
+    </div>
   </div>
 {% endblock %}

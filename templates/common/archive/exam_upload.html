@@ -14,7 +14,7 @@
 {% endblock %}
 {% block content %}
   <div class="container-md min-vh-100 container-margin-top p-1">
-    <div class="container-size" style="max-width: 500px;">
+    <div class="container-size break-words" style="max-width: 500px;">
       <div class="content">
         <div class="hero-text-box">
           <h1>
@@ -36,7 +36,7 @@
         <form method="post" enctype="multipart/form-data">
           {% csrf_token %}
           {{ exam_form.as_p }}
-          <button type="submit">Upload</button>
+          <button type="submit" class="theme-button mt-2">Upload</button>
         </form>
       </div>
     </div>
