@@ -23,8 +23,95 @@ permissions:
   # for the purge-build-cache step (Actions cache delete API)
   actions: write
 jobs:
+  # Decide whether the commit behind a release tag already has a published
+  # sha image. A main push builds one, but the push path filter skips
+  # docs/charts/markdown commits, so a release tagged on such a commit has
+  # nothing to promote: v1.16.0 (2026-12-09) waited 4 min for an image that
+  # could never appear. When no image and no in-flight main build exist, the
+  # tag run builds the image itself before promoting it.
+  sha_image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      needed: ${{ steps.state.outputs.needed }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Compute image repository
+        id: image
+        run: |
+          echo "repo_lower=${GITHUB_REPOSITORY,,}" >> "${GITHUB_OUTPUT}"
+      - name: Docker login with retry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              sleep $((attempt * 5))
+            fi
+          done
+          echo "GHCR login failed after 3 attempts."
+          exit 1
+      - name: Check for the sha image
+        id: state
+        env:
+          IMAGE_REPO: ghcr.io/${{ steps.image.outputs.repo_lower }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          SHA_TAG="${IMAGE_REPO}:${GITHUB_SHA}"
+          if docker buildx imagetools inspect "${SHA_TAG}" >/dev/null 2>&1; then
+            echo "${SHA_TAG} already exists"
+            echo "needed=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          # Only a release tag can be missing its image: branch and schedule
+          # runs build unconditionally.
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            echo "needed=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          # A main push for this commit may still be building, since the
+          # release tag is usually created right after the merge. Wait for
+          # that image instead of building a second one.
+          RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/docker_build.yaml/runs?head_sha=${GITHUB_SHA}&per_page=50")"
+          RUNNING="$(printf '%s' "${RUNS}" | jq --arg id "${GITHUB_RUN_ID}" '
+            [.workflow_runs[]
+             | select((.id | tostring) != $id)
+             | select(.event == "push" and .head_branch == "main")
+             | select(.status == "in_progress" or .status == "queued")]
+            | length')"
+          if [[ "${RUNNING}" != "0" ]]; then
+            echo "a main build for ${GITHUB_SHA} is running; waiting for ${SHA_TAG}"
+            for _ in $(seq 1 60); do
+              if docker buildx imagetools inspect "${SHA_TAG}" >/dev/null 2>&1; then
+                echo "needed=false" >> "${GITHUB_OUTPUT}"
+                exit 0
+              fi
+              sleep 10
+            done
+            echo "timed out waiting for ${SHA_TAG}" >&2
+            exit 1
+          fi
+
+          # No build for this commit will produce an image (the push path
+          # filter skipped it), so this run builds one before promoting.
+          echo "no image and no running build for ${GITHUB_SHA}; building it"
+          echo "needed=true" >> "${GITHUB_OUTPUT}"
+
   build:
-    if: github.ref_type == 'branch' || github.event_name == 'schedule'
+    needs: sha_image
+    if: github.ref_type == 'branch' || github.event_name == 'schedule' || needs.sha_image.outputs.needed == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -122,8 +209,10 @@ jobs:
           done
 
   merge:
-    needs: build
-    if: github.ref_type == 'branch' || github.event_name == 'schedule'
+    needs:
+      - sha_image
+      - build
+    if: github.ref_type == 'branch' || github.event_name == 'schedule' || needs.sha_image.outputs.needed == 'true'
     concurrency:
       group: 'docker-publish-${{ github.ref_name }}'
       cancel-in-progress: true
@@ -191,12 +280,23 @@ jobs:
           docker buildx imagetools create "${TAG_ARGS[@]}" "${IMAGES[@]}"
 
   tag_release_image:
+    needs:
+      - sha_image
+      - build
+      - merge
+    # build and merge are skipped when the sha image already exists, which is
+    # the usual release, so accept skipped there and refuse only a real
+    # failure. Without always() a skipped dependency would skip this job too.
+    if: >-
+      always() && github.ref_type == 'tag' &&
+      needs.sha_image.result == 'success' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.merge.result == 'success' || needs.merge.result == 'skipped')
     concurrency:
       group: 'docker-publish-${{ github.ref_name }}'
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.ref_type == 'tag'
     defaults:
       run:
         shell: bash
@@ -242,8 +342,10 @@ jobs:
           SOURCE_SHA="$(git rev-list -n 1 "${GITHUB_REF_NAME}")"
           SOURCE_TAG="${IMAGE_REPO}:${SOURCE_SHA}"
 
-          # The release tag workflow creates the git tag after the main build starts.
-          # Wait for the SHA-tagged image to exist, then reuse that digest instead of rebuilding.
+          # The sha image already exists: either a main push built it, or the
+          # build and merge jobs above built it because the commit had none.
+          # Wait for registry consistency, then reuse that digest instead of
+          # rebuilding.
           for attempt in $(seq 1 24); do
             if docker buildx imagetools inspect "${SOURCE_TAG}" >/dev/null 2>&1; then
               break
