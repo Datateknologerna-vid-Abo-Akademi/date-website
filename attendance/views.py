@@ -307,7 +307,7 @@ class AttendanceEventDetailView(UserPassesTestMixin, AttendanceEventObjectMixin[
 
         # Back to the page that asked for this check-in when it named one, and to
         # this page without the "code" query parameter otherwise.
-        response = HttpResponseSeeOther(self._safe_next(request) or self.request.path)
+        response = HttpResponseSeeOther(self._safe_next(request) or self.object.get_absolute_url())
 
         # A successful guest change remembers the typed name so checking out and
         # back in is one tap. The cookie is convenience only: the log's identity is
