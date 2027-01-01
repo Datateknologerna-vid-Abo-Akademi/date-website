@@ -15,7 +15,7 @@ dependencies = [
     "python-dateutil",
     "icalendar",
     "django-ical",
-    "django-admin-ordering==0.20.0",
+    "django-admin-ordering==0.23.0",
     "whitenoise",
     "channels",
     "channels-redis",
