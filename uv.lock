@@ -607,7 +607,7 @@ requires-dist = [
     { name = "schedule", marker = "extra == 'instagram'" },
     { name = "schwifty", specifier = ">=2026.11.4" },
     { name = "six" },
-    { name = "twisted", extras = ["tls"], specifier = ">=26.4.0" },
+    { name = "twisted", extras = ["tls"], specifier = ">=26.10.0" },
     { name = "uvicorn", extras = ["standard"] },
     { name = "uvicorn-worker", specifier = ">=0.4.0" },
     { name = "whitenoise" },

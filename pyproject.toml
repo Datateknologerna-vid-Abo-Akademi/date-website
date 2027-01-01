@@ -34,7 +34,7 @@ dependencies = [
     "gunicorn",
     "uvicorn[standard]",
     "gspread",
-    "twisted[tls]>=26.4.0",
+    "twisted[tls]>=26.10.0",
     "defusedxml>=0.7.1",
     "pillow-heif>=1.5.0",
     "uvicorn-worker>=0.4.0",
