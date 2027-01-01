@@ -576,7 +576,7 @@ requires-dist = [
     { name = "daphne" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "django", specifier = "~=6.1" },
-    { name = "django-admin-ordering", specifier = "==0.20.0" },
+    { name = "django-admin-ordering", specifier = "==0.23.0" },
     { name = "django-bootstrap3" },
     { name = "django-ckeditor-5" },
     { name = "django-cleanup" },
@@ -659,14 +659,14 @@ wheels = [
 
 [[package]]
 name = "django-admin-ordering"
-version = "0.20.0"
+version = "0.23.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django-js-asset" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8d/32/bb1b4c7d4b304445dd74d2fa5157cbc62d4749cbe6de540783b7ef709cb5/django_admin_ordering-0.20.0.tar.gz", hash = "sha256:3ee59d053a6acda02c3083d6e6fde1c9d26504f7aaea76eea59e8671d498c2dc", size = 18525, upload-time = "2024-11-26T13:49:20.947Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/a9/4b2746e5ce9134c4c2ca7441ce130dc204fb13e8d55d918d9a5e35f1f949/django_admin_ordering-0.23.0.tar.gz", hash = "sha256:9afa8339023434ac7edb419a664bd1caece91e17b1aa3f2e67184700e4701fe1", size = 18656, upload-time = "2026-11-26T07:47:50.264Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/90/d0df2ffeff72b72236551954d8610056999f4346e750774164ad65715fd6/django_admin_ordering-0.20.0-py3-none-any.whl", hash = "sha256:3de409ac1b672a7b171943cd4a1c0dac5c1bc5347e4ad975d87df3a73b2a365a", size = 22277, upload-time = "2024-11-26T13:49:22.278Z" },
+    { url = "https://files.pythonhosted.org/packages/55/2c/d46f4dd1a64ceaa98bbebe32145eb7cf22110b397f7c6bfddf032aef7292/django_admin_ordering-0.23.0-py3-none-any.whl", hash = "sha256:1e4e6f77a5ddad608d98fcd1da4038c26b36da980918fde07b36c554daf5116a", size = 22337, upload-time = "2026-11-26T07:47:48.964Z" },
 ]
 
 [[package]]
